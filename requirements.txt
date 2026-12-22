@@ -16,11 +16,14 @@ beautifulsoup4
 emoji
 # spotify genre tags, monthly listeners and artist images (needs Spotify_ClientID and Spotify_ClientSecret in .env)
 spotipy
-# image charts: chart, top, serverartistchart, userartistchart
+# image charts: chart, top, serverartistchart, userartistchart, membertimeline, the graphs of ap/abp/atp/gp and sap/sabp/satp/sgp, listeningclock
 Pillow
 # right-to-left text (arabic, hebrew) in the image charts: display order and joined arabic letters
 python-bidi
 arabic-reshaper
+# listening clock: time zone (incl. daylight saving time) of the user's saved location
+# without it the location's current UTC offset from OpenWeatherMap is used
+timezonefinder
 # race charts: racechart (needs pandas + bar_chart_race), racechartexport (only pandas)
 # bar_chart_race also needs ffmpeg installed on the system to create the video
 pandas

@@ -1,0 +1,839 @@
+import asyncio
+import json
+import os
+import re
+import requests
+import sqlite3
+
+from cogs.music.utl_genres   import GenreUtils # (utl_genres doesn't import this module)
+from cogs.utils.utl_defaults import BROWSER_HEADERS
+from cogs.utils.utl_discord  import DiscordUtils        as utl_d
+from cogs.utils.utl_general  import GeneralUtils        as utl_g
+from cogs.utils.utl_simple   import SimpleUtils         as utl_s
+from cogs.utils.utl_time     import DAY
+from cogs.utils.utl_trans    import TransformationUtils as utl_t
+
+try:
+    import spotipy
+    from spotipy.oauth2 import SpotifyClientCredentials
+    spotipy_enabled = True
+except ImportError:
+    spotipy_enabled = False
+
+
+
+LFM_API_URL   = 'https://ws.audioscrobbler.com/2.0/'
+LFM_UNREACHABLE = "last.fm is currently not reachable" # (start of the user messages where last.fm itself is needed: now playing, scrobble updates)
+LFM_KEY_ERRORS = [4, 10, 26] # authentication failed, invalid API key, suspended API key: not retried, affect every user
+TAG_SEPARATOR = " ‧ "
+
+# columns of the tag_settings table in userdata.db (after user_id, username)
+# values: 1 always on, 0 standard (only when that service was used for now playing), -1 off,
+#         2 standard + substitute (also used when no other genre tags were found), 3 only when called (e.g. -npx get: mb, only x commands)
+TAG_SETTINGS = [
+    "artist_scrobbles", "album_scrobbles", "track_scrobbles", "server_rank", "server_crown", "server_artistplays",
+    "spotify_monthlylisteners", "spotify_genretags", "lastfm_listeners", "lastfm_total_artistplays", "lastfm_tags",
+    "musicbrainz_tags", "musicbrainz_area", "musicbrainz_date",
+    "rym_genretags", "rym_area", "rym_date", "rym_releasetype", "rym_average_rating", "rym_individual_rating",
+    "redundancy_filter",
+    "metallum_tags", # (later columns at the end: set_tag_settings writes them in this order, add_missing_columns adds them at the end of the table)
+]
+
+# settings of now playing commands without x (e.g. -np instead of -npx)
+NP_STANDARD_SETTINGS = {
+    "artist_scrobbles": -1, "album_scrobbles": -1, "track_scrobbles": -1, "server_rank": -1, "server_crown": -1, "server_artistplays": -1,
+    "spotify_monthlylisteners": 0, "spotify_genretags": 0, "lastfm_listeners": 0, "lastfm_total_artistplays": 0, "lastfm_tags": 2,
+    "musicbrainz_tags": 2, "musicbrainz_area": -1, "musicbrainz_date": -1,
+    "rym_genretags": -1, "rym_area": -1, "rym_date": -1, "rym_releasetype": -1, "rym_average_rating": -1, "rym_individual_rating": -1,
+    "redundancy_filter": -1,
+    "metallum_tags": 2,
+}
+
+# initial custom settings of a user (same as written by the v3->v4 transfer)
+USER_DEFAULT_SETTINGS = {
+    "artist_scrobbles": 1, "album_scrobbles": 1, "track_scrobbles": 1, "server_rank": 1, "server_crown": 1, "server_artistplays": -1,
+    "spotify_monthlylisteners": 0, "spotify_genretags": 0, "lastfm_listeners": 0, "lastfm_total_artistplays": 0, "lastfm_tags": 2,
+    "musicbrainz_tags": 2, "musicbrainz_area": -1, "musicbrainz_date": -1,
+    "rym_genretags": 2, "rym_area": -1, "rym_date": -1, "rym_releasetype": -1, "rym_average_rating": -1, "rym_individual_rating": -1,
+    "redundancy_filter": 1,
+    "metallum_tags": 2,
+}
+
+LFM_DEFAULT_IMAGE = "2a96cbd8b46e442fc41c2b86b821562f" # last.fm's placeholder star image
+INFO_MAX_AGE_DAYS = 180 # default of the host setting 'music info days': looked up info is used this long, then looked up again (also if nothing was found, e.g. no album cover)
+COVER_MAX_AGE_DAYS = 365 # default of the host setting 'music cover days': a found album cover is used this long (they rarely change, unlike artist images)
+SPOTIFY           = {}      # the spotify client, created on first use
+FM_DB             = 'databases/music/fm.db'
+INFO_CHANGES      = {"artist tags": 0} # counts saves of artist tags or names in info_artists since start (the genre tag index is rebuilt when it changes)
+FM_TIMEOUT        = 30      # seconds a connection to fm.db waits for another write (in WAL mode, set on start, reading doesn't block writing)
+
+
+
+class LastfmKeyError(LookupError):
+    """the API key is missing or refused by last.fm: no request can succeed, so callers can stop instead of trying every user"""
+
+class LastfmUnavailable(ValueError):
+    """last.fm didn't answer usably (no connection, timeout, no JSON, retries used up): likely the same for the next request"""
+
+class LastfmAccountError(ValueError):
+    """last.fm can't give out this user's scrobbles (not found, private): retrying wouldn't help, the text is meant for users"""
+
+
+
+class TagBans():
+    """tag bans ([string, compare_type] of unwanted_tags) prepared once: compact strings of the exact and included bans, compiled regexes (invalid ones left out)"""
+
+    def __init__(self, unwanted: list[list[str]]):
+        self.exact, self.included, self.regexes = set(), [], []
+        for string, compare_type in unwanted:
+            if compare_type == "regex":
+                try:
+                    self.regexes.append(re.compile(string))
+                except re.error:
+                    pass
+            elif compare_type == "included":
+                if utl_s.alphanum(string):
+                    self.included.append(utl_s.alphanum(string))
+            else:
+                self.exact.add(utl_s.alphanum(string))
+
+
+
+class MusicUtils():
+
+    def fm_connection():
+        """connection to fm.db (scrobbles, artist and album info, aliases, custom images, NSFW marks)
+        secure_delete zeroes freed space (on by default only in some sqlite builds): removed scrobbles then compress to almost nothing in the cloud backup"""
+        con = sqlite3.connect(FM_DB, timeout=FM_TIMEOUT)
+        con.execute("PRAGMA secure_delete = ON")
+        return con
+
+
+
+    #########################################################################################################
+    ##                                     name keys (as in transfer)                                      ##
+    #########################################################################################################
+
+
+    def addendum_filter(name: str, kind: str = None) -> str:
+        """removes ' - Topic', ' - EP' etc. and bracket information"""
+        result = name
+        if kind == "artist" and name.endswith(" - Topic"):
+            result = name[:-len(" - Topic")]
+        elif kind == "album":
+            for suffix in [" - EP", " - Reissue", " - Remaster", " - Remastered", " - Re-Recorded"]:
+                if name.endswith(suffix):
+                    result = name[:-len(suffix)]
+                    break
+            if " | Live in " in name and len(name.split(" | Live in ")[0]) > 3:
+                result = name.split(" | Live in ")[0]
+
+        if "(" in result and not result.startswith("("):
+            result = result.split("(", 1)[0]
+        if "[" in result and not result.startswith("["):
+            result = result.split("[", 1)[0]
+        return result
+
+
+
+    def artist_alias(key: str) -> str:
+        try:
+            conFm = MusicUtils.fm_connection()
+            curFm = conFm.cursor()
+            found = curFm.execute("SELECT artist_key FROM namealias_artists WHERE artist_alias = ?", (key,)).fetchall()
+            return str(found[-1][0]) if found else key
+        except Exception as e:
+            utl_s.debug(f"Error while looking up artist alias: {e}")
+            return key
+
+
+
+    def compact_name(name: str, kind: str = None, alias: bool = False) -> str:
+        """upper case alphanumeric key of an artist/album/track name (kind: 'artist', 'album', 'track')"""
+        if name is None or name == "":
+            return ""
+        edited = MusicUtils.addendum_filter(name, kind).upper() if kind else name.upper()
+        if " & " in edited:
+            edited = edited.replace(" & ", " AND ")
+        for article in ["THE ", "A ", "AN "]:
+            if edited.startswith(article) and len(edited) > len(article):
+                edited = edited[len(article):]
+                break
+        filtered = ''.join(c for c in edited if c.isalnum())
+        if filtered == "":
+            return edited
+        filtered = utl_t.diacritic_uppercase_translation(filtered)
+        if kind == "artist" and alias:
+            filtered = MusicUtils.artist_alias(filtered)
+        return filtered
+
+
+
+    def artist_key(artist: str) -> str:
+        return MusicUtils.compact_name(artist, "artist", True)
+
+
+
+    def album_key(album: str) -> str:
+        return MusicUtils.compact_name(album, "album")
+
+
+
+    def track_key(track: str) -> str:
+        return MusicUtils.compact_name(track, "track")
+
+
+
+    def bracket_info(name: str) -> str:
+        found, content = False, ""
+        for c in (name or "")[1:]:
+            if c in ["(", "[", "{"]:
+                found = True
+            if found:
+                content += c
+        return ''.join(c for c in content.strip() if c.isalpha() or c.isnumeric())
+
+
+
+    def album_extra(album_full: str) -> str:
+        """extra information of an album name: bracket content and suffixes like ' - EP' or ' - Remastered'"""
+        if not album_full:
+            return ""
+        bracket = MusicUtils.bracket_info(album_full).upper()
+        suffix_info = ""
+        for separator in [" - ", " | "]:
+            if separator in album_full:
+                suffix = album_full.split(separator)[-1].split("(")[0].split("[")[0].split("{")[0].strip().upper()
+                if suffix in ["EP", "REISSUE", "REMASTER", "REMASTERED", "RE-RECORDED"] or suffix.startswith(("LIVE IN ", "REISSUE ", "REMASTER ", "REMASTERED ", "RE-RECORDED ")):
+                    suffix_info = ''.join(c for c in suffix if c.isalnum())
+                break
+        return bracket + suffix_info
+
+
+
+    def first_artist(artist: str) -> str:
+        """first artist of a ';'-separated list (as some players send it)"""
+        if ";" in artist and not artist.startswith(";"):
+            return artist.split(";", 1)[0].strip()
+        return artist
+
+
+
+    #########################################################################################################
+    ##                                         last.fm accounts                                            ##
+    #########################################################################################################
+
+
+    def lfm_account(user_id: int):
+        """(last.fm name, status) of a user (also scrobble banned ones), None if not set
+        status: '' or e.g. 'wk_banned', 'crown_banned', 'scrobble_banned'"""
+        conU = sqlite3.connect('databases/userdata.db')
+        found = conU.cursor().execute("SELECT lfm_name, details FROM lastfm WHERE user_id = ?", (user_id,)).fetchone()
+        if found is None or not found[0]:
+            return None
+        return str(found[0]), str(found[1] or "").lower().strip()
+
+
+
+    def get_lfm(user_id: int):
+        """(last.fm name, status) of a user, (None, None) if not set or scrobble banned"""
+        account = MusicUtils.lfm_account(user_id)
+        if account is None or account[1].startswith("scrobble_banned"):
+            return None, None
+        return account
+
+
+
+    def find_lfm_account(text: str):
+        """(user_id, lfm_name, status) by last.fm name, user mention or ID (also scrobble banned ones), None if not found"""
+        conU  = sqlite3.connect('databases/userdata.db')
+        curU  = conU.cursor()
+        found = curU.execute("SELECT user_id, lfm_name, details FROM lastfm WHERE UPPER(lfm_name) = ?", (text.strip().upper(),)).fetchone()
+        if found is None:
+            words   = text.split()
+            user_id = utl_s.user_id(words[0]) if words else None
+            if user_id is None:
+                return None
+            found = curU.execute("SELECT user_id, lfm_name, details FROM lastfm WHERE user_id = ?", (user_id,)).fetchone()
+        if found is None or not found[1]:
+            return None
+        return utl_s.force_integer(found[0]), str(found[1]), str(found[2] or "").lower().strip()
+
+
+
+    def lfm_accounts() -> dict:
+        """user_id -> (lfm_name, status) of all users"""
+        conU = sqlite3.connect('databases/userdata.db')
+        curU = conU.cursor()
+        result = {}
+        for user_id, lfm_name, details in curU.execute("SELECT user_id, lfm_name, details FROM lastfm").fetchall():
+            if lfm_name:
+                result[utl_s.force_integer(user_id)] = (str(lfm_name), str(details or "").lower().strip())
+        return result
+
+
+
+    async def user_and_lfm(ctx, args: list[str]):
+        """(member, lfm_name, remaining arguments), sends an error and returns None for lfm_name if there is no usable account"""
+        member, _, rest = utl_d.fetch_member_and_colour(ctx, args)
+        account = MusicUtils.lfm_account(member.id)
+        error   = MusicUtils.account_error(ctx, account, member.id == ctx.author.id)
+        if not error and not MusicUtils.has_scrobbles(account[0]):
+            error = MusicUtils.no_scrobbles_text(ctx, member)
+        if error:
+            await utl_d.safe_reply(ctx, error)
+            return member, None, rest
+        return member, account[0], rest
+
+
+
+    def has_scrobbles(lfm_name: str) -> bool:
+        """whether any scrobbles of the account are saved (via the index of lfm_name)"""
+        return MusicUtils.fm_connection().execute("SELECT 1 FROM scrobbles WHERE lfm_name = ? LIMIT 1", (lfm_name,)).fetchone() is not None
+
+
+
+    def no_scrobbles_text(ctx, member) -> str:
+        """for an account without saved scrobbles, the same in every scrobble command"""
+        if member.id == ctx.author.id:
+            return f"You haven't imported any of your scrobbles yet. Use `{ctx.bot.prfx}u` to do that."
+        return f"No scrobbles of {utl_t.clean_text(member.name)} found in database."
+
+
+
+    def shown_name(name: str, kind: str = "artist", max_length: int = None) -> str:
+        """artist/album/track name for embeds: without addenda like ' - Topic' or brackets, then shortened to max_length (None: not), markdown escaped"""
+        name = MusicUtils.addendum_filter(str(name or ""), kind).strip()
+        return utl_t.clean_text_escape_markdown(utl_s.shorten(name, max_length) if max_length else name)
+
+
+
+    def user_header(member, title: str) -> str:
+        """"<member>'s <title>" within the 256 characters of an embed title (the member name is shortened)"""
+        return member.display_name[:253-len(title)] + "'s " + title
+
+
+
+    def no_account_text(prefix: str) -> str:
+        """the same in every scrobble command"""
+        return f"You haven't set your lastfm account yet.\nUse `{prefix}setfm <your username>` to set your account and `{prefix}u` to load your scrobbles."
+
+
+
+    def account_error(ctx, account, own: bool = True) -> str:
+        """error text if the account (from lfm_account) can't be used for scrobble commands, '' if it can"""
+        if account is None:
+            return MusicUtils.no_account_text(ctx.bot.prfx) if own else "They haven't set their lastfm account yet."
+        if account[1].startswith("scrobble_banned"):
+            return f"{'You are' if own else 'They are'} scrobble banned, so there is no scrobble data. welp."
+        return ""
+
+
+
+    def server_lfm_members(server, exclude: list[str] = None) -> dict:
+        """lfm_name -> member of server members with last.fm account (excluding given statuses, scrobble banned and members with inactivity role)"""
+        exclude = (exclude or []) + ["scrobble_banned"]
+        inactivity_role_id = utl_g.get_db_role_id(server.id, "inactivity role") if server is not None else None
+        result = {}
+        for user_id, (lfm_name, status) in MusicUtils.lfm_accounts().items():
+            member = server.get_member(user_id)
+            if member is None or any(status.startswith(s) for s in exclude):
+                continue
+            if inactivity_role_id is not None and inactivity_role_id in [role.id for role in member.roles]:
+                continue
+            result.setdefault(lfm_name, member)
+        return result
+
+
+
+    def is_placeholder_image(url: str) -> bool:
+        """True for last.fm's placeholder star image (or no image)"""
+        return (not url) or (LFM_DEFAULT_IMAGE in url)
+
+
+
+    def lfm_to_member_name(server, lfm_name: str) -> str:
+        """name of the server member with this last.fm account, 'lfm:<name>' if there is none"""
+        conU = sqlite3.connect('databases/userdata.db')
+        for (user_id,) in conU.cursor().execute("SELECT user_id FROM lastfm WHERE LOWER(lfm_name) = ?", (str(lfm_name).lower(),)).fetchall():
+            member = server.get_member(utl_s.force_integer(user_id)) if server is not None else None
+            if member is not None:
+                return member.name
+        return f"lfm:{lfm_name}"
+
+
+
+    #########################################################################################################
+    ##                                           requests                                                  ##
+    #########################################################################################################
+
+
+    def bot_user_agent(bot, function: str = "") -> str:
+        version = utl_g.version_tag(bot)
+        app     = os.getenv("lfm_app_name")
+        owner   = os.getenv("lfm_registered_to")
+        return f"MDM_Bot_{version}" + (f"_{app}" if app else "") + (f"_by:{owner}" if owner else "") + (f"_function:{function}" if function else "")
+
+
+
+    async def lfm_get(ctx, payload: dict, cooldown: bool = True, service: str = "lastfm", notify: bool = True) -> dict:
+        """last.fm API request, raises ValueError if no key or rate limited"""
+        api_key = os.getenv("lfm_api_key")
+        if not api_key:
+            raise LastfmKeyError("no last.fm API key provided")
+        if cooldown and not await utl_d.cooldown_check(ctx, service, notify):
+            raise ValueError("rate limit")
+        return await MusicUtils.lfm_request(ctx.bot, dict(payload, api_key=api_key), "NowPlaying", 15)
+
+
+
+    def as_list(value) -> list:
+        """a list of the last.fm API as list: it sends a single item as dict, and an empty string or nothing instead of no items"""
+        if isinstance(value, dict):
+            return [value]
+        return value if isinstance(value, list) else []
+
+
+
+    def latest_track(rjson: dict) -> dict:
+        """newest track of a user.getRecentTracks answer, raises ValueError if there is none"""
+        tracks = MusicUtils.as_list((rjson.get('recenttracks') or {}).get('track'))
+        if not tracks:
+            raise ValueError(f"no recent track (last.fm error {rjson.get('error')})" if 'error' in rjson else "no recent track")
+        return tracks[0]
+
+
+
+    async def lfm_request(bot, params: dict, agent: str, timeout: int):
+        """json answer of the last.fm API (params with api_key), outside the event loop
+        raises ValueError without the request address: connection errors of requests contain it, with the API key"""
+        headers = {"user-agent": MusicUtils.bot_user_agent(bot, agent)}
+        try:
+            response = await asyncio.to_thread(requests.get, LFM_API_URL, headers=headers, params=dict(params, format="json"), timeout=timeout)
+        except requests.RequestException as e:
+            raise LastfmUnavailable(f"connection error ({type(e).__name__})") from None
+        try:
+            rjson = response.json()
+        except ValueError:
+            raise LastfmUnavailable(f"no valid last.fm answer (HTTP {response.status_code})") from None
+        if isinstance(rjson, dict) and rjson.get('error') in LFM_KEY_ERRORS:
+            raise LastfmKeyError(f"last.fm refused the API key (error {rjson.get('error')}: {rjson.get('message', '')})")
+        return rjson
+
+
+
+    async def web_get(url: str, headers: dict = None, params: dict = None):
+        return await asyncio.to_thread(requests.get, url, headers=headers or BROWSER_HEADERS, params=params, timeout=15)
+
+
+
+    #########################################################################################################
+    ##                                       scrobble statistics                                           ##
+    #########################################################################################################
+
+
+    def plays(lfm_name: str, artist_key: str, album_key: str = None, track_key: str = None) -> int:
+        conFm = MusicUtils.fm_connection()
+        curFm = conFm.cursor()
+        query  = "SELECT COUNT(*) FROM scrobbles WHERE lfm_name = ? AND artist_key = ?"
+        params = [lfm_name, artist_key]
+        if album_key is not None:
+            query += " AND album_key = ?"
+            params.append(album_key)
+        if track_key is not None:
+            query += " AND track_key = ?"
+            params.append(track_key)
+        return utl_s.force_integer(curFm.execute(query, params).fetchone()[0])
+
+
+
+    def server_ranking(server, artist_key: str) -> list[list]:
+        """[lfm_name, member, plays, last scrobble time] of server members with plays of the artist, ordered by rank"""
+        members = MusicUtils.server_lfm_members(server, ["wk_banned"])
+        if len(members) == 0:
+            return []
+        conFm = MusicUtils.fm_connection()
+        curFm = conFm.cursor()
+        placeholders = ','.join('?' for _ in members)
+        rows = curFm.execute(f"SELECT lfm_name, COUNT(*), MAX(utc_time) FROM scrobbles WHERE artist_key = ? AND lfm_name IN ({placeholders}) GROUP BY lfm_name", [artist_key] + list(members)).fetchall()
+        ranking = [[str(name), members[name], utl_s.force_integer(count), utl_s.force_integer(last)] for name, count, last in rows if utl_s.force_integer(count) > 0]
+        ranking.sort(key=lambda x: (-x[2], x[3])) # earlier reached count wins ties
+        return ranking
+
+
+
+    def artist_spellings(artist_keys: list[str], lfm_names: list[str]) -> dict:
+        """artist_key -> most scrobbled spelling of the artist among these users
+        (MAX(artist_full) in a query would be the alphabetically last spelling, e.g. a lower case or alias spelling)"""
+        keys  = [key for key in dict.fromkeys(artist_keys) if key]
+        names = list(dict.fromkeys(lfm_names))
+        if not keys or not names:
+            return {}
+        conFm = MusicUtils.fm_connection()
+        curFm = conFm.cursor()
+        best  = {}
+        for i in range(0, len(keys), 500):
+            chunk = keys[i:i+500]
+            rows  = curFm.execute(f"SELECT artist_key, artist_full, COUNT(*) FROM scrobbles WHERE lfm_name IN ({','.join('?' for _ in names)}) AND artist_key IN ({','.join('?' for _ in chunk)}) GROUP BY artist_key, artist_full", names + chunk).fetchall()
+            for key, full, count in rows:
+                if key not in best or count > best[key][1]:
+                    best[key] = (str(full or ""), count)
+        return {key: value[0] for key, value in best.items()}
+
+
+
+    def save_artist_info(artist_full: str, values: dict, artist_key: str = None) -> None:
+        """updates columns of the artist's info_artists row (creates it if needed), e.g. {'mb_area': 'Norway'}
+        artist_key: if already known (default: key of artist_full)"""
+        artist_key = artist_key or MusicUtils.artist_key(artist_full)
+        if not artist_key or not values:
+            return
+        try:
+            conFm = MusicUtils.fm_connection()
+            curFm = conFm.cursor()
+            # (one statement: two saves at the same time can't both create the row)
+            curFm.execute("INSERT INTO info_artists (artist_key, ambiguity_id, artist_full) SELECT ?, 0, ? WHERE NOT EXISTS (SELECT 1 FROM info_artists WHERE artist_key = ?)", (artist_key, artist_full, artist_key))
+            genre_columns = [column for column in values if column.endswith("_tags") or column == "artist_full"] # (what the genre tag index depends on)
+            changed = False
+            if genre_columns: # (most saves repeat the tags already saved, e.g. every now playing: only real changes count)
+                rows    = curFm.execute(f"SELECT {', '.join(genre_columns)} FROM info_artists WHERE artist_key = ?", (artist_key,)).fetchall()
+                changed = any((row[i] or "") != (values[column] or "") for row in rows for i, column in enumerate(genre_columns))
+            columns = ', '.join(f"{column} = ?" for column in values) # column names only come from code
+            curFm.execute(f"UPDATE info_artists SET {columns} WHERE artist_key = ?", list(values.values()) + [artist_key])
+            conFm.commit()
+            if changed:
+                MusicUtils.artist_tags_changed()
+        except Exception as e:
+            utl_s.debug(f"Error while saving artist info of {artist_full}: {e}")
+
+
+
+    def artist_tags_changed() -> None:
+        """to call after changing tags, names or keys in info_artists: the genre tag index (utl_caches) is rebuilt within a minute"""
+        INFO_CHANGES["artist tags"] += 1
+
+
+
+    def save_release_info(artist_full: str, album_full: str, values: dict, artist_key: str = None, album_key: str = None) -> None:
+        """updates columns of all info_releases rows of the album (all editions), creates one without edition if needed, e.g. {'lfm_cover': url}
+        artist_key/album_key: if already known (default: keys of the names)"""
+        artist_key = artist_key or MusicUtils.artist_key(artist_full)
+        album_key  = album_key or MusicUtils.album_key(album_full)
+        if not artist_key or not album_key or not values:
+            return
+        try:
+            conFm = MusicUtils.fm_connection()
+            curFm = conFm.cursor()
+            # (one statement: two saves at the same time can't both create the row)
+            curFm.execute("INSERT INTO info_releases (artist_key, ambiguity_id, album_key, album_extra, artist_full, album_full) SELECT ?, 0, ?, '', ?, ? WHERE NOT EXISTS (SELECT 1 FROM info_releases WHERE artist_key = ? AND album_key = ?)",
+                          (artist_key, album_key, artist_full, album_full, artist_key, album_key))
+            columns = ', '.join(f"{column} = ?" for column in values) # column names only come from code
+            curFm.execute(f"UPDATE info_releases SET {columns} WHERE artist_key = ? AND album_key = ?", list(values.values()) + [artist_key, album_key])
+            conFm.commit()
+        except Exception as e:
+            utl_s.debug(f"Error while saving album info of {artist_full} - {album_full}: {e}")
+
+
+
+    #########################################################################################################
+    ##                                            tags                                                     ##
+    #########################################################################################################
+
+
+    def split_tags(text) -> list[str]:
+        """tags saved in fm.db (separated by ;) as lower case list"""
+        return [t.strip().lower() for t in str(text or "").split(";") if t.strip()]
+
+
+
+    def get_tag_settings(user_id: int, custom: bool) -> dict:
+        if not custom:
+            return dict(NP_STANDARD_SETTINGS)
+        conU = sqlite3.connect('databases/userdata.db')
+        curU = conU.cursor()
+        found = curU.execute(f"SELECT {', '.join(TAG_SETTINGS)} FROM tag_settings WHERE user_id = ?", (user_id,)).fetchone()
+        if found is None:
+            return dict(USER_DEFAULT_SETTINGS)
+        return {name: (utl_s.force_integer(value) if value is not None else USER_DEFAULT_SETTINGS[name]) for name, value in zip(TAG_SETTINGS, found)}
+
+
+
+    def set_tag_settings(user, settings: dict) -> None:
+        conU = sqlite3.connect('databases/userdata.db')
+        curU = conU.cursor()
+        curU.execute("DELETE FROM tag_settings WHERE user_id = ?", (user.id,))
+        curU.execute(f"INSERT INTO tag_settings VALUES ({','.join('?' for _ in range(len(TAG_SETTINGS) + 2))})", [user.id, str(user.name)] + [settings[name] for name in TAG_SETTINGS])
+        conU.commit()
+
+
+
+    def unwanted_tags() -> list[list[str]]:
+        """[string, compare_type] with compare_type 'exact', 'included' or 'regex'"""
+        conB = sqlite3.connect('databases/botsettings.db')
+        curB = conB.cursor()
+        return [[str(item[0]), str(item[1])] for item in curB.execute("SELECT string, compare_type FROM unwanted_tags").fetchall()]
+
+
+
+    def genre_aliases() -> list[tuple[str, str]]:
+        """(alias, canonical) pairs of the admin genre aliases (-genrealias), oldest first"""
+        conB = sqlite3.connect('databases/botsettings.db')
+        curB = conB.cursor()
+        return [(str(a), str(c)) for a, c in curB.execute("SELECT alias, canonical FROM genre_aliases ORDER BY rowid").fetchall()]
+
+
+
+    def load_genre_aliases() -> None:
+        """sets the admin genre aliases of botsettings.db as the custom aliases of utl_genres (at start-up and after changes)"""
+        GenreUtils.set_custom_aliases(MusicUtils.genre_aliases())
+
+
+
+    def tag_bans(unwanted=None) -> "TagBans":
+        """the tag bans (default: of botsettings.db) prepared for is_unwanted, for checking many tags (already prepared ones are returned as they are)"""
+        if isinstance(unwanted, TagBans):
+            return unwanted
+        return TagBans(MusicUtils.unwanted_tags() if unwanted is None else unwanted)
+
+
+
+    def not_a_genre(tag: str) -> bool:
+        """tags that are never shown or counted as genres: a genre key (see utl_genres.normalise_tag, 'r&b' -> 'randb') of 2 characters or less,
+        or only digits (years like '2023', which last.fm users tag releases with)"""
+        key = GenreUtils.normalise_tag(tag, False)
+        return len(key) <= 2 or key.isdigit()
+
+
+
+    def is_unwanted(tag: str, unwanted) -> bool:
+        """whether a tag is tag banned: unwanted from unwanted_tags or (faster for many tags) tag_bans
+        exact bans also match singular/plural (-s, -es), included bans anywhere in the tag, both regardless of case, spaces and punctuation"""
+        bans     = unwanted if isinstance(unwanted, TagBans) else TagBans(unwanted)
+        compact  = utl_s.alphanum(tag)
+        variants = {compact, compact[:-1] if compact.endswith("s") else compact + "s", compact[:-2] if compact.endswith("es") else compact + "es"}
+        if not bans.exact.isdisjoint(variants) or any(string in compact for string in bans.included):
+            return True
+        lower = tag.lower()
+        return any(regex.search(lower) for regex in bans.regexes)
+
+
+
+    def filter_genre_tags(tags: list[str], unwanted=None) -> list[str]:
+        """removes unwanted (tag banned) tags, tags that aren't genres (see not_a_genre) and duplicates (also singular/plural)
+        unwanted: from unwanted_tags or tag_bans (default: the bans of botsettings.db)"""
+        unwanted = MusicUtils.tag_bans(unwanted)
+        result, seen = [], set()
+        for tag in tags:
+            compact = utl_s.alphanum(tag)
+            if MusicUtils.not_a_genre(tag) or MusicUtils.is_unwanted(tag, unwanted):
+                continue
+            variants = {compact, compact[:-1] if compact.endswith("s") else compact + "s"}
+            if seen & variants:
+                continue
+            seen |= variants
+            result.append(tag.lower())
+        return result
+
+
+
+    def filter_redundancies(tags: list[str]) -> list[str]:
+        """removes tags whose words all appear in longer tags, e.g. 'metal' next to 'death metal'"""
+        indexed = sorted(enumerate(tag.lower() for tag in tags), key=lambda x: len(x[1]), reverse=True)
+        keep, found_words = [], []
+        for position, tag in indexed:
+            words = tag.split()
+            if not all(word in found_words for word in words): # whole words: 'pop' isn't redundant next to 'synthpop'
+                keep.append((position, tag))
+                found_words += words
+        return [tag for position, tag in sorted(keep)]
+
+
+
+    #########################################################################################################
+    ##                                    stored data and arguments                                        ##
+    #########################################################################################################
+
+
+    def split_pair(argument: str):
+        """(artist, name) from 'artist - name', None if there is no hyphen"""
+        for separator in [" - ", "-"]:
+            if separator in argument:
+                artist, name = [x.strip() for x in argument.split(separator, 1)]
+                if artist and name:
+                    return artist, name
+        return None
+
+
+
+    def split_all_flag(argument: str):
+        """(argument without '--all', whether it was given)"""
+        words = argument.split()
+        return ' '.join(w for w in words if w.lower() != "--all"), any(w.lower() == "--all" for w in words)
+
+
+
+    def condition(target: dict):
+        """SQL condition and parameters for the scrobbles of the target (a genre: the scrobbles of its artists, artist_keys)"""
+        kind = target["type"]
+        if kind == "genre":
+            return "artist_key IN (SELECT value FROM json_each(?))", [json.dumps(sorted(target["artist_keys"]))]
+        if kind == "artist":
+            return "artist_key = ?", [target["artist_key"]]
+        if kind == "album":
+            return "artist_key = ? AND album_key = ?", [target["artist_key"], target["name_key"]]
+        if kind == "track":
+            return "artist_key = ? AND track_key = ?", [target["artist_key"], target["name_key"]]
+        if kind == "album without artist":
+            return "album_key = ?", [target["name_key"]]
+        return "track_key = ?", [target["name_key"]]
+
+
+
+    def stored_artist_info(artist_key: str):
+        """(image, lfm tags, update time of the lfm tags) from fm.db"""
+        conFm = MusicUtils.fm_connection()
+        curFm = conFm.cursor()
+        custom = curFm.execute("SELECT image_url FROM custom_images WHERE artist_key = ? AND album_key = ''", (artist_key,)).fetchone()
+        found  = curFm.execute("SELECT spotify_image, lfm_image, lfm_tags, lfm_tags_updated FROM info_artists WHERE artist_key = ?", (artist_key,)).fetchone()
+        if found is None:
+            return (str(custom[0]) if custom and custom[0] else ""), [], 0
+        candidates = ([custom[0]] if custom else []) + list(found[:2])
+        image = next((str(x) for x in candidates if x and not MusicUtils.is_placeholder_image(str(x))), "")
+        tags  = MusicUtils.split_tags(found[2])
+        return image, tags, utl_s.force_integer(found[3])
+
+
+
+    def crown_row(server_id: int, artist_key: str):
+        """(holder lfm name, discord name, playcount) of the crown of an artist on a server, None if there is none"""
+        conC = sqlite3.connect(f'databases/{server_id}/community.db')
+        curC = conC.cursor()
+        found = curC.execute("SELECT crown_holder, discord_name, playcount FROM scrobble_crowns WHERE artist_key = ?", (artist_key,)).fetchone()
+        if found is None:
+            return None
+        return str(found[0] or ""), str(found[1] or ""), utl_s.force_integer(found[2])
+
+
+
+    def info_max_age() -> int:
+        """seconds after which artists and albums are looked up again (host setting 'music info days')"""
+        days = utl_s.force_integer(utl_g.get_host_setting("music info days", ""))
+        return (days if days > 0 else INFO_MAX_AGE_DAYS) * DAY
+
+
+
+    def cover_max_age() -> int:
+        """seconds a found album cover is used before it is looked up again (host setting 'music cover days')"""
+        days = utl_s.force_integer(utl_g.get_host_setting("music cover days", ""))
+        return (days if days > 0 else COVER_MAX_AGE_DAYS) * DAY
+
+
+
+    def database_cover(artist: str, album: str, any_age: bool = False) -> str:
+        """manually set or recent enough album cover from fm.db (last.fm, else Spotify, within 'music cover days'), else the RYM cover, empty string if none
+        any_age: also older last.fm/Spotify ones before RYM (when last.fm can't be asked, an old cover is better than none)
+        (RYM covers count at any age: the bot doesn't look them up, they come from the v3 data)"""
+        custom = MusicUtils.custom_cover(artist, album)
+        if custom:
+            return custom
+        try:
+            conFm = MusicUtils.fm_connection()
+            curFm = conFm.cursor()
+            keys  = (MusicUtils.artist_key(artist), MusicUtils.album_key(album))
+            for cover, updated in [("lfm_cover", "lfm_cover_updated"), ("spotify_cover", "spotify_cover_updated")]: # (column names only come from code)
+                found = curFm.execute(f"SELECT {cover}, {updated} FROM info_releases WHERE artist_key = ? AND album_key = ? AND {cover} IS NOT NULL AND {cover} != '' ORDER BY {updated} DESC", keys).fetchone()
+                if found and (any_age or utl_s.force_integer(found[1]) > utl_s.utcnow() - MusicUtils.cover_max_age()):
+                    return str(found[0])
+            for (cover,) in curFm.execute("SELECT rym_cover FROM info_releases WHERE artist_key = ? AND album_key = ? AND rym_cover IS NOT NULL AND rym_cover != ''", keys).fetchall():
+                if not MusicUtils.is_rym_placeholder(str(cover)):
+                    return str(cover)
+        except Exception as e:
+            utl_s.debug(f"Error while fetching cover from database: {e}")
+        return ""
+
+
+
+    def is_rym_placeholder(url: str) -> bool:
+        """True for RYM's stand-in images (blocked art, 'no cover' pictures like .../img/images/8m.png): real covers are under /i/"""
+        return (not url) or ("/img/" in url) or ("/i/" not in url)
+
+
+
+    def stored_track(artist: str, track: str) -> tuple[str, str, str]:
+        """(artist, album, track) in the most scrobbled spellings of the bot's scrobbles (album: the one it was scrobbled with most often, '' if none),
+        None if the track wasn't scrobbled"""
+        try:
+            conFm = MusicUtils.fm_connection()
+            curFm = conFm.cursor()
+            keys  = (MusicUtils.artist_key(artist), MusicUtils.track_key(track))
+            names = []
+            for column, extra in [("artist_full", ""), ("album_full", " AND album_key != ''"), ("track_full", "")]:
+                found = curFm.execute(f"SELECT {column} FROM scrobbles WHERE artist_key = ? AND track_key = ?{extra} GROUP BY {column} ORDER BY COUNT(*) DESC LIMIT 1", keys).fetchone()
+                names.append(str(found[0]) if found and found[0] else "")
+        except Exception as e:
+            utl_s.debug(f"Error while fetching a track from database: {e}")
+            return None
+        if not names[0]:
+            return None
+        return names[0], names[1], names[2] or track
+
+
+
+    def track_cover(artist: str, track: str) -> str:
+        """saved cover (any age) of the album the track was scrobbled with most often, empty string if none"""
+        try:
+            conFm = MusicUtils.fm_connection()
+            found = conFm.cursor().execute("SELECT album_full FROM scrobbles WHERE artist_key = ? AND track_key = ? AND album_key != '' GROUP BY album_key ORDER BY COUNT(*) DESC LIMIT 1",
+                                           (MusicUtils.artist_key(artist), MusicUtils.track_key(track))).fetchone()
+        except Exception as e:
+            utl_s.debug(f"Error while fetching the album of a track from database: {e}")
+            return ""
+        return MusicUtils.database_cover(artist, str(found[0]), True) if found and found[0] else ""
+
+
+
+    def is_nsfw(artist: str, album: str) -> bool:
+        """whether the album cover is marked as NSFW"""
+        try:
+            conFm = MusicUtils.fm_connection()
+            return conFm.cursor().execute("SELECT 1 FROM nsfw_releases WHERE artist_key = ? AND album_key = ?", (MusicUtils.artist_key(artist), MusicUtils.album_key(album))).fetchone() is not None
+        except Exception as e:
+            utl_s.debug(f"Error while checking NSFW status: {e}")
+            return False
+
+
+
+    def custom_cover(artist: str, album: str) -> str:
+        """album cover set by mods (-setcover): it comes before every other cover (some bands' covers are never uploaded to last.fm), empty string if none"""
+        if not album:
+            return ""
+        try:
+            conFm  = MusicUtils.fm_connection()
+            custom = conFm.cursor().execute("SELECT image_url FROM custom_images WHERE artist_key = ? AND album_key = ? AND album_key != ''", (MusicUtils.artist_key(artist), MusicUtils.album_key(album))).fetchone()
+        except Exception as e:
+            utl_s.debug(f"Error while fetching custom cover from database: {e}")
+            return ""
+        return str(custom[0]) if custom and custom[0] else ""
+
+
+
+    def thumbnail_cover(artist: str, album: str, url: str) -> str:
+        """cover url for an embed thumbnail: the custom cover of the album if mods set one, otherwise the given one,
+        empty string for covers marked as NSFW (thumbnails can't be spoilered)"""
+        if not album:
+            return url or ""
+        url = MusicUtils.custom_cover(artist, album) or url
+        if not url:
+            return ""
+        return "" if MusicUtils.is_nsfw(artist, album) else url
+
+
+
+    def spotify_client():
+        """one client for the whole bot: it keeps its access token until it expires (a new client would request a new one every time)"""
+        client_id, client_secret = os.getenv("Spotify_ClientID"), os.getenv("Spotify_ClientSecret")
+        if not spotipy_enabled or not client_id or not client_secret:
+            return None
+        if "client" not in SPOTIFY:
+            SPOTIFY["client"] = spotipy.Spotify(auth_manager=SpotifyClientCredentials(client_id=client_id, client_secret=client_secret))
+        return SPOTIFY["client"]
