@@ -1,10 +1,12 @@
 __pycache__
 .env
 .git
+.gitattributes
 .cache
 .claude
 databases/
 temp/
+logs/
 other/old_versions/
 test.py
 cogs/sandbox.py
