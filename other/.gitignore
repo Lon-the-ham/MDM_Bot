@@ -2,6 +2,7 @@ test.py
 cog_enable-disable.txt
 .cache
 __pycache__
-old_versions
-plans
-spikes
+old_versions/
+plans/
+spikes/
+test/
