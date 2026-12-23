@@ -90,7 +90,7 @@ class Administration_of_Bot_Instance(commands.Cog):
 
     @commands.command(name="hostsetting", aliases = ["hostset"])
     async def _hostsetting(self, ctx, *, args: str = ""):
-        """🔒 Settings only for the host of a bot instance
+        """🔒💻 Settings only for the host of a bot instance
 
         `<prefix>hostsetting <instance> <setting> <value>` (instance `0` for all), e.g. `<prefix>hostsetting 0 cloud backup on`
         Settings like `reboot time`, `scrobbling`, `cloud backup`, `week start`, `music info auto fetch`, ...

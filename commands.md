@@ -1,6 +1,6 @@
 # MDM Bot commands
 
-Full reference of all commands, with all arguments and options. In Discord, `-help` shows a short version of each, `-help <number>` the commands of a category and `-help <command>` a single command. The examples use the default prefix `-`. Commands marked with 🔒 are for moderators only.
+Full reference of all commands, with all arguments and options. In Discord, `-help` shows a short version of each, `-help <number>` the commands of a category and `-help <command>` a single command. The examples use the default prefix `-`. Commands marked with 🔒 are for moderators only, 🔒💻 only for the host of the bot.
 
 Some commands depend on the bot's settings (API keys, server functionalities) and might not be available on every server.
 
@@ -3019,7 +3019,7 @@ The database backups (`.zip` files in the bot channel) contain all `.db` files e
 
 aliases: `hostset`
 
-🔒 Settings only for the host of a bot instance
+🔒💻 Settings only for the host of a bot instance
 
 `-hostsetting <instance> <setting> <value>`. Host settings are instance specific: put the instance number first, `0` changes all instances you host; without number the active instance is changed (in DMs: the instance you DM). E.g. `-hostsetting 2 reboot time 4:30 Europe/Berlin` or `-hostsetting 0 cloud backup on`.
 
