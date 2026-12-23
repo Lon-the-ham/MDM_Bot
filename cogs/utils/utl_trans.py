@@ -51,6 +51,9 @@ def plain_letter(c: str) -> str:
 # backticks and all kinds of quotation marks -> simple apostrophe
 QUOTES = str.maketrans(dict.fromkeys('`"´‘’“”', "'"))
 
+# text Discord would format: __underline__, _italic_ (the closing _ not before a letter, digit or _), *italic* and **bold**, ~~strikethrough~~, ||spoiler||
+LINK_FORMATTING = re.compile(r"__.+__|_(?:__|[^_])+_(?![A-Za-z0-9_])|\*.+\*|~~.+~~|\|\|.+\|\|")
+
 
 
 class TransformationUtils():
@@ -94,11 +97,9 @@ class TransformationUtils():
 
 
     def escape_link_text(s) -> str:
-        """clean_text_escape_markdown for the text of a masked link [text](url): underscores only if one of them can format
-        Discord's italics need a closing _ before a non-word character or the end, underline needs __ (so 'lon_the_ham' stays as it is,
-        an escaped underscore shows its backslash in a link text). Only for link texts: Discord parses them on their own,
-        elsewhere an underscore left as it is could pair with one in the text around it (e.g. a URL or an emoji name after it)"""
-        text = TransformationUtils.clean_text_escape_markdown(s)
-        if "__" in str(s) or re.search(r"_(?![A-Za-z0-9_])", str(s)):
-            return text
-        return text.replace("\\_", "_")
+        """clean_text_escape_markdown for the text of a masked link [text](url), where Discord shows the backslashes: only brackets are escaped,
+        unless the text has a complete pair of markdown signs (LINK_FORMATTING). Only for link texts: Discord parses them on their own,
+        elsewhere a sign left as it is could pair with one in the text around it (e.g. a URL or an emoji name after it)"""
+        if LINK_FORMATTING.search(str(s)):
+            return TransformationUtils.clean_text_escape_markdown(s)
+        return re.sub(r"([\[\]])", r"\\\1", TransformationUtils.clean_text(s))

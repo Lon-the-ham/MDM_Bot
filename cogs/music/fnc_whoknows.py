@@ -364,12 +364,12 @@ class WhoKnowsFunctions():
         previous = utl_m.crown_row(server.id, target["artist_key"])
         WhoKnowsFunctions.set_crown(server.id, target["artist"], target["artist_key"], holder, member.name, playcount)
         if previous is None or not previous[0]:
-            return f"Crown claimed by {member.name} with {playcount} plays! {utl_g.emoji('thumbs_up')}"
+            return f"Crown claimed by {utl_t.clean_text_escape_markdown(member.name)} with {playcount} plays! {utl_g.emoji('thumbs_up')}"
         if previous[0].lower() == holder.lower():
             if playcount > previous[2]:
                 return f"(Updated crown playcount from {previous[2]} to {playcount}. {utl_g.emoji('stonks')})"
             return ""
-        return f"{member.name} yoinked crown (with {playcount} plays) from {previous[1]} ({previous[2]} plays)! {utl_g.emoji('unleashed')}"
+        return f"{utl_t.clean_text_escape_markdown(member.name)} yoinked crown (with {playcount} plays) from {utl_t.clean_text_escape_markdown(previous[1])} ({previous[2]} plays)! {utl_g.emoji('unleashed')}"
 
 
 
