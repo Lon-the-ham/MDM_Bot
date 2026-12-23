@@ -1,4 +1,5 @@
 import asyncio
+import collections
 import datetime
 import discord
 import math
@@ -24,7 +25,7 @@ from cogs.utils.utl_trans      import TransformationUtils as utl_t
 TASTE_COLOUR        = 0xb06500
 STREAK_MIN          = {"artist": 25, "album": 25, "track": 10}
 STREAKS_PER_PAGE    = 5
-OVERVIEW_DAYS       = 8
+OVERVIEW_DAYS       = 28
 OVERVIEW_DAYS_MAX   = 100
 OVERVIEW_DAYS_PER_PAGE = 4
 OVERVIEW_ESTIMATE_SHARE = 0.1 # the listening time gets a '~' if more than 10% of the day's plays have no known track length
@@ -191,11 +192,13 @@ class UserStatsFunctions():
         artist/album/track: (name(s), plays) of the most played one (ties: the later play), None if there is none; genres: names of the top 3 genres"""
         conFm = utl_m.fm_connection()
         curFm = conFm.cursor()
-        rows  = curFm.execute("""SELECT utc_time, artist_key, album_key, track_key, album_full, track_full FROM scrobbles
+        rows  = curFm.execute("""SELECT utc_time, artist_key, album_key, track_key, artist_full, album_full, track_full FROM scrobbles
                                  WHERE lfm_name = ? AND utc_time >= ? AND artist_key != ''""", (lfm_name, start)).fetchall()
         lengths = utl_mi.track_lengths(curFm, list({str(row[1]) for row in rows}))
         days = {}
-        for utc_time, artist_key, album_key, track_key, album_full, track_full in rows:
+        spellings = {} # artist_key -> plays per spelling (only of these days: utl_m.artist_spellings reads all scrobbles of the artists, which is slow)
+        for utc_time, artist_key, album_key, track_key, artist_full, album_full, track_full in rows:
+            spellings.setdefault(artist_key, collections.Counter())[str(artist_full or "")] += 1
             utc_time = utl_s.force_integer(utc_time)
             day      = days.setdefault(start + (utc_time - start) // DAY * DAY, {"plays": 0, "known": 0, "seconds": 0, "artists": {}, "albums": {}, "tracks": {}})
             day["plays"] += 1
@@ -209,9 +212,8 @@ class UserStatsFunctions():
                 plays, latest, shown = day[kind].get(key, (0, 0, ""))
                 day[kind][key] = (plays + 1, max(latest, utc_time), name if utc_time >= latest else shown) # (the spelling of the latest play)
 
-        artist_keys = list({key for day in days.values() for key in day["artists"]})
-        names = utl_m.artist_spellings(artist_keys, [lfm_name])
-        tags  = utl_gd.artist_genre_sources(artist_keys, names)
+        names = {key: counts.most_common(1)[0][0] for key, counts in spellings.items()}
+        tags  = utl_gd.artist_genre_sources(list(names), names)
         result = {}
         for day_start, day in days.items():
             entry = {"plays": day["plays"], "estimated": day["plays"] - day["known"],
@@ -221,8 +223,8 @@ class UserStatsFunctions():
             for kind, single in [("albums", "album"), ("tracks", "track")]:
                 top = UserStatsFunctions.overview_top(day[kind])
                 entry[single] = (names.get(top[0][0], top[0][0]), top[1][2], top[1][0]) if top else None
-            shares, _, _, spellings = utl_ge.user_genre_shares({key: plays for key, (plays, _, _) in day["artists"].items()}, tags)
-            entry["genres"] = [spellings.get(key, key) for key, _ in sorted(shares.items(), key=lambda x: (-x[1], x[0]))[:3]]
+            shares, _, _, genre_names = utl_ge.user_genre_shares({key: plays for key, (plays, _, _) in day["artists"].items()}, tags)
+            entry["genres"] = [genre_names.get(key, key) for key, _ in sorted(shares.items(), key=lambda x: (-x[1], x[0]))[:3]]
             result[day_start] = entry
         return result
 

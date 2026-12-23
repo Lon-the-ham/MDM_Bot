@@ -1491,7 +1491,7 @@ aliases: `overview`
 
 Shows a daily overview of your scrobbles
 
-Listening time, plays, top 3 genres and top artist, album and track per day of the past 8 days. Give a number up to 100 for more days (4 days per page). Mention a user to see their overview.
+Listening time, plays, top 3 genres and top artist, album and track per day of the past 28 days. Give a number up to 100 for more or fewer days (4 days per page). Mention a user to see their overview.
 
 ### ▶️ pace
 

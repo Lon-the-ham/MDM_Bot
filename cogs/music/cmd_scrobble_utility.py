@@ -453,7 +453,7 @@ class Music_Scrobbling(commands.Cog):
     async def _scrobble_overview(self, ctx, *, args: str = ""):
         """Shows a daily overview of your scrobbles
 
-        Listening time, plays and top genres/artist/album/track of the past 8 days (`<prefix>o 30` for more).
+        Listening time, plays and top genres/artist/album/track of the past 28 days (`<prefix>o 60` for more).
         """
         await fnc_us.overview(ctx, args.split())
 
