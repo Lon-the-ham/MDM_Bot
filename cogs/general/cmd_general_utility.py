@@ -125,7 +125,7 @@ class General_Utility(commands.Cog):
     async def _libretranslate(self, ctx, *, args: str = ""):
         """㊙️ Translates using LibreTranslate
 
-        Use `<prefix>ltrx` to also get information about the detected language of your query and the translators confidence.
+        Use `<prefix>ltrx` to also get information about the detected language of your query and the translator's confidence.
         """
         await fnc_trl.libre_translate(ctx, args, False)
 
@@ -200,7 +200,7 @@ class General_Utility(commands.Cog):
     @commands.guild_only()
     @commands.has_permissions(manage_guild=True)
     async def _remind_recurring(self, ctx, *, args: str = ""):
-        """🔒set a recurring reminder
+        """🔒 set a recurring reminder
 
         `<prefix>remind recurring <first time> ;; <interval> ;; <channel> ;; <title> ;; <text>`
         first time as UNIX timestamp, interval e.g. `weekly`, `monthly on 17th` or `every 30 days`, only those two are needed.
@@ -247,7 +247,7 @@ class General_Utility(commands.Cog):
     @commands.guild_only()
     @commands.has_permissions(manage_guild=True)
     async def _reminders_recurring(self, ctx):
-        """🔒Show all recurring reminders on this server
+        """🔒 Show all recurring reminders on this server
         """
         await fnc_rem.list_recurring(ctx)
 
@@ -294,7 +294,7 @@ class General_Utility(commands.Cog):
     async def _timezone_by_location(self, ctx, *, args: str = ""):
         """Show time of given location
 
-        Give argument `<city>, <country>` or to be more precise `<city>, <state>, <country>`.
+        Give argument `<city>` or `<city>, <country>` or `<city>, <state>, <country>`.
         You can also use `<zip code>, <country>`
 
         You can also set your location with `<prefix>tz set <location>` and remove it with `<prefix>tz remove`.

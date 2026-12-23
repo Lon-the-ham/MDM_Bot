@@ -16,8 +16,48 @@ LIST_COG_WORDS  = ["category", "cog", "cat"] # (longest first, `-help cog1` work
 # only listed for the host: these commands have no check of their own (every instance decides whether it is addressed)
 HOST_COMMANDS   = ["hostsetting"]
 
-# full command reference, every command has a section with its full name as heading (e.g. `remind recurring`)
+# full command reference, the commands have a section with their full name as heading (e.g. `remind recurring`), except some short versions (see DOCS_SECTIONS)
 DOCS_URL        = "https://github.com/Lon-the-ham/MDM_Bot/blob/main/commands.md"
+
+# commands that are only a short version or variant of another command (e.g. with a fixed argument): their help links to the section of that command
+DOCS_SECTIONS   = {
+    "assign":         "role",
+    "unassign":       "role",
+    "fnp0":           "fakenowplaying",
+    "fnpx":           "fakenowplaying",
+    "n":              "nowplaying",
+    "spx":            "spotify",
+    "mx":             "musicbee",
+    "apx":            "applemusic",
+    "fmx":            "fm",
+    "trx":            "translate",
+    "ltrx":           "ltr",
+    "sapa":           "sap",
+    "streak history": "streaks",
+    "bl add":         "add",
+    "bl c":           "blc",
+    "bl c roll":      "blc roll",
+    "bl catedit":     "catedit",
+    "bl catrename":   "catrename",
+    "bl clearall":    "clearall",
+    "bl clearcat":    "clearcat",
+    "bl del":         "del",
+    "bl edit":        "edit",
+    "bl export":      "blex",
+    "bl f":           "blf",
+    "bl import":      "blim",
+    "bl index":       "index",
+    "bl ins":         "insert",
+    "bl roll":        "blr",
+    "bl search":      "search",
+    "bl shift":       "shift",
+    "bl showcats":    "showcats",
+    "bl sort":        "blsort",
+    "bl suggest":     "suggest",
+    "bl swap":        "swap",
+    "bl x":           "blx",
+    "bl x roll":      "blx roll",
+}
 
 # fixed cog order: the cog numbers are the same for every user (no matter which commands they can run)
 # member-facing cogs first, administration and help last, loaded cogs that are not listed come before administration
@@ -100,8 +140,11 @@ class HelpFunctions():
 
 
     def docs_link(command) -> str:
-        """link to the command's section in the command reference (GitHub heading anchor of its full name)"""
-        return f"{DOCS_URL}#{command.qualified_name.lower().replace(' ', '-')}"
+        """link to the command's section in the command reference (GitHub heading anchor of its full name),
+        or to the section of the command it is a short version of (DOCS_SECTIONS)
+        the headings start with ▶️: GitHub removes the emoji from the anchor, but keeps its invisible variation selector (%EF%B8%8F)"""
+        section = DOCS_SECTIONS.get(command.qualified_name, command.qualified_name)
+        return f"{DOCS_URL}#%EF%B8%8F-{section.lower().replace(' ', '-')}"
 
 
 

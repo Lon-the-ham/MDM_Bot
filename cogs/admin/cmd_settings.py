@@ -80,7 +80,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="botspamchannel", aliases = ["notification", "notifications", "notificationchannel", "botspam"], extras=CHANNEL)
     @commands.check(SERVER)
     async def _set_botspam(self, ctx, *, args: str = ""):
-        """Set the botspam/notifications channel
+        """🔒 Set the botspam/notifications channel
 
         Use `<prefix>set botspam <#channel>` (or channel ID/name, `none` to remove).
         This channel will be used for all kinds of notifications from this bot.
@@ -92,7 +92,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="generalchannel", aliases = ["general"], extras=CHANNEL)
     @commands.check(SERVER)
     async def _set_general(self, ctx, *, args: str = ""):
-        """Set the general channel
+        """🔒 Set the general channel
 
         Use `<prefix>set general <#channel>` (or channel ID/name, `none` to remove).
         This channel is where welcome messages will appear.
@@ -104,10 +104,10 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="rolechannel", aliases = ["roleschannel"], extras=CHANNEL)
     @commands.check(SERVER)
     async def _set_rolechannel(self, ctx, *, args: str = ""):
-        """Set the roles channel
+        """🔒 Set the roles channel
 
         Use `<prefix>set rolechannel <#channel>` (or channel ID/name, `none` to remove).
-        This channel is where users can assign/unsassign roles to themselves by placing reacts.
+        This channel is where users can assign/unassign roles to themselves by placing reacts.
         """
         await fnc_set.set_channel(ctx, args.split(), "role channel")
 
@@ -116,7 +116,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="accesswallchannel", aliases = ["wintersgatechannel"], extras=CHANNEL)
     @commands.check(SERVER)
     async def _set_accesswallchannel(self, ctx, *, args: str = ""):
-        """Set the access wall channel
+        """🔒 Set the access wall channel
 
         `<prefix>set accesswallchannel <#channel>`: where new users introduce themselves before verification.
         """
@@ -127,7 +127,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="accesswallrolechannel", aliases = ["accesswallroleschannel", "wallrolechannel"], extras=CHANNEL)
     @commands.check(SERVER)
     async def _set_accesswallrolechannel(self, ctx, *, args: str = ""):
-        """Set the access wall roles channel
+        """🔒 Set the access wall roles channel
 
         `<prefix>set accesswallrolechannel <#channel>`: role channel for members behind the access wall.
         """
@@ -138,7 +138,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="turingchannel", aliases = ["turingtestchannel"], extras=CHANNEL)
     @commands.check(SERVER)
     async def _set_turingchannel(self, ctx, *, args: str = ""):
-        """Set the turing test channel
+        """🔒 Set the turing test channel
 
         `<prefix>set turingchannel <#channel>`, see `<prefix>help set turingtest`.
         """
@@ -149,7 +149,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="inactivitychannel", aliases = ["slumberchannel", "prunechannel"], extras=CHANNEL)
     @commands.check(SERVER)
     async def _set_inactivitychannel(self, ctx, *, args: str = ""):
-        """Set the inactivity channel
+        """🔒 Set the inactivity channel
 
         `<prefix>set inactivitychannel <#channel>`: where the inactivity filter puts inactive members.
         """
@@ -160,7 +160,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="genretagchannel", aliases = ["genretagchannels"], extras=CHANNEL)
     @commands.check(SERVER)
     async def _set_genretagchannel(self, ctx, *, args: str = ""):
-        """Set the channels where the genre tag reminder is active
+        """🔒 Set the channels where the genre tag reminder is active
 
         1st argument needs to be `add` or `remove` followed by channels to change channels,
         or `show` to just show channels.
@@ -178,7 +178,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="accesswallrole", aliases = ["accesswall_role"], extras=ROLE)
     @commands.check(SERVER)
     async def _set_accesswallrole(self, ctx, *, args: str = ""):
-        """Set the access wall role.
+        """🔒 Set the access wall role.
 
         Use role mention, ID or name. Or use argument `none` to remove.
         """
@@ -189,7 +189,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="botdisplayrole", aliases = ["botdisplay_role"], extras=ROLE)
     @commands.check(SERVER)
     async def _set_botdisplayrole(self, ctx, *, args: str = ""):
-        """Set the bot display role.
+        """🔒 Set the bot display role.
 
         Use role mention, ID or name. Or use argument `none` to remove.
         """
@@ -200,7 +200,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="communityrole", aliases = ["community_role"], extras=ROLE)
     @commands.check(SERVER)
     async def _set_communityrole(self, ctx, *, args: str = ""):
-        """Set the community role.
+        """🔒 Set the community role.
 
         Use role mention, ID or name. Or use argument `none` to remove.
         """
@@ -211,7 +211,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="inactivityrole", aliases = ["inactivity_role"], extras=ROLE)
     @commands.check(SERVER)
     async def _set_inactivityrole(self, ctx, *, args: str = ""):
-        """Set the inactivity role.
+        """🔒 Set the inactivity role.
 
         Use role mention, ID or name. Or use argument `none` to remove.
         """
@@ -222,7 +222,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="timeoutrole", aliases = ["timeout_role"], extras=ROLE)
     @commands.check(SERVER)
     async def _set_timeoutrole(self, ctx, *, args: str = ""):
-        """Set the timeout role.
+        """🔒 Set the timeout role.
 
         Use role mention, ID or name. Or use argument `none` to remove.
         """
@@ -233,7 +233,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="verifiedrole", aliases = ["verified_role"], extras=ROLE)
     @commands.check(SERVER)
     async def _set_verifiedrole(self, ctx, *, args: str = ""):
-        """Set the verified role.
+        """🔒 Set the verified role.
 
         Use role mention, ID or name. Or use argument `none` to remove.
         """
@@ -244,7 +244,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="modrole", aliases = ["moderatorrole", "tierrole", "modtier"], extras=ROLE)
     @commands.check(SERVER)
     async def _set_modrole(self, ctx, *, args: str = ""):
-        """Set the role of a moderator tier.
+        """🔒 Set the role of a moderator tier.
 
         `<prefix>set modrole <tier 1-4> <role>` (1 is the highest), see `<prefix>settings permissions`.
         """
@@ -261,7 +261,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="accesswall", aliases = ["wintersgate"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_accesswall(self, ctx, *, args: str = ""):
-        """Enable/disable access wall
+        """🔒 Enable/disable access wall
 
         `<prefix>set accesswall on/off`: new members need to be verified before they see the server.
         Needs `accesswallchannel`, `accesswallrole` and `verifiedrole` (or use `<prefix>setup`).
@@ -273,7 +273,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="accesswallroles", aliases = ["accesswallreactionroles", "wallroles"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_accesswallroles(self, ctx, *, args: str = ""):
-        """Enable/disable reaction roles behind the access wall
+        """🔒 Enable/disable reaction roles behind the access wall
 
         `<prefix>set accesswallroles on/off`: members behind the access wall can react for roles of `accesswallcat` categories.
         """
@@ -284,7 +284,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="autorole", aliases = ["automaticrole", "communityrolefeature"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_autorole(self, ctx, *, args: str = ""):
-        """Enable/disable auto role assignment on join
+        """🔒 Enable/disable auto role assignment on join
 
         `<prefix>set autorole on/off`: new members get the `<prefix>set communityrole` role.
         """
@@ -295,7 +295,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="botroleswitch", aliases = ["displayroleswitch"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_botrole(self, ctx, *, args: str = ""):
-        """Enable/disable switching display role
+        """🔒 Enable/disable switching display role
 
         `<prefix>set botroleswitch on/off`: with several instances only the active one gets the `botdisplayrole`.
         """
@@ -306,7 +306,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="customresponse", aliases = ["customresponses", "customcommand", "customcommands"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_customresponse(self, ctx, *, args: str = ""):
-        """Enable/disable custom responses
+        """🔒 Enable/disable custom responses
 
         `<prefix>set customresponse on/off`: responses to the triggers set via `<prefix>shenaniganadd`.
         """
@@ -317,7 +317,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="genretagreminder", aliases = ["genrereminder", "tagreminder"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_genretagreminder(self, ctx, *, args: str = ""):
-        """Enable/disable genre tag reminder
+        """🔒 Enable/disable genre tag reminder
 
         1st arg needs to be `on` or `off`.
         Set the channels where it's active with `<prefix>set genretagchannel`.
@@ -329,7 +329,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="memo", aliases = ["backlog", "memos", "backlogs"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_memo(self, ctx, *, args: str = ""):
-        """Enable/disable memo/backlog commands
+        """🔒 Enable/disable memo/backlog commands
 
         1st arg needs to be `on` or `off`.
         """
@@ -340,7 +340,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="pingterest", aliases = ["pingterests", "pingableinterests"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_pingterest(self, ctx, *, args: str = ""):
-        """Enable/disable pingable interests
+        """🔒 Enable/disable pingable interests
 
         1st arg needs to be `on` or `off`.
         """
@@ -351,7 +351,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="reactionroles", aliases = ["reactionrole"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_reactionroles(self, ctx, *, args: str = ""):
-        """Enable/disable reaction roles
+        """🔒 Enable/disable reaction roles
 
         1st arg needs to be `on` or `off`.
         """
@@ -362,7 +362,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="reminders", aliases = ["reminder", "reminderfunctionality"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_reminders(self, ctx, *, args: str = ""):
-        """Enable/disable reminders for non-mods
+        """🔒 Enable/disable reminders for non-mods
 
         1st arg needs to be `on` or `off`.
         If turned off, only users with manage server permission can create new reminders.
@@ -374,7 +374,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="suppressbotspam", aliases = ["botspamsuppress"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_suppressbotspam(self, ctx, *, args: str = ""):
-        """Enable/disable suppression of edit/delete notifications in the botspam channel
+        """🔒 Enable/disable suppression of edit/delete notifications in the botspam channel
 
         1st arg needs to be `on` or `off`.
         """
@@ -385,7 +385,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="timeout", aliases = ["muting"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_timeout(self, ctx, *, args: str = ""):
-        """Enable/disable timeout system
+        """🔒 Enable/disable timeout system
 
         1st arg needs to be `on` or `off`.
         Muted members get the `<prefix>set timeoutrole` role instead of their other roles.
@@ -397,7 +397,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="turingtest", aliases = ["turing"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_turingtest(self, ctx, *, args: str = ""):
-        """Enable/disable turing test
+        """🔒 Enable/disable turing test
         (only available if access wall is enabled)
 
         `<prefix>set turingtest on/off`: kicks unverified members who react to the `<prefix>set turingmsg` message.
@@ -410,7 +410,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="turingaction", aliases = ["turingban", "turingkick", "turingpenalty"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_turingaction(self, ctx, *, args: str = ""):
-        """Set whether the turing test kicks or bans
+        """🔒 Set whether the turing test kicks or bans
 
         1st arg needs to be `kick` (default) or `ban`.
         Kicked users can rejoin and try again, banned users can't.
@@ -422,7 +422,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="turingbanmsg", aliases = ["turingbanmessage"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_turingbanmsg(self, ctx, *, args: str = ""):
-        """Enable/disable the DM to users kicked/banned by the turing test
+        """🔒 Enable/disable the DM to users kicked/banned by the turing test
 
         1st arg needs to be `on` or `off`.
         Set the text via `<prefix>set turingbantext <text>`.
@@ -434,7 +434,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="turingmsg", aliases = ["turingcalibration", "turingmessage"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_turingcalibration(self, ctx, *, args: str = ""):
-        """Recalibrate turing test
+        """🔒 Recalibrate turing test
 
         Uses the last message of the turing channel, or give a message ID/link.
         """
@@ -445,7 +445,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="welcome", aliases = ["welcoming"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_welcome(self, ctx, *, args: str = ""):
-        """Enable/disable welcome messages
+        """🔒 Enable/disable welcome messages
 
         1st arg needs to be `on` or `off`.
         Sent to the general channel on join (with access wall: on verification).
@@ -457,7 +457,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.group(name="inactivityfilter", aliases = ["userfilter", "userinactivityfilter"], invoke_without_command=True, extras=FEATURE)
     @commands.check(SERVER)
     async def _set_inactivityfilter(self, ctx, *, args: str = ""):
-        """Enable/disable inactivity filter
+        """🔒 Enable/disable inactivity filter
 
         `<prefix>set inactivityfilter on/off`, `<prefix>set inactivityfilter days 90` sets after how many days.
         """
@@ -468,7 +468,7 @@ class Administration_of_Settings(commands.Cog):
     @_set_inactivityfilter.command(name="days", aliases = ["day", "time", "triggertime"])
     @commands.check(SERVER)
     async def _set_inactivityfilter_days(self, ctx, *, args: str = ""):
-        """Sets the amount of days people can be inactive without being put into inactivity/slumber channel (if the user inactivity filter is enabled)
+        """🔒 Sets the amount of days people can be inactive without being put into inactivity/slumber channel (if the user inactivity filter is enabled)
         """
         await fnc_set.set_inactivity_days(ctx, args.split())
 
@@ -483,7 +483,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="penaltynotifier", aliases = ["penaltynotification", "usermutebankicknotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_penaltynotifier(self, ctx, *, args: str = ""):
-        """Enable/disable DM notifications to users who get banned/kicked/muted
+        """🔒 Enable/disable DM notifications to users who get banned/kicked/muted
 
         1st arg needs to be `on` or `off`.
         Only full members (with verified/community role, depending on settings) get notified.
@@ -495,7 +495,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="detailederrorreporting", aliases = ["detailederrornotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_detailederrornotification(self, ctx, *, args: str = ""):
-        """Enable/disable detailed error reports in the botspam channel
+        """🔒 Enable/disable detailed error reports in the botspam channel
 
         1st arg needs to be `on` or `off`.
         """
@@ -506,7 +506,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="channelnotification", aliases = ["channelsnotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_channelnotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for created/deleted channels
+        """🔒 Enable/disable notifications for created/deleted channels
 
         1st arg needs to be `on` or `off`.
         """
@@ -517,7 +517,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="threadnotification", aliases = ["threadsnotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_threadnotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for created/deleted threads
+        """🔒 Enable/disable notifications for created/deleted threads
 
         1st arg needs to be `on` or `off`.
         """
@@ -528,7 +528,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="rolenotification", aliases = ["rolesnotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_rolenotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for created/deleted roles
+        """🔒 Enable/disable notifications for created/deleted roles
 
         1st arg needs to be `on` or `off`.
         """
@@ -539,7 +539,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="assignnotification", aliases = ["assignotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_assignnotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for assigned/unassigned roles
+        """🔒 Enable/disable notifications for assigned/unassigned roles
 
         1st arg needs to be `on` or `off`.
         """
@@ -550,7 +550,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="vcnotification", aliases = ["voicechatnotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_vcnotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for users joining/leaving voice chats
+        """🔒 Enable/disable notifications for users joining/leaving voice chats
 
         1st arg needs to be `on` or `off`.
         """
@@ -561,7 +561,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="joinleavenotification", aliases = ["serverjoinleavenotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_joinleavenotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for users joining/leaving the server
+        """🔒 Enable/disable notifications for users joining/leaving the server
 
         1st arg needs to be `on` or `off`.
         """
@@ -572,7 +572,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="editnotification", aliases = ["msgeditnotification", "messageeditnotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_editnotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for edited and deleted messages
+        """🔒 Enable/disable notifications for edited and deleted messages
 
         1st arg needs to be `on` or `off`.
         """
@@ -583,7 +583,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="usernamenotification", aliases = ["namechangenotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_usernamenotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for users changing their server name
+        """🔒 Enable/disable notifications for users changing their server name
 
         1st arg needs to be `on` or `off`.
         """
@@ -594,7 +594,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="eventnotification", aliases = ["scheduledeventnotification", "eventsnotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_eventnotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for scheduled events
+        """🔒 Enable/disable notifications for scheduled events
 
         1st arg needs to be `on` or `off`.
         """
@@ -605,7 +605,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="invitenotification", aliases = ["invitationnotification", "invitecreatenotification"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_invitenotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for created invites
+        """🔒 Enable/disable notifications for created invites
 
         1st arg needs to be `on` or `off`.
         """
@@ -616,7 +616,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="modsmodsmodsnotification", aliases = ["modsmodsmods"], extras=NOTIF)
     @commands.check(SERVER)
     async def _set_modsmodsmodsnotification(self, ctx, *, args: str = ""):
-        """Enable/disable notifications for when users write 'mods mods mods'
+        """🔒 Enable/disable notifications for when users write 'mods mods mods'
 
         1st arg needs to be `on` or `off`.
         """
@@ -633,7 +633,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="welcometext", aliases = ["welcomemsgtext", "welcomemessagetext"], extras=TEXT)
     @commands.check(SERVER)
     async def _set_welcometext(self, ctx, *, args: str = ""):
-        """Set the welcome message text
+        """🔒 Set the welcome message text
 
         Depending on whether the access wall is set `on` or `off` a different text will be saved.
         Without argument the text is set back to default. Write `@user` to mention the new member and `emoji:<name>` for bot emoji.
@@ -645,7 +645,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="accesswalltext", aliases = ["accesswallmsg"], extras=TEXT)
     @commands.check(SERVER)
     async def _set_accesswalltext(self, ctx, *, args: str = ""):
-        """Set the initial message text in the access wall when new users join
+        """🔒 Set the initial message text in the access wall when new users join
 
         Without argument the text is set back to default. Write `@user` to mention the new member and `emoji:<name>` for bot emoji.
         """
@@ -656,7 +656,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="turingbantext", aliases = ["turingbanmsgtext", "turingbanmessagetext"], extras=TEXT)
     @commands.check(SERVER)
     async def _set_turingbantext(self, ctx, *, args: str = ""):
-        """Set the DM text for those failing the turing test (kicked or banned).
+        """🔒 Set the DM text for those failing the turing test (kicked or banned).
 
         Use command without argument to disable message.
         """
@@ -673,7 +673,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.group(name="rolecat", aliases = ["rolecategory"], invoke_without_command=True, extras=ROLES)
     @commands.check(SERVER)
     async def _set_rolecat(self, ctx, *, args: str = ""):
-        """Set category for roles
+        """🔒 Set category for roles
 
         `<prefix>set rolecat <role> <category>` (several roles as @mentions), see also `<prefix>set rolecat between`.
         """
@@ -684,7 +684,7 @@ class Administration_of_Settings(commands.Cog):
     @_set_rolecat.command(name="between", aliases = ["amidst"])
     @commands.check(SERVER)
     async def _set_rolecat_between(self, ctx, *, args: str = ""):
-        """Set category for roles between 2 roles
+        """🔒 Set category for roles between 2 roles
 
         `<prefix>set rolecat between <@role1> <@role2> <category>` (incl. the two roles)
         """
@@ -695,7 +695,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="rolemoji", aliases = ["roleemoji"], extras=ROLES)
     @commands.check(SERVER)
     async def _set_rolemoji(self, ctx, *, args: str = ""):
-        """Set emoji of roles (for reacts)
+        """🔒 Set emoji of roles (for reacts)
 
         `<prefix>set rolemoji <role> <emoji>` (several pairs separated by semicolons), then `<prefix>rcupdate`.
         """
@@ -706,7 +706,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.group(name="assignability", aliases = ["roleassignability"], invoke_without_command=True, extras=ROLES)
     @commands.check(SERVER)
     async def _set_assignability(self, ctx, *, args: str = ""):
-        """Set assignability of roles
+        """🔒 Set assignability of roles
 
         `<prefix>set assignability <role or category> true/false`: whether members can give it to themselves.
         """
@@ -717,7 +717,7 @@ class Administration_of_Settings(commands.Cog):
     @_set_assignability.command(name="allon", aliases = ["alltrue", "all"])
     @commands.check(SERVER)
     async def _set_assignability_allon(self, ctx, *, args: str = ""):
-        """Sets all roles (with no extra perms) to assignable
+        """🔒 Sets all roles (with no extra perms) to assignable
 
         Special roles (timeout role, verified role, ...) stay unassignable.
         """
@@ -728,7 +728,7 @@ class Administration_of_Settings(commands.Cog):
     @_set_assignability.command(name="alloff", aliases = ["allfalse"])
     @commands.check(SERVER)
     async def _set_assignability_alloff(self, ctx, *, args: str = ""):
-        """Sets all roles to NOT assignable"""
+        """🔒 Sets all roles to NOT assignable"""
         await fnc_setr.set_assignability_all(ctx, False)
 
 
@@ -736,7 +736,7 @@ class Administration_of_Settings(commands.Cog):
     @_set_assignability.command(name="allbelow", aliases = ["under", "below"])
     @commands.check(SERVER)
     async def _set_assignability_allbelow(self, ctx, *, args: str = ""):
-        """Set role assignability below certain role
+        """🔒 Set role assignability below certain role
 
         `<prefix>set assignability allbelow <role> true/false` (incl. that role)
         """
@@ -747,7 +747,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="reactrolecat", aliases = ["reactionrolecategories", "reactrolecategory"], extras=ROLES)
     @commands.check(SERVER)
     async def _set_reactrolecategories(self, ctx, *, args: str = ""):
-        """Include/exclude role categories for reaction role feature
+        """🔒 Include/exclude role categories for reaction role feature
 
         `<prefix>set reactrolecat <category> on/off`, also `rename <new name>` or `remove`.
         """
@@ -758,7 +758,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="reactroleorder", aliases = ["reactionroleorder", "reactionrolerank", "reactrolerank", "reactcatorder", "reactcatrank"], extras=ROLES)
     @commands.check(SERVER)
     async def _set_reactroleorder(self, ctx, *, args: str = ""):
-        """Set the order of reaction role categories
+        """🔒 Set the order of reaction role categories
 
         `<prefix>set reactroleorder <category> <position>` (1 is the first)
         """
@@ -769,7 +769,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="reactrolesorting", aliases = ["reactionrolesorting", "reactrolesort", "reactionrolesort", "reactcatsort", "reactcatsorting"], extras=ROLES)
     @commands.check(SERVER)
     async def _set_reactrolesorting(self, ctx, *, args: str = ""):
-        """Set sorting of roles within reaction role categories
+        """🔒 Set sorting of roles within reaction role categories
 
         `<prefix>set reactrolesorting rank` (role hierarchy) or `alphabetical`
         """
@@ -780,7 +780,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="reactroletype", aliases = ["reactionroletype", "reactrolebutton", "reactbuttontype"], extras=ROLES)
     @commands.check(SERVER)
     async def _set_reactroletype(self, ctx, *, args: str = ""):
-        """Set button type of roles within category
+        """🔒 Set button type of roles within category
 
         `<prefix>set reactroletype <category> f` (free) or `r` (radiobutton: only one role, e.g. for colours)
         """
@@ -791,7 +791,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="accesswallcat", aliases = ["accesswallcategory", "wallcat", "wallcategory"], extras=ROLES)
     @commands.check(SERVER)
     async def _set_accesswallcat(self, ctx, *, args: str = ""):
-        """Mark reaction role category for the access wall
+        """🔒 Mark reaction role category for the access wall
 
         `<prefix>set accesswallcat <category> on/off`, see `<prefix>set accesswallroles`.
         """
@@ -802,7 +802,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="reactroleembed", aliases = ["reactionroleembed"], extras=ROLES)
     @commands.check(SERVER)
     async def _set_reactroleembed(self, ctx, *, args: str = ""):
-        """Set customised embed for reaction role category
+        """🔒 Set customised embed for reaction role category
 
         `<prefix>set reactroleembed <category> ;; <title> ;; <text> ;; <footer> ;; <HEX colour>` (`remove` for default)
         """
@@ -813,7 +813,7 @@ class Administration_of_Settings(commands.Cog):
     @_set.command(name="protection", aliases = ["protecc", "protect"], extras=PROTECT)
     @commands.check(SERVER)
     async def _set_protection(self, ctx, *, args: str = ""):
-        """Protect a role or user from ban/kick/mute
+        """🔒 Protect a role or user from ban/kick/mute
 
         `<prefix>set protection <@role/user> <soft/hard/none> <ban/kick/mute>`, e.g. `<prefix>set protection @Staff soft ban`
         `soft` asks for confirmation, `hard` blocks the command.

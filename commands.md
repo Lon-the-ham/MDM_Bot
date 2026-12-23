@@ -4,25 +4,25 @@ Full reference of all commands, with all arguments and options. In Discord, `-he
 
 Some commands depend on the bot's settings (API keys, server functionalities) and might not be available on every server.
 
-1. [General Utility](#cog-1-general-utility)
-2. [Memo](#cog-2-memo)
-3. [Pingable Interests](#cog-3-pingable-interests)
-4. [Roles](#cog-4-roles)
-5. [Music NowPlaying](#cog-5-music-nowplaying)
-6. [Music Scrobbling](#cog-6-music-scrobbling)
-7. [Music Scrobbling Visuals](#cog-7-music-scrobbling-visuals)
-8. [Music Info](#cog-8-music-info)
-9. [Music Exchange](#cog-9-music-exchange)
-10. [Shenanigans](#cog-10-shenanigans)
-11. [YouTube Download](#cog-11-youtube-download)
-12. [Administration of Server](#cog-12-administration-of-server)
-13. [Administration of Settings](#cog-13-administration-of-settings)
-14. [Administration of Bot Instance](#cog-14-administration-of-bot-instance)
-15. [Help](#cog-15-help)
+1. [General Utility](#%EF%B8%8F-cog-1-general-utility)
+2. [Memo](#%EF%B8%8F-cog-2-memo)
+3. [Pingable Interests](#%EF%B8%8F-cog-3-pingable-interests)
+4. [Roles](#%EF%B8%8F-cog-4-roles)
+5. [Music NowPlaying](#%EF%B8%8F-cog-5-music-nowplaying)
+6. [Music Scrobbling](#%EF%B8%8F-cog-6-music-scrobbling)
+7. [Music Scrobbling Visuals](#%EF%B8%8F-cog-7-music-scrobbling-visuals)
+8. [Music Info](#%EF%B8%8F-cog-8-music-info)
+9. [Music Exchange](#%EF%B8%8F-cog-9-music-exchange)
+10. [Shenanigans](#%EF%B8%8F-cog-10-shenanigans)
+11. [YouTube Download](#%EF%B8%8F-cog-11-youtube-download)
+12. [Administration of Server](#%EF%B8%8F-cog-12-administration-of-server)
+13. [Administration of Settings](#%EF%B8%8F-cog-13-administration-of-settings)
+14. [Administration of Bot Instance](#%EF%B8%8F-cog-14-administration-of-bot-instance)
+15. [Help](#%EF%B8%8F-cog-15-help)
 
-## Cog 1: General Utility
+## ⚙️ Cog 1: General Utility
 
-### calc
+### ▶️ calc
 
 aliases: `calculate`, `wolframalpha`, `woa`, `query`, `tellme`, `mirrormirroronthewall`
 
@@ -30,7 +30,7 @@ Computation via WolframAlpha
 
 This command can be used to make simple calculations, but also to query other things that WolframAlpha can handle such as "How far is Tokyo from Osaka".
 
-### convert
+### ▶️ convert
 
 aliases: `con`, `conv`
 
@@ -56,13 +56,13 @@ Units always convert to their counterpart (Celsius ↔ Fahrenheit, km → miles,
 **Numbers** can have thousands separators (`1'000'000.50`, `1,000,000.50` or `1.000.000,50`); a single dot is always a decimal point (`1.000` is 1).
 `k`, `m` or `b` (or thousand, million, billion) count as magnitude if a unit follows (`-con 2.5k EUR`, `-con 33b JPY to USD`), if they are attached to a currency (`2.5k€`) or if the input starts with a currency (`-con $2.13m`). `5m` alone stays 5 meters.
 
-### currencies
+### ▶️ currencies
 
 aliases: `supportedcurrencies`
 
 Shows the supported currencies for exchangerate conversion
 
-### gpt
+### ▶️ gpt
 
 aliases: `chatgpt`
 
@@ -71,7 +71,7 @@ Query Chat GPT
 Note that this command makes an OpenAI query without any information about the user that the bot otherwise has.  
 Previous conversation is only included if the bot master turned context on (then your GPT queries and answers of the past day in this channel, and a message you reply to).
 
-### gptset
+### ▶️ gptset
 
 aliases: `setgpt`
 
@@ -83,7 +83,7 @@ Use arg `model` to set the OpenAI model.
 
 Use without argument to see settings.
 
-### img
+### ▶️ img
 
 aliases: `image`
 
@@ -91,7 +91,7 @@ Google image search
 
 (the API allows only 100 queries per day)
 
-### languages
+### ▶️ languages
 
 aliases: `language`
 
@@ -99,21 +99,21 @@ list of supported translation languages
 
 (`-tr languages` shows it as well)
 
-### ltr
+### ▶️ ltr
 
 aliases: `libretranslate`, `ltranslate`
 
 Translates using LibreTranslate
 
-Use `-ltrx` to also get information about the detected language of your query and the translators confidence.
+Use `-ltrx` to also get information about the detected language of your query and the translator's confidence.
 
-### ltrx
+### ▶️ ltrx
 
 aliases: `libretranslatex`, `ltranslatex`
 
 Translates using LibreTranslate (with detection info)
 
-### quickpoll
+### ▶️ quickpoll
 
 aliases: `qp`
 
@@ -124,7 +124,7 @@ With `-qp <question> options: <list of things separated by commas>` you can crea
 
 (🔒 By making the 1st argument a #channel mention you can send it over to that channel.)
 
-### react
+### ▶️ react
 
 aliases: `reaction`, `reactions`
 
@@ -132,7 +132,7 @@ aliases: `reaction`, `reactions`
 
 Write `-react <channel> <message id> <reactions>` to add reactions to a message.
 
-### remind
+### ▶️ remind
 
 aliases: `remindme`
 
@@ -144,13 +144,13 @@ First comes the time, then the reminder text:
 
 `in`/`at` can also be left out, e.g. `-remind 5h blablabla`. Decimals like `1.5h` work too, and so do Discord timestamps like `<t:2023668360:f>`.
 
-Use `-reminders` to see or remove your reminders. Mods can set recurring reminders with [`-remind recurring`](#remind-recurring).
+Use `-reminders` to see or remove your reminders. Mods can set recurring reminders with [`-remind recurring`](#%EF%B8%8F-remind-recurring).
 
-### remind recurring
+### ▶️ remind recurring
 
 aliases: `repeating`, `recurringly`, `repeatingly`, `repeatedly`
 
-🔒set a recurring reminder
+🔒 set a recurring reminder
 
 `-remind recurring <unix timestamp> ;; <interval> ;; <channel> ;; <title> ;; <text> ;; <title link> ;; <thumbnail url> ;; <ping list> ;; <emoji>`
 
@@ -172,27 +172,27 @@ With a given day (e.g. `monthly on 17th`) the next reminder after the first one 
 
 Empty arguments still need their double-semicolon, e.g. `-remind recurring 2023668360 ;; weekly ;; ;; ;; hey this is a weekly reminder`. Double-semicolons at the end, where only empty arguments follow, can be left out, e.g. `-remind recurring 2023668360 ;; every 30 days`.
 
-### reminders
+### ▶️ reminders
 
 aliases: `reminder`
 
 Show the reminders you have in this channel
 
-Subcommands: [`all`](#reminders-all), [`remove`](#reminders-remove), 🔒 [`recurring`](#reminders-recurring)
+Subcommands: [`all`](#%EF%B8%8F-reminders-all), [`remove`](#%EF%B8%8F-reminders-remove), 🔒 [`recurring`](#%EF%B8%8F-reminders-recurring)
 
-### reminders all
+### ▶️ reminders all
 
 aliases: `allchannels`, `every`, `everywhere`
 
 Show your reminders in ALL channels of this server
 
-### reminders recurring
+### ▶️ reminders recurring
 
 aliases: `allrecurring`
 
-🔒Show all recurring reminders on this server
+🔒 Show all recurring reminders on this server
 
-### reminders remove
+### ▶️ reminders remove
 
 aliases: `delete`
 
@@ -200,7 +200,7 @@ Remove reminder given by id number
 
 Users with manage server permission can also remove recurring reminders of this server (IDs starting with R).
 
-### roll
+### ▶️ roll
 
 aliases: `rng`, `die`, `random`, `dice`, `choose`
 
@@ -241,7 +241,7 @@ Write modifiers and bonuses without spaces (`4D6k3`, not `4D6 k3`). In compariso
 
 Text after the formula describes the roll, e.g. `-roll 1D20+5 Initiative`, `1D20+5 - Stealth` or `20 Initiative`. Text in brackets describes the dice roll before it, e.g. `2D6[fire] + 1D8[cold]` (one label per roll). Start the label with `\` if it looks like a part of the formula.
 
-### say
+### ▶️ say
 
 aliases: `msg`
 
@@ -250,7 +250,7 @@ aliases: `msg`
 Write `-say <channel name> <message>` to send an embedded message to this channel.  
 Use `-say <channel name> [<header>] <message>` to give it a title as well.
 
-### selfmute
+### ▶️ selfmute
 
 aliases: `selftimeout`
 
@@ -258,7 +258,7 @@ Mutes you for given amount of time
 
 i.e. `-selfmute 2 hours`
 
-### threads
+### ▶️ threads
 
 aliases: `thread`
 
@@ -268,26 +268,26 @@ Provide channel id, name or mention as argument to get a list of all threads of 
 Provide argument `a` to get an alphabetical list of all open threads of public channels.  
 🔒 Provide argument `mod` to get all open threads for non-publicly readable channels (needs manage server permission).
 
-### timezone
+### ▶️ timezone
 
 aliases: `time`, `tz`
 
 Show time of given location
 
-Give argument `<city>, <country>` or to be more precise `<city>, <state>, <country>`.  
+Give argument `<city>` or `<city>, <country>` or `<city>, <state>, <country>`.  
 You can also use `<zip code>, <country>`
 
 You can also set your location with `-tz set <location>` and remove it with `-tz remove`.
 
-### timezone remove
+### ▶️ timezone remove
 
 Remove location for weather and timezone command
 
-### timezone set
+### ▶️ timezone set
 
 Set location for weather and timezone command
 
-### translate
+### ▶️ translate
 
 aliases: `tr`, `trans`
 
@@ -297,23 +297,20 @@ Translates a word or sentence, first argument must be the destination language c
 `-tr from <language 1> to <language 2>`  
 to force translation from a specific language.
 
-Use `-trx` to also get information about the detected language of your query and the translators confidence.
+Use `-trx` to also get information about the detected language of your query and the translator's confidence.
 
 If GoogleTranslate is enabled, you can use `-languages` to see which languages are supported.  
 If not the command will use LibreTranslate instead. You can also access the LibreTranslate translations if GoogleTranslate is enabled by using `-ltr` or `-ltrx`.
 
-### trx
+### ▶️ trx
 
 aliases: `translatex`
 
 Translate (with detection info)
 
-Translates a word or sentence, first argument must be the destination language code.
+Like [`-translate`](#%EF%B8%8F-translate), but also shows information about the detected language and the translator's confidence.
 
-If GoogleTranslate is enabled, you can use `-languages` to see which languages are supported.  
-If not the command will use LibreTranslate instead.
-
-### weather
+### ▶️ weather
 
 aliases: `we`, `wth`, `ww`
 
@@ -324,15 +321,15 @@ You can also use `<zip code>, <country>`
 
 You can also set your location with `-we set <location>` and remove it with `-we remove`.
 
-### weather remove
+### ▶️ weather remove
 
 Remove location for weather and timezone command
 
-### weather set
+### ▶️ weather set
 
 Set location for weather and timezone command
 
-### weatherforecast
+### ▶️ weatherforecast
 
 aliases: `wf`
 
@@ -343,7 +340,7 @@ You can also use `<zip code>, <country>`
 
 You can also set your location with `-we set <location>` and remove it with `-we remove`.
 
-### wiki
+### ▶️ wiki
 
 aliases: `wikipedia`
 
@@ -351,13 +348,13 @@ Queries wikipedia for information
 
 Shows the beginning of the Wikipedia article with that title (English Wikipedia, Japanese for Japanese queries).
 
-## Cog 2: Memo
+## ⚙️ Cog 2: Memo
 
 Your memo/backlog is a numbered list of items (e.g. albums to listen to), optionally sorted into categories. It is saved per user, not per server, so it works on all servers and in DMs. Every command also exists as subcommand of `-bl`, e.g. `-add` and `-bl add`.
 
 Items are addressed by their index number. Wherever several indices are possible, you can write them separated by spaces (`1 4 17`), as a range (`5 to 9`) or count from the end (`last`, `last 3`).
 
-### add
+### ▶️ add
 
 aliases: `bladd`
 
@@ -368,7 +365,7 @@ Adds items to the bottom of your backlog, several items are separated by a semic
 - **Category:** `-add [<category>] <item>`. The category needs to be in brackets in front of the item, and it applies to all following items as well (until the next category in brackets). Spaces in category names become underscores, quotes become `'`, semicolons and commas are not allowed. Without category the item goes into the default category.
 - **Separator line:** write `-` as item.
 
-### bl
+### ▶️ bl
 
 aliases: `backlog`, `memo`
 
@@ -376,147 +373,147 @@ Show backlog
 
 - `-bl @user` shows another user's backlog.
 - `-bl displaycat` displays the categories alongside the items.
-- `-bl --date` shows the items by the date they were added. They are only shown like that, the index numbers stay the same; [`-blsort`](#blsort) sorts the backlog itself.
+- `-bl --date` shows the items by the date they were added. They are only shown like that, the index numbers stay the same; [`-blsort`](#%EF%B8%8F-blsort) sorts the backlog itself.
 
-Related: [`-blc`](#blc) and [`-blx`](#blx) show only some categories, [`-showcats`](#showcats) lists your categories, [`-blf`](#blf) shows the whole backlog on one page.
+Related: [`-blc`](#%EF%B8%8F-blc) and [`-blx`](#%EF%B8%8F-blx) show only some categories, [`-showcats`](#%EF%B8%8F-showcats) lists your categories, [`-blf`](#%EF%B8%8F-blf) shows the whole backlog on one page.
 
-### bl add
+### ▶️ bl add
 
-Same as [`-add`](#add).
+Same as [`-add`](#%EF%B8%8F-add).
 
-### bl c
+### ▶️ bl c
 
 aliases: `category`, `cat`, `cats`
 
-Same as [`-blc`](#blc).
+Same as [`-blc`](#%EF%B8%8F-blc).
 
-### bl c roll
+### ▶️ bl c roll
 
 aliases: `r`, `random`, `rand`
 
-Same as [`-blc roll`](#blc-roll).
+Same as [`-blc roll`](#%EF%B8%8F-blc-roll).
 
-### bl catedit
+### ▶️ bl catedit
 
 aliases: `categoryedit`, `editcat`, `editcategory`
 
-Same as [`-catedit`](#catedit).
+Same as [`-catedit`](#%EF%B8%8F-catedit).
 
-### bl catrename
+### ▶️ bl catrename
 
 aliases: `categoryrename`, `catre`, `renamecat`, `renamecategory`
 
-Same as [`-catrename`](#catrename).
+Same as [`-catrename`](#%EF%B8%8F-catrename).
 
-### bl clearall
+### ▶️ bl clearall
 
 aliases: `deleteall`
 
-Same as [`-clearall`](#clearall).
+Same as [`-clearall`](#%EF%B8%8F-clearall).
 
-### bl clearcat
+### ▶️ bl clearcat
 
 aliases: `deletecat`, `removecat`, `clearcategory`, `deletecategory`, `removecategory`, `delcat`, `clear`
 
-Same as [`-clearcat`](#clearcat).
+Same as [`-clearcat`](#%EF%B8%8F-clearcat).
 
-### bl del
+### ▶️ bl del
 
 aliases: `delete`, `rem`, `remove`
 
-Same as [`-del`](#del).
+Same as [`-del`](#%EF%B8%8F-del).
 
-### bl edit
+### ▶️ bl edit
 
 aliases: `ed`
 
-Same as [`-edit`](#edit).
+Same as [`-edit`](#%EF%B8%8F-edit).
 
-### bl export
+### ▶️ bl export
 
 aliases: `fileexport`
 
-Same as [`-blex`](#blex).
+Same as [`-blex`](#%EF%B8%8F-blex).
 
-### bl f
+### ▶️ bl f
 
 aliases: `full`
 
-Same as [`-blf`](#blf).
+Same as [`-blf`](#%EF%B8%8F-blf).
 
-### bl import
+### ▶️ bl import
 
 aliases: `fileimport`
 
-Same as [`-blim`](#blim).
+Same as [`-blim`](#%EF%B8%8F-blim).
 
-### bl index
+### ▶️ bl index
 
 aliases: `i`, `indices`, `indexes`
 
-Same as [`-index`](#index).
+Same as [`-index`](#%EF%B8%8F-index).
 
-### bl ins
+### ▶️ bl ins
 
 aliases: `insert`, `in`
 
-Same as [`-insert`](#insert).
+Same as [`-insert`](#%EF%B8%8F-insert).
 
-### bl roll
+### ▶️ bl roll
 
 aliases: `r`, `random`, `rand`
 
-Same as [`-blr`](#blr).
+Same as [`-blr`](#%EF%B8%8F-blr).
 
-### bl search
+### ▶️ bl search
 
 aliases: `match`
 
-Same as [`-search`](#search).
+Same as [`-search`](#%EF%B8%8F-search).
 
-### bl shift
+### ▶️ bl shift
 
 aliases: `sh`
 
-Same as [`-shift`](#shift).
+Same as [`-shift`](#%EF%B8%8F-shift).
 
-### bl showcats
+### ▶️ bl showcats
 
 aliases: `sc`, `showc`, `showcat`, `catlist`, `catslist`
 
-Same as [`-showcats`](#showcats).
+Same as [`-showcats`](#%EF%B8%8F-showcats).
 
-### bl sort
+### ▶️ bl sort
 
 aliases: `sortbydate`
 
-Same as [`-blsort`](#blsort).
+Same as [`-blsort`](#%EF%B8%8F-blsort).
 
-### bl suggest
+### ▶️ bl suggest
 
 aliases: `sug`, `rec`, `recommend`
 
-Same as [`-suggest`](#suggest).
+Same as [`-suggest`](#%EF%B8%8F-suggest).
 
-### bl swap
+### ▶️ bl swap
 
 aliases: `sw`, `rotate`
 
-Same as [`-swap`](#swap).
+Same as [`-swap`](#%EF%B8%8F-swap).
 
-### bl x
+### ▶️ bl x
 
 aliases: `without`
 
-Same as [`-blx`](#blx).
+Same as [`-blx`](#%EF%B8%8F-blx).
 
-### bl x roll
+### ▶️ bl x roll
 
 aliases: `r`, `random`, `rand`
 
-Same as [`-blx roll`](#blx-roll).
+Same as [`-blx roll`](#%EF%B8%8F-blx-roll).
 
-### blc
+### ▶️ blc
 
 aliases: `backlogcat`, `backlogcats`, `backlogcategory`, `blcat`, `blcats`
 
@@ -526,13 +523,13 @@ Backlog, but only for given categories
 - Several categories are separated by spaces or commas. A category with spaces (stored with underscores) can be written as `rock_music` or `[rock music]`.
 - `--date` shows the items by the date they were added.
 
-### blc roll
+### ▶️ blc roll
 
 aliases: `r`, `random`, `rand`
 
 Gives random entry from backlog of given categories, e.g. `-blc roll rock jazz`. Without categories it rolls from the default category.
 
-### blex
+### ▶️ blex
 
 aliases: `blexport`, `memoexport`, `blfileexport`, `memofileexport`
 
@@ -550,7 +547,7 @@ Without further arguments column 1 is the category and the item is split into co
 | `unsorted` | does not sort the data |
 | `--date` | adds the date each item was added as last column (format `YYYY/MM/DD-HH:MM:SS`, UTC) |
 
-### blf
+### ▶️ blf
 
 aliases: `backlogfull`, `memofull`, `blfull`
 
@@ -558,13 +555,13 @@ Shows entire backlog without pages
 
 Use argument `--date` to show the items by the date they were added.
 
-### blim
+### ▶️ blim
 
 aliases: `blimport`, `memoimport`, `blfileimport`, `memofileimport`
 
 Imports backlog from .txt or .csv file
 
-Attach the file to the command message. .txt files need to be TAB-delimited, .csv files semicolon-delimited (the format of [`-blex`](#blex)).
+Attach the file to the command message. .txt files need to be TAB-delimited, .csv files semicolon-delimited (the format of [`-blex`](#%EF%B8%8F-blex)).
 
 Column 1 is the category, column 2 the item. The item can be divided into 3 parts (columns 2 to 4) and is then displayed as `column2 entry - column3 entry (column4 entry)`. Items that are already in your backlog are skipped.
 
@@ -574,7 +571,7 @@ Column 1 is the category, column 2 the item. The item can be divided into 3 part
 | `overwrite` | clear your existing backlog and replace it with the file (`overwrite -y` skips the confirmation) |
 | `--date` | the last column is read as the date the item was added (format `YYYY/MM/DD-HH:MM:SS`, UTC, as in the export with `--date`); items without a readable date get the import time |
 
-### blr
+### ▶️ blr
 
 aliases: `blroll`, `blrandom`, `blrand`
 
@@ -584,9 +581,9 @@ Gives random entry from backlog
 - `-blr <category> <category>` rolls from the given categories.
 - `-blr except <category>` rolls from all other categories.
 
-`-roll bl`, `-roll blc` and `-roll blx` work as well, see [`-roll`](#roll).
+`-roll bl`, `-roll blc` and `-roll blx` work as well, see [`-roll`](#%EF%B8%8F-roll).
 
-### blsort
+### ▶️ blsort
 
 aliases: `backlogsort`, `memosort`, `sortbl`, `sortbacklog`
 
@@ -594,7 +591,7 @@ Sort backlog by date
 
 Sorts your backlog by the date the items were added (oldest first). This replaces your own order of the items, so the bot asks for confirmation. To only see your backlog by date without changing it, use `-bl --date`.
 
-### blx
+### ▶️ blx
 
 aliases: `backlogwithout`
 
@@ -602,13 +599,13 @@ Backlog without given categories
 
 `-blx <category>` shows all items except those of the given categories (several separated by spaces or commas). Without categories it shows all but the default category. `--date` shows the items by the date they were added.
 
-### blx roll
+### ▶️ blx roll
 
 aliases: `r`, `random`, `rand`
 
 Gives random entry from backlog except given categories, e.g. `-blx roll rock`.
 
-### catedit
+### ▶️ catedit
 
 aliases: `categoryedit`, `editcat`, `editcategory`, `blcatedit`, `bleditcat`
 
@@ -620,7 +617,7 @@ Edit categories of items
 
 Without category name the items are set back to the default category.
 
-### catrename
+### ▶️ catrename
 
 aliases: `categoryrename`, `catre`, `renamecat`, `renamecategory`, `blcatrename`, `blrenamecat`
 
@@ -628,13 +625,13 @@ Rename category
 
 `-catrename <old name> <new name>`
 
-### clearall
+### ▶️ clearall
 
 aliases: `deleteall`
 
 Clear entire backlog
 
-### clearcat
+### ▶️ clearcat
 
 aliases: `deletecat`, `removecat`, `clearcategory`, `deletecategory`, `removecategory`, `delcat`, `bldelcat`, `blclearcat`, `bldeletecat`, `blremovecat`
 
@@ -642,7 +639,7 @@ Clear your backlog of all entries of given categories
 
 `-clearcat <category>`
 
-### del
+### ▶️ del
 
 aliases: `delete`, `bldel`, `bldelete`, `remove`, `rem`, `blrem`, `blremove`
 
@@ -653,15 +650,15 @@ Delete from backlog
 - `-del 5 to 9` deletes entries 5 to 9
 - `-del last` deletes the last entry, `-del last 3` the last 3 entries
 
-### edit
+### ▶️ edit
 
 aliases: `ed`, `bled`, `bledit`
 
 Edit item in backlog
 
-`-edit <index> <new text>`: the 1st argument is the index number (or `last`), everything that follows is the new item text. The category stays the same, to change it use [`-catedit`](#catedit).
+`-edit <index> <new text>`: the 1st argument is the index number (or `last`), everything that follows is the new item text. The category stays the same, to change it use [`-catedit`](#%EF%B8%8F-catedit).
 
-### index
+### ▶️ index
 
 aliases: `i`, `bli`, `blindex`, `indices`, `indexes`, `blindices`, `blindexes`
 
@@ -669,7 +666,7 @@ Show item of index i
 
 `-index <index number>` (also multiple indices, `5 to 9` or `last 3`) shows the full item with its category and the date it was added.
 
-### insert
+### ▶️ insert
 
 aliases: `ins`, `in`, `blin`, `blins`, `blinsert`
 
@@ -677,7 +674,7 @@ Insert at index
 
 `-ins 2 <item>` adds the item at position 2 of your backlog (also `top` or `bottom` instead of the index). Several items are separated by a semicolon.
 
-### search
+### ▶️ search
 
 aliases: `blsearch`, `match`, `blmatch`
 
@@ -685,7 +682,7 @@ Search backlog
 
 `-search <search terms>` finds all backlog entries matching all of these terms.
 
-### shift
+### ▶️ shift
 
 aliases: `sh`, `blshift`, `blsh`
 
@@ -697,7 +694,7 @@ Shift backlog entries
 
 In detail: every item that is not shifted and has an index < i4 stays above the shifted items, every other one ends up below. If however i4 is the largest index in your backlog or if you use `bottom`, all items that are not shifted stay above.
 
-### showcats
+### ▶️ showcats
 
 aliases: `sc`, `showc`, `showcat`, `catlist`, `catslist`, `blshowcats`, `blsc`
 
@@ -705,7 +702,7 @@ Show categories
 
 `-showcats @user` shows the categories of another user, argument `reversed` reverses the order.
 
-### suggest
+### ▶️ suggest
 
 aliases: `sug`, `blrec`, `blsug`, `blsuggest`
 
@@ -716,7 +713,7 @@ Makes a recommendation message, e.g. `-suggest artist - album | great for rainy 
 - Several items are separated by a semicolon.
 - Everything after a `|` is not added to the backlog, so use it for extra info.
 
-### swap
+### ▶️ swap
 
 aliases: `sw`, `blsw`, `blswap`, `rotate`, `blrotate`
 
@@ -724,17 +721,17 @@ Swap backlog entries
 
 `-swap <index> <index>` swaps 2 entries. With more than 2 index numbers the entries rotate in the given order.
 
-## Cog 3: Pingable Interests
+## ⚙️ Cog 3: Pingable Interests
 
-Pingable interests ("pingterests") are named lists of members per server that can be pinged all at once, e.g. everyone interested in a game or a music genre. They only work on servers. Names ignore case and spaces and cannot contain quotes, commas, colons, `@` or `#`.
+Pingable interests ("pingterests") are named lists of members per server that can be pinged all at once, e.g. everyone interested in a game or a music genre. They only work on servers. Names ignore case and spaces and cannot contain quotes, backticks, commas, colons, semicolons, `@` or `#`.
 
-### clearallpi
+### ▶️ clearallpi
 
 aliases: `clearallpis`, `clearallpingterest`, `clearallpingterests`
 
 🔒 Removes all pingterests of this server
 
-### clearpi
+### ▶️ clearpi
 
 aliases: `clearpingterest`
 
@@ -742,7 +739,7 @@ aliases: `clearpingterest`
 
 `-clearpi <name>`
 
-### joinpi
+### ▶️ joinpi
 
 aliases: `joinpingterest`
 
@@ -750,7 +747,7 @@ Join pingable interest
 
 `-joinpi <name>`
 
-### leavepi
+### ▶️ leavepi
 
 aliases: `leavepingterest`
 
@@ -758,7 +755,7 @@ Leave pingable interest
 
 `-leavepi <name>`
 
-### listallpi
+### ▶️ listallpi
 
 aliases: `listpi`, `listpis`, `listallpis`, `listallpingterests`, `listallpingterest`
 
@@ -766,7 +763,7 @@ Lists all pingterests of this server
 
 Use `-listallpi compact` to not display entries one per line.
 
-### listmypi
+### ▶️ listmypi
 
 aliases: `listmypis`, `listmypingterests`, `listmypingterest`
 
@@ -774,7 +771,7 @@ Lists your pingterests
 
 Use `-listmypi compact` to not show each pingterest in a separate line.
 
-### ping
+### ▶️ ping
 
 aliases: `pingall`
 
@@ -782,15 +779,15 @@ Pings members of PI
 
 `-ping <name>` pings all members of the pingterest. Add a message after a comma: `-ping <name>, <message>`.
 
-### pingterest
+### ▶️ pingterest
 
 aliases: `newpingterest`, `pingableinterest`, `createpi`, `newpi`, `pi`
 
 (New) PI + message
 
-`-pingterest <name>` creates the pingterest if it doesn't exist yet and sends a message for it: reacting with ✅ joins the pingterest, 🚫 leaves it. Members can also join any time with [`-joinpi`](#joinpi).
+`-pingterest <name>` creates the pingterest if it doesn't exist yet and sends a message for it: reacting with ✅ joins the pingterest, 🚫 leaves it. Members can also join any time with [`-joinpi`](#%EF%B8%8F-joinpi).
 
-### pisubs
+### ▶️ pisubs
 
 aliases: `pisubscribers`
 
@@ -798,19 +795,19 @@ Lists subscribers of given pingterest
 
 `-pisubs <name>`, use `-pisubs <name> compact` to not display entries one per line.
 
-## Cog 4: Roles
+## ⚙️ Cog 4: Roles
 
 Most role commands only work on moderated servers. `-userroles`, `-whohasrole` and `-whohasnorole` work on all servers. Roles can be given by name, ID or @mention.
 
-### assign
+### ▶️ assign
 
 aliases: `assignrole`
 
 Assign role
 
-Same as [`-role`](#role), but only assigns.
+Same as [`-role`](#%EF%B8%8F-role), but only assigns.
 
-### assignall
+### ▶️ assignall
 
 aliases: `massassign`
 
@@ -818,7 +815,7 @@ aliases: `massassign`
 
 `-assignall <role>`. Only works for roles below your own highest role. Bots and muted or inactive members don't get the role.
 
-### checkrolemoji
+### ▶️ checkrolemoji
 
 aliases: `rolemojicheck`, `checkroleemoji`, `roleemojicheck`
 
@@ -826,7 +823,7 @@ aliases: `rolemojicheck`, `checkroleemoji`, `roleemojicheck`
 
 Checks whether all assignable roles of active reaction role categories (the ones that get a react) have an emoji, that the bot can use these emoji and that there are no duplicates.
 
-### designate
+### ▶️ designate
 
 aliases: `undesignate`
 
@@ -836,7 +833,7 @@ aliases: `undesignate`
 
 Only works for roles below your own highest role, not for the timeout and inactivity role and not on muted or inactive members.
 
-### letmeout
+### ▶️ letmeout
 
 aliases: `imactive`, `illbeactiveipromise`, `letmein`
 
@@ -844,7 +841,7 @@ Break out from inactivity channel
 
 Members marked as inactive by the inactivity filter get their roles back with this command.
 
-### newrole
+### ▶️ newrole
 
 aliases: `newrank`, `createrole`, `createrank`
 
@@ -856,15 +853,15 @@ aliases: `newrank`, `createrole`, `createrank`
 - Categories cannot have spaces, use underscores instead.
 - The new role is assignable if all other roles of its category are assignable.
 
-### perms
+### ▶️ perms
 
 aliases: `permissions`
 
 🔒 Permissions of a user/role
 
-Combined command of [`-userperms`](#userperms) and [`-roleperms`](#roleperms), only works with @mention.
+Combined command of [`-userperms`](#%EF%B8%8F-userperms) and [`-roleperms`](#%EF%B8%8F-roleperms), only works with @mention.
 
-### rcupdate
+### ▶️ rcupdate
 
 aliases: `rolechannelupdate`, `roleschannelupdate`, `rolechannelup`, `roleschannelup`
 
@@ -875,9 +872,9 @@ aliases: `rolechannelupdate`, `roleschannelupdate`, `rolechannelup`, `roleschann
 
 Existing embeds are kept with their reactions and just edited, as long as the order of their reactions stays (roles only added or removed at the end of the list) and the order of the categories too. Otherwise that embed and all embeds after it are sent anew. Embeds of categories that were switched off are removed.
 
-With access wall reaction roles on ([`-set accesswallroles`](#set-accesswallroles)), the categories marked via [`-set accesswallcat`](#set-accesswallcat) are also sent to the access wall role channel, without the roles that would let members behind the access wall see more channels.
+With access wall reaction roles on ([`-set accesswallroles`](#%EF%B8%8F-set-accesswallroles)), the categories marked via [`-set accesswallcat`](#%EF%B8%8F-set-accesswallcat) are also sent to the access wall role channel, without the roles that would let members behind the access wall see more channels.
 
-### removerole
+### ▶️ removerole
 
 aliases: `removerank`, `deleterole`, `deleterank`
 
@@ -885,21 +882,21 @@ aliases: `removerank`, `deleterole`, `deleterank`
 
 `-removerole <role>`. Only works for roles below your own highest role.
 
-### role
+### ▶️ role
 
 aliases: `rank`
 
 Assign/unassign role
 
-`-role <role>` assigns the role, or unassigns it if you already have it. Only roles that appear in [`-roles`](#roles) are assignable.
+`-role <role>` assigns the role, or unassigns it if you already have it. Only roles that appear in [`-roles`](#%EF%B8%8F-roles) are assignable.
 
 - **Several roles:** mentions/IDs, or role names separated by semicolons, e.g. `-role <role name1>; <role name2>; <role name3>`.
-- **Moderators** (with manage_roles permission) can assign all roles without extra permissions, also to other users: `-role <@user mention> <role name>`. Roles with extra permissions are assigned with [`-designate`](#designate). The timeout and inactivity role are only given via [`-mute`](#mute) and the inactivity filter.
+- **Moderators** (with manage_roles permission) can assign all roles without extra permissions, also to other users: `-role <@user mention> <role name>`. Roles with extra permissions are assigned with [`-designate`](#%EF%B8%8F-designate). The timeout and inactivity role are only given via [`-mute`](#%EF%B8%8F-mute) and the inactivity filter.
 - **Radiobutton categories** (see reaction roles): only one role of the category can be assigned at a time.
 
-Members can't change their own roles while they are muted, marked as inactive or not verified yet (access wall), also not via reactions. Behind the access wall only the reactions in the access wall role channel work, see [`-set accesswallroles`](#set-accesswallroles). The roles of muted and inactive members can't be changed by moderators either (they get their saved roles back later).
+Members can't change their own roles while they are muted, marked as inactive or not verified yet (access wall), also not via reactions. Behind the access wall only the reactions in the access wall role channel work, see [`-set accesswallroles`](#%EF%B8%8F-set-accesswallroles). The roles of muted and inactive members can't be changed by moderators either (they get their saved roles back later).
 
-### rolecolour
+### ▶️ rolecolour
 
 aliases: `rolecolor`, `rolecol`, `rankcol`, `rankcolor`, `rankcolour`
 
@@ -907,7 +904,7 @@ aliases: `rolecolor`, `rolecol`, `rankcol`, `rankcolor`, `rankcolour`
 
 `-rolecolour <role> #<HEX code>`, write `#` without code for no colour. Only works for roles below your own highest role.
 
-### roleperms
+### ▶️ roleperms
 
 aliases: `rankperms`, `rolepermissions`, `rankpermissions`
 
@@ -915,15 +912,15 @@ aliases: `rankperms`, `rolepermissions`, `rankpermissions`
 
 `-roleperms <role>` (@mention, ID or name)
 
-### roles
+### ▶️ roles
 
 aliases: `ranks`
 
 Shows assignable roles
 
-These roles can be assigned/unassigned via [`-role <role name>`](#role).
+These roles can be assigned/unassigned via [`-role <role name>`](#%EF%B8%8F-role).
 
-### roleupdate
+### ▶️ roleupdate
 
 aliases: `rankupdate`
 
@@ -931,21 +928,21 @@ aliases: `rankupdate`
 
 Adds missing roles, removes deleted roles and updates names, permissions and colours. (Usually happens automatically.)
 
-### serverroles
+### ▶️ serverroles
 
 aliases: `serverranks`
 
 🔒 Shows all roles by category
 
-### unassign
+### ▶️ unassign
 
 aliases: `unassignrole`
 
 Unassign role
 
-Same as [`-role`](#role), but only unassigns.
+Same as [`-role`](#%EF%B8%8F-role), but only unassigns.
 
-### unassignall
+### ▶️ unassignall
 
 aliases: `massunassign`
 
@@ -953,7 +950,7 @@ aliases: `massunassign`
 
 `-unassignall <role>`. Only works for roles below your own highest role.
 
-### userperms
+### ▶️ userperms
 
 aliases: `memberperms`, `userpermissions`, `memberpermissions`
 
@@ -961,7 +958,7 @@ aliases: `memberperms`, `userpermissions`, `memberpermissions`
 
 `-userperms <user>` (@mention, ID or name)
 
-### userroles
+### ▶️ userroles
 
 aliases: `memberroles`
 
@@ -969,13 +966,13 @@ Roles of user
 
 `-userroles <user>` (@mention, ID or name). Without argument shows your own roles.
 
-### whohasnorole
+### ▶️ whohasnorole
 
 aliases: `whohasnorank`
 
 Members without any role
 
-### whohasrole
+### ▶️ whohasrole
 
 aliases: `whohasrank`
 
@@ -983,17 +980,17 @@ Members with given role
 
 `-whohasrole <role>` (@mention, name or ID)
 
-## Cog 5: Music NowPlaying
+## ⚙️ Cog 5: Music NowPlaying
 
-Now playing commands show the track you (or a mentioned member) are listening to, with tags of the artist/track. Each comes in three versions:
+Now playing commands show the track you (or a mentioned member) are listening to, with tags of the artist/track. Each comes in two versions, `-np` and `-fnp` also in a third one:
 
 - without x (e.g. `-np`): standard tags
-- with x (e.g. `-npx`): your customisable tags, see [`-tagsettings`](#tagsettings)
-- with 0 (e.g. `-n`, `-fnp0`): no tags at all
+- with x (e.g. `-npx`): your customisable tags, see [`-tagsettings`](#%EF%B8%8F-tagsettings)
+- `-n` (or `-np0`) and `-fnp0`: no tags at all
 
 The tag bans and genre aliases apply to the whole bot, so they are managed on the main server.
 
-### activities
+### ▶️ activities
 
 aliases: `activity`
 
@@ -1001,63 +998,63 @@ Show activities
 
 Shows the raw activity data Discord sends of you (or a mentioned member). Helpful when a music player isn't recognised.
 
-### applemusic
+### ▶️ applemusic
 
 aliases: `apple`, `am`, `itunes`
 
 NowPlaying for Apple Music
 
-Use [`-apx`](#apx) to get your customisable tags and info to the track you're playing.
+Use [`-apx`](#%EF%B8%8F-apx) to get your customisable tags and info to the track you're playing.
 
-### apx
+### ▶️ apx
 
 aliases: `applemusicx`, `applex`, `amx`, `itunesx`
 
 NowPlaying for Apple Music with customisable tags
 
-### fakenowplaying
+### ▶️ fakenowplaying
 
 aliases: `fnp`, `fakenp`, `fakeplaying`, `fake`, `fp`
 
 Now playing of any track
 
-`-fnp <artist> - <track>` gives a now playing embed with standard tags. [`-fnpx`](#fnpx) uses your customisable tags, [`-fnp0`](#fnp0) shows no tags.
+`-fnp <artist> - <track>` gives a now playing embed with standard tags. [`-fnpx`](#%EF%B8%8F-fnpx) uses your customisable tags, [`-fnp0`](#%EF%B8%8F-fnp0) shows no tags.
 
-If LastFM doesn't know the track, the bot's scrobbles, MusicBrainz and Spotify are asked. If none of them knows it, the track is shown as written with the first image of a Google search as cover.
+If last.fm doesn't know the track, the bot's scrobbles, MusicBrainz and Spotify are asked. If none of them knows it, the track is shown as written with the first image of a Google search as cover.
 
-### fm
+### ▶️ fm
 
 aliases: `lastfm`, `lfm`
 
-NowPlaying for LastFM
+NowPlaying for last.fm
 
-Use [`-fmx`](#fmx) to get your customisable tags and info to the track you're playing.
+Use [`-fmx`](#%EF%B8%8F-fmx) to get your customisable tags and info to the track you're playing.
 
-### fmx
+### ▶️ fmx
 
 aliases: `lfmx`, `lastfmx`
 
-NowPlaying for LastFM with customisable tags
+NowPlaying for last.fm with customisable tags
 
-### fnp0
+### ▶️ fnp0
 
 aliases: `fakenowplaying0`, `fakenp0`, `fakeplaying0`, `fake0`, `fp0`
 
-Now playing of any track without tags, see [`-fakenowplaying`](#fakenowplaying).
+Now playing of any track without tags, see [`-fakenowplaying`](#%EF%B8%8F-fakenowplaying).
 
-### fnpx
+### ▶️ fnpx
 
 aliases: `fakenowplayingx`, `fakenpx`, `fakeplayingx`, `fakex`, `fpx`
 
-Now playing of any track with customisable tags, see [`-fakenowplaying`](#fakenowplaying).
+Now playing of any track with customisable tags, see [`-fakenowplaying`](#%EF%B8%8F-fakenowplaying).
 
-### genrealias
+### ▶️ genrealias
 
 aliases: `genrealiases`, `aliasgenre`
 
 🔒 Merge genre spellings for genre stats
 
-Makes the bot count a genre spelling as another genre in the genre commands ([`-noodles`](#noodles), [`-servernoodles`](#servernoodles), [`-genrewheel`](#genrewheel), [`-servergenrewheel`](#servergenrewheel), [`-g`](#g), [`-gp`](#gp), [`-sgp`](#sgp), [`-t`](#tastecomparison), [`-year`](#year)).
+Makes the bot count a genre spelling as another genre in the genre commands ([`-noodles`](#%EF%B8%8F-noodles), [`-servernoodles`](#%EF%B8%8F-servernoodles), [`-genrewheel`](#%EF%B8%8F-genrewheel), [`-servergenrewheel`](#%EF%B8%8F-servergenrewheel), [`-g`](#%EF%B8%8F-g), [`-gp`](#%EF%B8%8F-gp), [`-sgp`](#%EF%B8%8F-sgp), [`-t`](#%EF%B8%8F-tastecomparison), [`-year`](#%EF%B8%8F-year)).
 
 | Usage | |
 |---|---|
@@ -1070,55 +1067,55 @@ Makes the bot count a genre spelling as another genre in the genre commands ([`-
 - Aliases also count within tags: `symphonic prog rock` is found as progressive rock, `liquid dnb` as drum and bass.
 - Your aliases come first: an alias for one built-in spelling only moves that spelling (e.g. `rnb > soul` moves `rnb`, while `r&b` stays r&b), so alias the genre itself to move all of its spellings.
 
-### musicbee
+### ▶️ musicbee
 
 aliases: `bee`, `mb`
 
 NowPlaying for MusicBee
 
-Use [`-mbx`](#mx) to get your customisable tags and info to the track you're playing.
+Use [`-mbx`](#%EF%B8%8F-mx) to get your customisable tags and info to the track you're playing.
 
-### mx
+### ▶️ mx
 
 aliases: `musicbeex`, `beex`, `mbx`, `bx`
 
 NowPlaying for MusicBee with customisable tags
 
-### n
+### ▶️ n
 
 aliases: `np0`, `nowplaying0`
 
-NowPlaying without any tags, see [`-nowplaying`](#nowplaying).
+NowPlaying without any tags, see [`-nowplaying`](#%EF%B8%8F-nowplaying).
 
-### nowplaying
+### ▶️ nowplaying
 
 aliases: `np`
 
 NowPlaying
 
-Goes through all integrated music services (Spotify, MusicBee, Apple Music, LastFM) until it finds a track you are listening to and displays it. Mention a user to see what they are listening to.
+Goes through all integrated music services (Spotify, MusicBee, Apple Music, last.fm) until it finds a track you are listening to and displays it. Mention a user to see what they are listening to.
 
-Use [`-npx`](#npx) to display your customisable tags (see [`-tagsettings`](#tagsettings)), or [`-n`](#n) to display without *any* tags.
+Use [`-npx`](#%EF%B8%8F-npx) to display your customisable tags (see [`-tagsettings`](#%EF%B8%8F-tagsettings)), or [`-n`](#%EF%B8%8F-n) to display without *any* tags.
 
-### npx
+### ▶️ npx
 
 aliases: `nowplayingx`
 
 NowPlaying with customisable tags
 
-Like [`-np`](#nowplaying), but with the tags of your [`-tagsettings`](#tagsettings). Mention a user to see what they are listening to.
+Like [`-np`](#%EF%B8%8F-nowplaying), but with the tags of your [`-tagsettings`](#%EF%B8%8F-tagsettings). Mention a user to see what they are listening to.
 
-With `get:` followed by services (`spotify`, `lfm`, `mb`) you can request tags that are set to *callable* in your tag settings, e.g. `-npx get: spotify mb`.
+With `get:` followed by services (`spotify`, `lfm`, `mb`, `rym`, `ma`) you can request tags that are set to *callable* in your tag settings, e.g. `-npx get: spotify mb`.
 
-### orphanedscrobbles
+### ▶️ orphanedscrobbles
 
 aliases: `orphanedfm`, `orphans`
 
 🔒 Lists scrobbles that belong to no account
 
-E.g. the scrobbles of someone's previous last.fm account after they changed it with [`-setfm`](#setfm). They are used again when someone sets that name as their account. Remove them with [`-removefm`](#removefm) and the last.fm name.
+E.g. the scrobbles of someone's previous last.fm account after they changed it with [`-setfm`](#%EF%B8%8F-setfm). They are used again when someone sets that name as their account. Remove them with [`-removefm`](#%EF%B8%8F-removefm) and the last.fm name.
 
-### removefm
+### ▶️ removefm
 
 aliases: `delfm`
 
@@ -1126,9 +1123,9 @@ aliases: `delfm`
 
 `-removefm <user>` with @mention, user ID or last.fm name. E.g. when someone loses access to their Discord account and rejoins with a new one, remove the last.fm account from the first Discord account.
 
-With a last.fm name it also removes scrobbles that belong to no account (e.g. of someone's previous account after [`-setfm`](#setfm), see [`-orphanedscrobbles`](#orphanedscrobbles)).
+With a last.fm name it also removes scrobbles that belong to no account (e.g. of someone's previous account after [`-setfm`](#%EF%B8%8F-setfm), see [`-orphanedscrobbles`](#%EF%B8%8F-orphanedscrobbles)).
 
-### serverplaying
+### ▶️ serverplaying
 
 aliases: `playing`
 
@@ -1138,12 +1135,12 @@ Goes through the statuses of Spotify, MusicBee and Apple Music. Members in the a
 
 | Argument | |
 |---|---|
-| `inc` | also include inactive/timeouted/access wall members |
-| `+fm` | also show LastFM listeners that do not have a music status at the moment |
-| `lfm` | show all LastFM listeners regardless of their status |
+| `inc` | also include inactive/muted/access wall members |
+| `+fm` | also show last.fm listeners that do not have a music status at the moment |
+| `lfm` | show all last.fm listeners regardless of their status |
 | `all` | combination of `inc` and `+fm` |
 
-### setfm
+### ▶️ setfm
 
 aliases: `fmset`, `setlfm`, `setlastfm`, `lfmset`, `lastfmset`, `fmname`, `lfmname`, `lastfmname`, `fmacc`, `lfmacc`
 
@@ -1151,9 +1148,9 @@ Set your last.fm account name
 
 `-setfm <last.fm name>`
 
-When you change your account, the bot asks whether to move the scrobbles of your old name to the new one, together with its crowns (for a renamed last.fm account: nothing to import again). Otherwise they stay under the old name, and you import the new account with [`-u`](#u).
+When you change your account, the bot asks whether to move the scrobbles of your old name to the new one, together with its crowns (for a renamed last.fm account: nothing to import again). Otherwise they stay under the old name, and you import the new account with [`-u`](#%EF%B8%8F-u).
 
-### setreacts
+### ▶️ setreacts
 
 aliases: `setreact`, `reacts`, `npreact`, `npreacts`, `fmreact`, `fmreacts`, `npemoji`, `npemojis`, `fmemoji`, `fmemojis`
 
@@ -1163,57 +1160,57 @@ Set np reacts
 
 Only unicode emojis and emojis of servers this bot is on are valid. If you do not have nitro but want to add emojis from other servers, you can use `:name:` or the emoji ID as well. Just keep in mind that `:name:` might not be unique and is therefore prone to errors.
 
-### spotify
+### ▶️ spotify
 
 aliases: `spoofy`, `sp`
 
 NowPlaying for Spotify
 
-Use [`-spx`](#spx) to get your customisable tags and info to the track you're playing.
+Use [`-spx`](#%EF%B8%8F-spx) to get your customisable tags and info to the track you're playing.
 
-### spx
+### ▶️ spx
 
 aliases: `spoofyx`, `spotifyx`
 
 NowPlaying for Spotify with customisable tags
 
-### tagban
+### ▶️ tagban
 
 aliases: `bantag`, `bantags`, `blocktag`, `blocktags`
 
 🔒 Blocks tags from now playing and the genre stats
 
-Blocked tags are not shown in now playing (and other tag displays) and don't count in the genre commands ([`-g`](#g), [`-gp`](#gp), [`-sgp`](#sgp), [`-t`](#tastecomparison), [`-noodles`](#noodles), [`-servernoodles`](#servernoodles), [`-genrewheel`](#genrewheel), [`-servergenrewheel`](#servergenrewheel), [`-year`](#year)).
+Blocked tags are not shown in now playing (and other tag displays) and don't count in the genre commands (listed at [`-genrealias`](#%EF%B8%8F-genrealias)).
 
 - `-tagban <tag>; <tag>` blocks tags, several separated by a semicolon.
 - `-tagban p <phrase>` blocks entire phrases: any tag that contains this phrase is blocked.
-- [`-tagbanregex`](#tagbanregex) blocks tags via regular expression, [`-tagbanimport`](#tagbanimport) imports a file of blocks.
+- [`-tagbanregex`](#%EF%B8%8F-tagbanregex) blocks tags via regular expression, [`-tagbanimport`](#%EF%B8%8F-tagbanimport) imports a file of blocks.
 
-Tags and phrases are compared without all non-alphanumeric characters. So banning phrases with few letters might be risky and block too many tags unintentionally. Check with [`-testtag`](#testtag).
+Tags and phrases are compared without all non-alphanumeric characters. So banning phrases with few letters might be risky and block too many tags unintentionally. Check with [`-testtag`](#%EF%B8%8F-testtag).
 
-### tagbanexport
+### ▶️ tagbanexport
 
 aliases: `exporttagbans`
 
 🔒 Export .txt files with banned tags, phrases and regular expressions
 
-### tagbanimport
+### ▶️ tagbanimport
 
 🔒 Import .txt file with tags to ban
 
-Put one tag per line and use the command with the file attached. Use [`-tagbanimport p`](#tagbanimport-p) to import as phrase blocks, [`-tagbanimport regex`](#tagbanimport-regex) to import as regex blocks.
+Put one tag per line and use the command with the file attached. Use [`-tagbanimport p`](#%EF%B8%8F-tagbanimport-p) to import as phrase blocks, [`-tagbanimport regex`](#%EF%B8%8F-tagbanimport-regex) to import as regex blocks.
 
-### tagbanimport p
+### ▶️ tagbanimport p
 
 aliases: `phrase`, `phrases`
 
 🔒 Import .txt file with phrases to ban
 
-### tagbanimport regex
+### ▶️ tagbanimport regex
 
 🔒 Import .txt file with regular expressions to ban
 
-### tagbanregex
+### ▶️ tagbanregex
 
 aliases: `bantagregex`, `bantagsregex`, `blocktagregex`, `blocktagsregex`, `banregex`, `blockregex`
 
@@ -1221,7 +1218,7 @@ aliases: `bantagregex`, `bantagsregex`, `blocktagregex`, `blocktagsregex`, `banr
 
 `-tagbanregex <regular expression>`
 
-### tagsettings
+### ▶️ tagsettings
 
 aliases: `settags`, `tags`, `tagset`, `tag`
 
@@ -1229,9 +1226,9 @@ Configure your np tags
 
 Without arguments shows your settings. `-tagsettings <setting> <value>` changes a setting, `-tagsettings reset` resets all.
 
-These settings are used by the now playing commands with x ([`-npx`](#npx), [`-spx`](#spx), [`-fmx`](#fmx) etc.). The genre tag sources that aren't off are also the default sources of [`-noodles`](#noodles).
+These settings are used by the now playing commands with x ([`-npx`](#%EF%B8%8F-npx), [`-spx`](#%EF%B8%8F-spx), [`-fmx`](#%EF%B8%8F-fmx) etc.). The genre tag sources that aren't off are also the default sources of [`-noodles`](#%EF%B8%8F-noodles), [`-genrewheel`](#%EF%B8%8F-genrewheel) and [`-year`](#%EF%B8%8F-year).
 
-### tagunban
+### ▶️ tagunban
 
 aliases: `unbantag`, `unbantags`, `unblocktag`, `unblocktags`
 
@@ -1239,13 +1236,13 @@ aliases: `unbantag`, `unbantags`, `unblocktag`, `unblocktags`
 
 `-tagunban <tag>; <tag>`, several separated by a semicolon.
 
-### tagunbanregex
+### ▶️ tagunbanregex
 
 aliases: `unbantagregex`, `unbantagsregex`, `unblocktagregex`, `unblocktagsregex`, `unbanregex`, `unblockregex`
 
 🔒 Removes a regular expression tag block
 
-### testtag
+### ▶️ testtag
 
 aliases: `tagtest`, `testtags`
 
@@ -1253,9 +1250,9 @@ aliases: `tagtest`, `testtags`
 
 `-testtag <tag>; <tag>` tests several tags at once. Combinations of tags may lead to different results than testing them one by one, because duplicates (e.g. singular and plural) are filtered out as well.
 
-## Cog 6: Music Scrobbling
+## ⚙️ Cog 6: Music Scrobbling
 
-These commands work with the bot's own scrobble database: your last.fm scrobbles are imported with [`-u`](#u) (after setting your account with [`-setfm`](#setfm)). Scrobbles are stored bot-wide, so the commands that change other people's data (bans, aliases, images) are managed on the main server. The plays commands with graphs (`-ap`, `-abp`, `-atp`, `-gp` and their server versions) are in [cog 7](#cog-7-music-scrobbling-visuals).
+These commands work with the bot's own scrobble database: your last.fm scrobbles are imported with [`-u`](#%EF%B8%8F-u) (after setting your account with [`-setfm`](#%EF%B8%8F-setfm)). Scrobbles are stored bot-wide, so the commands that change other people's data (bans, aliases, images) are managed on the main server. The plays commands with graphs (`-ap`, `-abp`, `-atp`, `-gp` and their server versions) are in [cog 7](#%EF%B8%8F-cog-7-music-scrobbling-visuals).
 
 ### About timeframes
 
@@ -1276,7 +1273,7 @@ If no one listened to the given name, who knows commands suggest the closest spe
 
 ### About server rankings
 
-The server top lists ([`-sa`](#sa), [`-sab`](#sab), [`-st`](#st), [`-saa`](#saa), [`-sat`](#sat)) can be sorted by
+The server top lists ([`-sa`](#%EF%B8%8F-sa), [`-sab`](#%EF%B8%8F-sab), [`-st`](#%EF%B8%8F-st), [`-saa`](#%EF%B8%8F-saa), [`-sat`](#%EF%B8%8F-sat)) can be sorted by
 
 - `score` (default): the sum of the square roots of each listener's plays, so many listeners count more than one listener with many plays
 - `plays`
@@ -1284,7 +1281,7 @@ The server top lists ([`-sa`](#sa), [`-sab`](#sab), [`-st`](#st), [`-saa`](#saa)
 
 The arrows show the rank compared to the previous period of the same length (for a year the year before, with the same sorting), 🆕 marks entries without plays then. There are no arrows for `alltime`.
 
-### aa
+### ▶️ aa
 
 aliases: `artistalbums`
 
@@ -1292,13 +1289,13 @@ Your top albums of an artist
 
 `-aa <artist>`, without artist uses the one you are listening to. Mention a user to see their album plays. Add a [timeframe](#about-timeframes), the default is all time.
 
-### abs
+### ▶️ abs
 
 aliases: `dab`, `dbab`, `databasealbum`, `albumspelling`
 
 All ways an album is spelled in your scrobbles
 
-### abt
+### ▶️ abt
 
 aliases: `albumtracks`, `albumtrack`
 
@@ -1306,7 +1303,7 @@ Your track plays of each song on an album
 
 `-abt <artist> - <album>` or just `-abt <album>` (see [album names](#about-album-and-track-names)). Mention a user to see their album track plays. Add a [timeframe](#about-timeframes), the default is all time.
 
-### addalias
+### ▶️ addalias
 
 aliases: `newalias`
 
@@ -1316,7 +1313,7 @@ aliases: `newalias`
 
 Scrobbles of the alias are counted as scrobbles of the official name from then on (also the already saved ones).
 
-### aliasexport
+### ▶️ aliasexport
 
 aliases: `exportalias`
 
@@ -1324,7 +1321,7 @@ aliases: `exportalias`
 
 Per default a TAB-delimited .txt file, `-aliasexport csv` gives a semicolon-delimited .csv file.
 
-### aliasimport
+### ▶️ aliasimport
 
 aliases: `importalias`
 
@@ -1332,13 +1329,13 @@ aliases: `importalias`
 
 Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the left column is the alias, the right column the artist name it is redirected to.
 
-### as
+### ▶️ as
 
 aliases: `da`, `dba`, `databaseartist`, `artistspelling`, `spelling`
 
 All ways an artist is spelled in your scrobbles
 
-### at
+### ▶️ at
 
 aliases: `artisttracks`, `favs`, `fav`
 
@@ -1346,15 +1343,15 @@ Your top tracks of an artist
 
 `-at <artist>`, without artist uses the one you are listening to. Mention a user to see their track plays. Add a [timeframe](#about-timeframes), the default is all time.
 
-### crownban
+### ▶️ crownban
 
 aliases: `cwban`
 
 🔒 Ban users from gaining crowns
 
-`-crownban <users>` with mentions, IDs or last.fm names. Crown banned users can't take part in the crown game (on all servers). To also remove their existing crowns, use [`-crownremove`](#crownremove) next.
+`-crownban <users>` with mentions, IDs or last.fm names. Crown banned users can't take part in the crown game (on all servers). To also remove their existing crowns, use [`-crownremove`](#%EF%B8%8F-crownremove) next.
 
-### crownremove
+### ▶️ crownremove
 
 aliases: `cwremove`
 
@@ -1362,7 +1359,7 @@ aliases: `cwremove`
 
 `-crownremove <users>` removes the crowns (on all servers) of users given via mention, ID or last.fm name. `-crownremove all` removes all crowns on this bot.
 
-### crowns
+### ▶️ crowns
 
 aliases: `crown`
 
@@ -1370,7 +1367,7 @@ Shows crowns of a user on this server
 
 Mention a user or use their ID to show their crowns.
 
-### crownseed
+### ▶️ crownseed
 
 aliases: `seedcrowns`
 
@@ -1378,13 +1375,13 @@ aliases: `seedcrowns`
 
 Without argument only free crowns (and crowns of users that can't hold them anymore) are handed out. `-crownseed reset` recalculates all crowns of this server from scratch.
 
-### crownunban
+### ▶️ crownunban
 
 aliases: `cwunban`
 
 🔒 Unban users from gaining crowns
 
-### fmdebug
+### ▶️ fmdebug
 
 aliases: `scrobbledebug`
 
@@ -1392,7 +1389,7 @@ Resync your scrobble data
 
 Recalculates how your scrobbled artist/album/track names are matched (e.g. after artist aliases were added) and removes duplicate scrobbles. You don't need a `-u --force <time>` for that, as nothing is fetched from last.fm again.
 
-### from
+### ▶️ from
 
 aliases: `fromcountry`
 
@@ -1400,7 +1397,7 @@ Your artists from a given place
 
 `-from <country or region>`: your artists from (or associated with) that place, as far as the bot knows their area (e.g. from now playing with MusicBrainz area).
 
-### fwk
+### ▶️ fwk
 
 aliases: `firstartist`, `first`, `fw`
 
@@ -1408,7 +1405,7 @@ List of users who scrobbled this artist the earliest
 
 `-fwk <artist>`, without artist uses the one you are listening to.
 
-### fwka
+### ▶️ fwka
 
 aliases: `firstalbum`, `fwa`
 
@@ -1416,7 +1413,7 @@ List of users who scrobbled this album the earliest
 
 `-fwka <artist> - <album>` or just `-fwka <album>`, see [album names](#about-album-and-track-names).
 
-### fwkt
+### ▶️ fwkt
 
 aliases: `firsttrack`, `fwt`
 
@@ -1424,43 +1421,43 @@ List of users who scrobbled this track the earliest
 
 `-fwkt <artist> - <track>` or just `-fwkt <track>`, see [track names](#about-album-and-track-names).
 
-### g
+### ▶️ g
 
 aliases: `genres`, `genre`, `ga`, `genreartist`, `genreartists`
 
 Your most listened genres, or your top artists of a genre
 
-- `-g`: your top genres, based on the tags of your top 500 artists (as far as the bot knows them) from MusicBrainz, Spotify and last.fm (RYM's artist genres would count too, but the bot has none yet, only RYM genres of albums). Different spellings of a genre count as one (e.g. post-rock and post rock, r&b and rnb), see [`-genrealias`](#genrealias).
+- `-g`: your top genres, based on the tags of your top 500 artists (as far as the bot knows them) from MusicBrainz, Spotify and last.fm (RYM's artist genres would count too, but the bot has none yet, only RYM genres of albums). Different spellings of a genre count as one (e.g. post-rock and post rock, r&b and rnb), see [`-genrealias`](#%EF%B8%8F-genrealias).
 - `-g <genre>`: your top artists with a tag containing it, e.g. `metal` also finds metalcore and death metal artists. Several genres separated with commas find artists matching all of them.
 - Mention a user to see their genres.
 
 Add a [timeframe](#about-timeframes) like `month`, `quarter` or `year`, or a year like `2021`, to see the top genres of that time. Short forms work with two hyphens: `--m`, `--q`, `--y`, ... (also full words and years, e.g. `--month`, `--2021`, anywhere in the arguments).
 
-### gwk
+### ▶️ gwk
 
 aliases: `gw`, `globalwhoknows`, `globalwhoknowsartist`
 
 Who knows an artist among all users of this bot
 
-Like [`-wk`](#wk), but with all users of this bot. Users outside of this server are shown as 'private user'. A [timeframe](#about-timeframes) or year like `2023` counts only those plays.
+Like [`-wk`](#%EF%B8%8F-wk), but with all users of this bot. Users outside of this server are shown as 'private user'. A [timeframe](#about-timeframes) or year like `2023` counts only those plays.
 
-### gwka
+### ▶️ gwka
 
 aliases: `globalwhoknowsalbum`, `gwa`
 
 Who knows an album among all users of this bot
 
-Like [`-wka`](#wka), but with all users of this bot. A [timeframe](#about-timeframes) or year like `2023` counts only those plays.
+Like [`-wka`](#%EF%B8%8F-wka), but with all users of this bot. A [timeframe](#about-timeframes) or year like `2023` counts only those plays.
 
-### gwkt
+### ▶️ gwkt
 
 aliases: `globalwhoknowstrack`, `gwt`
 
 Who knows a track among all users of this bot
 
-Like [`-wkt`](#wkt), but with all users of this bot. A [timeframe](#about-timeframes) or year like `2023` counts only those plays.
+Like [`-wkt`](#%EF%B8%8F-wkt), but with all users of this bot. A [timeframe](#about-timeframes) or year like `2023` counts only those plays.
 
-### imageexport
+### ▶️ imageexport
 
 aliases: `exportimages`
 
@@ -1468,7 +1465,7 @@ aliases: `exportimages`
 
 Per default a TAB-delimited .txt file (artist, album, url), `-imageexport csv` gives a semicolon-delimited .csv file.
 
-### imageimport
+### ▶️ imageimport
 
 aliases: `importimages`
 
@@ -1476,7 +1473,7 @@ aliases: `importimages`
 
 Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the first column is the artist, the second the album (empty if the image is for the artist themselves) and the third the URL of the image.
 
-### ms
+### ▶️ ms
 
 aliases: `milestone`, `scrobble`
 
@@ -1488,7 +1485,7 @@ Shows scrobble/milestone
 
 Mention a user to see their scrobbles.
 
-### o
+### ▶️ o
 
 aliases: `overview`
 
@@ -1496,7 +1493,7 @@ Shows a daily overview of your scrobbles
 
 Listening time, plays, top 3 genres and top artist, album and track per day of the past 8 days. Give a number up to 100 for more days (4 days per page). Mention a user to see their overview.
 
-### pace
+### ▶️ pace
 
 aliases: `pc`
 
@@ -1504,7 +1501,7 @@ Shows your scrobble pace
 
 Per default your pace is based on the past 4 weeks. Give `d`, `w`, `f`, `m`, `q`, `h`, `y` or `a` (all scrobbles) to change the base timeframe. With a target scrobble number (e.g. `-pace 100000`) the bot calculates when you would reach that target. Mention a user to see their pace.
 
-### peek
+### ▶️ peek
 
 aliases: `crownpeek`
 
@@ -1512,21 +1509,21 @@ Show which crowns you *could* get
 
 Lists the artists you are the top listener of on this server (with at least 30 plays) without holding their crown yet. Mention a user to peek at their possible crowns.
 
-This command needs to be turned on per server via [`-peek on`](#peek-on) (by users with music_settings permission, only on servers with moderation).
+This command needs to be turned on per server via [`-peek on`](#%EF%B8%8F-peek-on) (by users with music_settings permission, only on servers with moderation).
 
-### peek off
+### ▶️ peek off
 
 aliases: `disable`
 
 🔒 Turn the crown peek command off for this server
 
-### peek on
+### ▶️ peek on
 
 aliases: `enable`
 
 🔒 Turn the crown peek command on for this server
 
-### reloaddbs
+### ▶️ reloaddbs
 
 aliases: `reloadscrobbles`, `reloadrwdb`
 
@@ -1534,7 +1531,7 @@ aliases: `reloadscrobbles`, `reloadrwdb`
 
 Recalculates how all scrobbled artist/album/track names are matched (e.g. after artist aliases were added, or after an update changed how names are compared, such as which letters with diacritics count as plain letters). The name aliases and the saved Metallum names are updated first. `-reloaddbs full` also removes duplicate scrobbles of all users. This might take a while and blocks scrobble updates in the meantime.
 
-### removealias
+### ▶️ removealias
 
 aliases: `delalias`
 
@@ -1542,7 +1539,7 @@ aliases: `delalias`
 
 `-removealias <name>` with the alias or redirect target name, several separated by semicolons. All redirects from and to these names are removed.
 
-### removeimage
+### ▶️ removeimage
 
 aliases: `delimage`
 
@@ -1550,7 +1547,7 @@ aliases: `delimage`
 
 `-removeimage <artist>` or `-removeimage <artist>; <album>`, with semicolons separating the arguments.
 
-### sa
+### ▶️ sa
 
 aliases: `serverartist`, `serverartists`
 
@@ -1558,7 +1555,7 @@ Serverwide top artists
 
 `-sa <timeframe> <sorting>`: the default [timeframe](#about-timeframes) is `week`, the default sorting `score` (or `plays`/`listeners`, see [server rankings](#about-server-rankings)).
 
-### saa
+### ▶️ saa
 
 aliases: `serverartistalbum`, `serverartistalbums`
 
@@ -1566,7 +1563,7 @@ Serverwide top albums of an artist
 
 `-saa <artist>`, without artist uses the one you are listening to. The default [timeframe](#about-timeframes) is `alltime`, the default sorting `score` (or `plays`/`listeners`, see [server rankings](#about-server-rankings)). Timeframe and sorting go before or after the artist name; mark them with two hyphens (`--year`, `--plays`) if the artist name contains such a word and isn't recognised.
 
-### sab
+### ▶️ sab
 
 aliases: `serveralbum`, `serveralbums`
 
@@ -1574,7 +1571,7 @@ Serverwide top albums
 
 `-sab <timeframe> <sorting>`: the default [timeframe](#about-timeframes) is `week`, the default sorting `score` (or `plays`/`listeners`, see [server rankings](#about-server-rankings)).
 
-### sat
+### ▶️ sat
 
 aliases: `serverartisttrack`, `serverartisttracks`
 
@@ -1582,7 +1579,7 @@ Serverwide top tracks of an artist
 
 `-sat <artist>`, without artist uses the one you are listening to. The default [timeframe](#about-timeframes) is `alltime`, the default sorting `score` (or `plays`/`listeners`, see [server rankings](#about-server-rankings)). Timeframe and sorting go before or after the artist name; mark them with two hyphens (`--year`, `--plays`) if the artist name contains such a word and isn't recognised.
 
-### scban
+### ▶️ scban
 
 aliases: `scrobbleban`
 
@@ -1590,19 +1587,13 @@ aliases: `scrobbleban`
 
 Deletes their scrobbles and crowns (after confirmation). Their now playing commands still work.
 
-### scunban
+### ▶️ scunban
 
 aliases: `scrobbleunban`
 
 🔒 Unban users from having their scrobbles saved in this bot's database
 
-### servercrowns
-
-aliases: `servercrown`, `crownleaderboard`, `clb`, `crownsleaderboard`
-
-Shows leaderboard of crowns per user on this server
-
-### serverartistcrowns
+### ▶️ serverartistcrowns
 
 aliases: `serverartistcrownholders`, `sach`, `servercrownholders`, `sch`, `artistcrowns`
 
@@ -1610,7 +1601,13 @@ Shows top 100 artists of this server + crown holders
 
 Give a number X to see the top X artists, or `all` for all artists.
 
-### setimage
+### ▶️ servercrowns
+
+aliases: `servercrown`, `crownleaderboard`, `clb`, `crownsleaderboard`
+
+Shows leaderboard of crowns per user on this server
+
+### ▶️ setimage
 
 aliases: `addimage`
 
@@ -1618,15 +1615,15 @@ aliases: `addimage`
 
 `-setimage <artist>; <url>` or `-setimage <artist>; <album>; <url>`, with semicolons separating the arguments. Custom images are preferred over images from last.fm or Spotify.
 
-### setnsfw
+### ▶️ setnsfw
 
 aliases: `marknsfw`
 
 🔒 Mark album covers as NSFW
 
-`-setnsfw <artist> - <album>` sets an album cover as Not Safe For Work, several pairs separated by semicolons. You can leave out special characters (especially hyphens, as they might confuse the parser). This makes [`-cover`](#cover) spoiler the image.
+`-setnsfw <artist> - <album>` sets an album cover as Not Safe For Work, several pairs separated by semicolons. You can leave out special characters (especially hyphens, as they might confuse the parser). This makes [`-cover`](#%EF%B8%8F-cover) spoiler the image.
 
-### setsfw
+### ▶️ setsfw
 
 aliases: `marksfw`, `unmarknsfw`
 
@@ -1634,13 +1631,13 @@ aliases: `marksfw`, `unmarknsfw`
 
 `-setsfw <artist> - <album>`, several pairs separated by semicolons.
 
-### showalias
+### ▶️ showalias
 
 aliases: `alias`
 
 Show artist name aliases/redirects of an artist
 
-### st
+### ▶️ st
 
 aliases: `servertrack`, `servertracks`
 
@@ -1648,7 +1645,7 @@ Serverwide top tracks
 
 `-st <timeframe> <sorting>`: the default [timeframe](#about-timeframes) is `week`, the default sorting `score` (or `plays`/`listeners`, see [server rankings](#about-server-rankings)).
 
-### stats
+### ▶️ stats
 
 aliases: `stat`
 
@@ -1658,21 +1655,21 @@ Total scrobbles, number of artists/albums/tracks, average per day, top artist an
 
 With a [timeframe](#about-timeframes) (`day` to `year`) or a calendar year like `2023`, you get the stats of that time: scrobbles, artists/albums/tracks, new artists (first scrobbled then), average per day and top artist.
 
-### streak
+### ▶️ streak
 
 aliases: `str`
 
 Shows your current streak
 
-Updates your scrobbles first (if no other update is running). Mention a user to see their current streak. [`-streaks`](#streaks) (or `-streak history`) shows your streak history.
+Updates your scrobbles first (if no other update is running). Mention a user to see their current streak. [`-streaks`](#%EF%B8%8F-streaks) (or `-streak history`) shows your streak history.
 
-### streak history
+### ▶️ streak history
 
 aliases: `all`
 
-Same as [`-streaks`](#streaks).
+Same as [`-streaks`](#%EF%B8%8F-streaks).
 
-### streaks
+### ▶️ streaks
 
 aliases: `streakhistory`
 
@@ -1688,7 +1685,7 @@ Streaks are at least 25 plays of the same artist in a row. Mention a user to see
 | `album` | album streaks (25+ plays of the same album in a row), sorted by length |
 | `track` | track streaks (10+ plays of the same track in a row), sorted by length |
 
-### ta
+### ▶️ ta
 
 aliases: `topartist`, `topartists`
 
@@ -1696,7 +1693,7 @@ Your top artists
 
 Add a [timeframe](#about-timeframes), the default is `month`. Mention a user to see their top artists.
 
-### tab
+### ▶️ tab
 
 aliases: `topalbum`, `topalbums`
 
@@ -1704,7 +1701,7 @@ Your top albums
 
 Add a [timeframe](#about-timeframes), the default is `month`. Mention a user to see their top albums.
 
-### tagstats
+### ▶️ tagstats
 
 aliases: `musicinfostats`
 
@@ -1714,7 +1711,7 @@ Counts the artists, albums and tracks in the scrobble database and in the info t
 
 Needs `music_settings` permission on the main server, or bot master permissions.
 
-### tastecomparison
+### ▶️ tastecomparison
 
 aliases: `compare`, `comparison`, `taste`, `tastes`, `t`, `tastecompare`, `tc`
 
@@ -1738,13 +1735,13 @@ The answer has two pages, the buttons keep working after a reboot:
 | `--genres` | start on the genre page |
 | a timeframe with two hyphens | compare only the scrobbles of that time, e.g. `--y`, `--month`, `--quarter`, `--2021` (`--h`, `--q` and `--a` are the means, so use `--half`, `--quarter` and `--all`) |
 
-### ts
+### ▶️ ts
 
 aliases: `dt`, `dbt`, `dat`, `databasetrack`, `trackspelling`
 
 All ways a track is spelled in your scrobbles
 
-### tt
+### ▶️ tt
 
 aliases: `toptrack`, `toptracks`
 
@@ -1752,7 +1749,7 @@ Your top tracks
 
 Add a [timeframe](#about-timeframes), the default is `month`. Mention a user to see their top tracks.
 
-### u
+### ▶️ u
 
 aliases: `update`, `fmu`, `fmupdate`, `scrobbleupdate`
 
@@ -1763,7 +1760,7 @@ Fetches your new scrobbles from last.fm into this bot's database.
 - `-u --force all` reloads ALL scrobbles from scratch.
 - `-u --force 2 weeks` reloads everything after a given point in time (default 2 weeks).
 
-### wk
+### ▶️ wk
 
 aliases: `w`, `whoknows`, `whoknowsartist`
 
@@ -1773,9 +1770,9 @@ List of users with most scrobbles of an artist
 
 The top listener with at least 30 plays gets the crown of this artist on this server. Crowns always go by the plays of all time, but you can add a [timeframe](#about-timeframes) or a calendar year like `2023` to count only those plays.
 
-[`-gwk`](#gwk) also shows inactive users and users of this bot outside this server (as 'private user').
+[`-gwk`](#%EF%B8%8F-gwk) also shows inactive users and users of this bot outside this server (as 'private user').
 
-### wka
+### ▶️ wka
 
 aliases: `whoknowsalbum`, `wa`
 
@@ -1783,9 +1780,9 @@ List of users with most scrobbles of an album
 
 `-wka <artist> - <album>` or just `-wka <album>`, see [album names](#about-album-and-track-names). Add a [timeframe](#about-timeframes) or a calendar year like `2023` to count only those plays. Crowns always go by the plays of all time.
 
-[`-gwka`](#gwka) also shows inactive users and users of this bot outside this server (as 'private user').
+[`-gwka`](#%EF%B8%8F-gwka) also shows inactive users and users of this bot outside this server (as 'private user').
 
-### wkban
+### ▶️ wkban
 
 aliases: `whoknowsban`
 
@@ -1793,7 +1790,7 @@ aliases: `whoknowsban`
 
 Also removes their crowns, and they can't gain new ones. In global who knows they're shown as 'private user'.
 
-### wkt
+### ▶️ wkt
 
 aliases: `whoknowstrack`, `wt`
 
@@ -1801,15 +1798,15 @@ List of users with most scrobbles of a track
 
 `-wkt <artist> - <track>` or just `-wkt <track>`, see [track names](#about-album-and-track-names). Add a [timeframe](#about-timeframes) or a calendar year like `2023` to count only those plays. Crowns always go by the plays of all time.
 
-[`-gwkt`](#gwkt) also shows inactive users and users of this bot outside this server (as 'private user').
+[`-gwkt`](#%EF%B8%8F-gwkt) also shows inactive users and users of this bot outside this server (as 'private user').
 
-### wkunban
+### ▶️ wkunban
 
 aliases: `whoknowsunban`
 
 🔒 Unban users from being displayed on who knows lists
 
-### year
+### ▶️ year
 
 aliases: `yearreview`, `review`, `yir`, `yearinreview`, `recap`, `wrapped`
 
@@ -1819,30 +1816,30 @@ Shows your year in review
 
 - Each entry has an arrow for its rank compared to the year before (🆕: not listened to then).
 - Each list shows the 3 biggest rises (into the top 15 by at least 5 ranks) and drops (out of the top 15 of the year before by at least 5 ranks).
-- Genres count like [`-genrewheel`](#genrewheel): each scrobble is split across the genres of its release (or artist), with your own tag sources.
+- Genres count like [`-genrewheel`](#%EF%B8%8F-genrewheel): each scrobble is split across the genres of its release (or artist), with your own tag sources.
 
-## Cog 7: Music Scrobbling Visuals
+## ⚙️ Cog 7: Music Scrobbling Visuals
 
 Charts, clocks and graphs of your scrobbles. They need optional modules on the bot's host (pandas, bar_chart_race, Pillow); without them the commands are turned off, except the plays commands, which then send their numbers without graph. The timeframes work as described in [About timeframes](#about-timeframes), album and track names as in [About album and track names](#about-album-and-track-names).
 
 ### About plays graphs
 
-The plays commands ([`-ap`](#ap), [`-abp`](#abp), [`-atp`](#atp), [`-gp`](#gp) and the server versions [`-sap`](#sap), [`-sabp`](#sabp), [`-satp`](#satp), [`-sgp`](#sgp)) show a graph of the plays over time. Depending on the length of the timeframe, the bars are per hour (up to 1 day), day (up to 24 days), week (up to 24 weeks), month (up to 24 months) or year (longer). The default timeframe is `alltime`.
+The plays commands ([`-ap`](#%EF%B8%8F-ap), [`-abp`](#%EF%B8%8F-abp), [`-atp`](#%EF%B8%8F-atp), [`-gp`](#%EF%B8%8F-gp) and the server versions [`-sap`](#%EF%B8%8F-sap), [`-sabp`](#%EF%B8%8F-sabp), [`-satp`](#%EF%B8%8F-satp), [`-sgp`](#%EF%B8%8F-sgp)) show a graph of the plays over time. Depending on the length of the timeframe, the bars are per hour (up to 1 day), day (up to 24 days), week (up to 24 weeks), month (up to 24 months) or year (longer). The default timeframe is `alltime`.
 
 The server versions show the total plays and listeners, the top listeners and the plays of everyone (stacked bars of the top listeners and the others). They count the active members of the server: no inactivity role, no who knows/scrobble ban.
 
 ### About genre options
 
-The genre commands ([`-noodles`](#noodles), [`-servernoodles`](#servernoodles), [`-genrewheel`](#genrewheel), [`-servergenrewheel`](#servergenrewheel)) count each scrobble once, split across the genres of its release (or of its artist if the release has none). The genres are merged from RateYourMusic (releases only so far), MusicBrainz, Spotify (artists only, Spotify has no release genres) and last.fm. Genre spellings are merged, see [`-genrealias`](#genrealias), and banned tags don't count, see [`-tagban`](#tagban).
+The genre commands ([`-noodles`](#%EF%B8%8F-noodles), [`-servernoodles`](#%EF%B8%8F-servernoodles), [`-genrewheel`](#%EF%B8%8F-genrewheel), [`-servergenrewheel`](#%EF%B8%8F-servergenrewheel)) count each scrobble once, split across the genres of its release (or of its artist if the release has none). The genres are merged from RateYourMusic (releases only so far), MusicBrainz, Spotify (artists only, Spotify has no release genres) and last.fm. Genre spellings are merged, see [`-genrealias`](#%EF%B8%8F-genrealias), and banned tags don't count, see [`-tagban`](#%EF%B8%8F-tagban).
 
 | Option | |
 |---|---|
-| `src: rym, mb, spotify, lfm, ma` | only use these sources (`ma`: Metal Archives genres of metal bands; `rym` only has genres of releases so far, none of artists). Default for your own charts: the genre sources of your [`-tagsettings`](#tagsettings) that aren't off; for server charts: all five |
+| `src: rym, mb, spotify, lfm, ma` | only use these sources (`ma`: Metal Archives genres of metal bands; `rym` only has genres of releases so far, none of artists). Default for your own charts: the genre sources of your [`-tagsettings`](#%EF%B8%8F-tagsettings) that aren't off; for server charts: all five |
 | `artist` | only use artist genres |
 | `mix` | mix release and artist genres |
 | `text` | the numbers as text instead of the image |
 
-### abp
+### ▶️ abp
 
 aliases: `albumplays`, `alp`, `aap`
 
@@ -1850,7 +1847,7 @@ Your plays of an album
 
 `-abp <artist> - <album>` or just `-abp <album>` (see [album names](#about-album-and-track-names)). Includes your plays in the past 7 days and a [graph](#about-plays-graphs) of your plays over time. Mention a user to see their plays. Add a [timeframe](#about-timeframes) for the plays and graph of that time.
 
-### ap
+### ▶️ ap
 
 aliases: `artistplays`
 
@@ -1858,7 +1855,7 @@ Your plays of an artist
 
 `-ap <artist>`, without artist uses the one you are listening to. Includes your plays in the past 7 days and a [graph](#about-plays-graphs) of your plays over time. Mention a user to see their plays. Add a [timeframe](#about-timeframes) for the plays and graph of that time.
 
-### atp
+### ▶️ atp
 
 aliases: `trackplays`, `tp`
 
@@ -1866,7 +1863,7 @@ Your plays of a track
 
 `-atp <artist> - <track>` or just `-atp <track>` (see [track names](#about-album-and-track-names)). Includes your plays in the past 7 days and a [graph](#about-plays-graphs) of your plays over time. Mention a user to see their plays. Add a [timeframe](#about-timeframes) for the plays and graph of that time.
 
-### chart
+### ▶️ chart
 
 aliases: `c`, `albumchart`
 
@@ -1885,7 +1882,7 @@ Album cover chart of your recent music
 
 E.g. `-chart month 5x5 num`.
 
-### genrewheel
+### ▶️ genrewheel
 
 aliases: `wheel`, `genrepie`, `genrespie`, `gwheel`
 
@@ -1903,17 +1900,17 @@ Shows the share of each genre in your scrobbles of the timeframe as a wheel, wit
 
 E.g. `-genrewheel month` or `-wheel 2024, top: 5, src: mb, minutes, parents`.
 
-### gp
+### ▶️ gp
 
 aliases: `genreplays`
 
 Your plays of a genre
 
-`-gp <genre>` counts your plays of all artists with a tag containing the genre (same matching as [`-g <genre>`](#g): `metal` also counts metalcore and death metal artists, spelling doesn't matter). Several genres separated with commas count only artists matching all of them.
+`-gp <genre>` counts your plays of all artists with a tag containing the genre (same matching as [`-g <genre>`](#%EF%B8%8F-g): `metal` also counts metalcore and death metal artists, spelling doesn't matter). Several genres separated with commas count only artists matching all of them.
 
 Includes your plays in the past 7 days and a [graph](#about-plays-graphs) of your plays over time. Mention a user to see their plays. Add a [timeframe](#about-timeframes) before or after the genre.
 
-### listeningclock
+### ▶️ listeningclock
 
 aliases: `lc`, `clock`, `scrobbleclock`
 
@@ -1928,13 +1925,13 @@ Mention a user (or use their ID) to see their clock (default: you).
 | `split4` (also `--split 4`, `split: 4`) | four clocks: Monday to Thursday, Friday, Saturday and Sunday (compared by scrobbles per day) |
 | `--daystart 6` (or `daystart: 0`) | for the split a day starts at 04:00 by default, so listening until 2 AM in the night to Saturday still counts to Friday (the bars stay at their real hour); 0 to 12, 0 = midnight |
 | `minutes` | weigh by listening time (track lengths, 3 minutes if unknown) instead of scrobbles; a track that runs into the next hour counts to both hours by the part played in each, and lasts at most until the next scrobble (skipped tracks) |
-| `--tz Europe/Berlin` (or `tz: america/new_york`, `--tz CET`, `--tz EST`, `--tz UTC+2`, `--tz UTC-5:30`, `utc`) | time zone of the hours; default: the zone of the user's location set with [`-weather set`](#weather-set), UTC if not set |
+| `--tz Europe/Berlin` (or `tz: america/new_york`, `--tz CET`, `--tz EST`, `--tz UTC+2`, `--tz UTC-5:30`, `utc`) | time zone of the hours; default: the zone of the user's location set with [`-weather set`](#%EF%B8%8F-weather-set), UTC if not set |
 
 Abbreviations use the zone of their region incl. daylight saving time (e.g. EST and EDT both New York); IST is India, CST US Central, BST British Summer Time.
 
 E.g. `-lc month, split`, `-lc split4 --tz CET --daystart 5` or `-lc year, minutes`.
 
-### noodles
+### ▶️ noodles
 
 aliases: `noodle`, `genrenoodles`, `noods`
 
@@ -1950,7 +1947,7 @@ Shows the top genres of each of the past weeks and joins each genre's weeks with
 
 E.g. `-noodles weeks: 12, src: mb, spotify`.
 
-### racechart
+### ▶️ racechart
 
 aliases: `rc`, `barchartrace`, `bcr`
 
@@ -1965,15 +1962,15 @@ The arguments are separated by a comma or semicolon, e.g. `-bcr time: year, bars
 | `steps:` | 7 to 200 |
 | `scope:` | `server` or a user mention/ID (default: you) |
 
-### racechartexport
+### ▶️ racechartexport
 
 aliases: `rce`, `rcexport`, `bcre`
 
 Export the race chart data of your scrobbles as .csv
 
-Takes the same arguments as [`-racechart`](#racechart), e.g. `-rce time: year, steps: 60, scope: server`. The csv file is comma-delimited and contains all artists (not only the ones that would be shown in the race chart).
+Takes the same arguments as [`-racechart`](#%EF%B8%8F-racechart), e.g. `-rce time: year, steps: 60, scope: server`. The csv file is comma-delimited and contains all artists (not only the ones that would be shown in the race chart).
 
-### sabp
+### ▶️ sabp
 
 aliases: `serveralbumplays`
 
@@ -1981,7 +1978,7 @@ Plays of an album on this server
 
 `-sabp <artist> - <album>` or just `-sabp <album>` (see [album names](#about-album-and-track-names)). Total plays and listeners, the top listeners and a [graph](#about-plays-graphs) of everyone's plays over time. Add a [timeframe](#about-timeframes).
 
-### sap
+### ▶️ sap
 
 aliases: `serverartistplays`
 
@@ -1989,7 +1986,9 @@ Plays of an artist on this server
 
 `-sap <artist>`, without artist uses the one you are listening to. Total plays and listeners, the top listeners and a [graph](#about-plays-graphs) of everyone's plays over time (stacked bars of the top 8 listeners and the others). Add a [timeframe](#about-timeframes).
 
-### satp
+`-sapa <artist>` (or `-sapr`, or `-sap <artist> --albums`) splits the graph's bars by album instead of by listener (the 8 albums with most plays, the rest as others).
+
+### ▶️ satp
 
 aliases: `servertrackplays`
 
@@ -1997,7 +1996,7 @@ Plays of a track on this server
 
 `-satp <artist> - <track>` or just `-satp <track>` (see [track names](#about-album-and-track-names)). Total plays and listeners, the top listeners and a [graph](#about-plays-graphs) of everyone's plays over time. Add a [timeframe](#about-timeframes).
 
-### serverartistchart
+### ▶️ serverartistchart
 
 aliases: `sac`
 
@@ -2005,39 +2004,39 @@ Chart of an artist's top albums on this server
 
 `-sac <artist>`, without argument the chart of the artist you're currently listening to. Also shows the top 5 listeners of the artist on this server.
 
-### servergenrewheel
+### ▶️ servergenrewheel
 
 aliases: `swheel`, `sgenrewheel`, `servergenrepie`, `sgwheel`
 
 The server's genres of a timeframe as a wheel
 
-Like [`-genrewheel`](#genrewheel) (with the same arguments), for the scrobbles of all active members of this server together (no inactivity role, no who knows/scrobble ban). E.g. `-servergenrewheel month` or `-swheel year, top: 6, parents`.
+Like [`-genrewheel`](#%EF%B8%8F-genrewheel) (with the same arguments), for the scrobbles of all active members of this server together (no inactivity role, no who knows/scrobble ban). E.g. `-servergenrewheel month` or `-swheel year, top: 6, parents`.
 
-### servernoodles
+### ▶️ servernoodles
 
 aliases: `snoodles`, `servernoodle`, `servergenrenoodles`, `snoodle`, `servernoods`
 
 The server's top genres per week as lines
 
-Like [`-noodles`](#noodles) (with the same arguments), for the scrobbles of all active members of this server together (no inactivity role, no who knows/scrobble ban). E.g. `-servernoodles weeks: 12, top: 10`.
+Like [`-noodles`](#%EF%B8%8F-noodles) (with the same arguments), for the scrobbles of all active members of this server together (no inactivity role, no who knows/scrobble ban). E.g. `-servernoodles weeks: 12, top: 10`.
 
-### sgp
+### ▶️ sgp
 
 aliases: `servergenreplays`
 
 Plays of a genre on this server
 
-`-sgp <genre>` counts the plays of all artists with a tag containing the genre (same matching as [`-g <genre>`](#g), several genres separated by commas must all match). Total plays and listeners, the top listeners and a [graph](#about-plays-graphs) of everyone's plays over time. Add a [timeframe](#about-timeframes) before or after the genre.
+`-sgp <genre>` counts the plays of all artists with a tag containing the genre (same matching as [`-g <genre>`](#%EF%B8%8F-g), several genres separated by commas must all match). Total plays and listeners, the top listeners and a [graph](#about-plays-graphs) of everyone's plays over time. Add a [timeframe](#about-timeframes) before or after the genre.
 
-### top
+### ▶️ top
 
 aliases: `topartistchart`, `topchart`, `artistchart`
 
 Artist image chart of your recent music
 
-Takes the same arguments as [`-chart`](#chart): timeframe, size, user mention or `server`, `local`, `font`, `num`, `skip`.
+Takes the same arguments as [`-chart`](#%EF%B8%8F-chart): timeframe, size, user mention or `server`, `local`, `font`, `num`, `skip`.
 
-### userartistchart
+### ▶️ userartistchart
 
 aliases: `uac`, `myac`, `myartistchart`, `mac`, `artistalbumchart`, `aac`
 
@@ -2045,11 +2044,11 @@ Chart of an artist's top albums of you (or other users)
 
 `-uac <artist>`, without argument the chart of the artist you're currently listening to. Mention users (or use their IDs) to see a chart made up from their scrobbles combined.
 
-## Cog 8: Music Info
+## ⚙️ Cog 8: Music Info
 
-Info about artists, albums and genres from the bot's scrobble database, last.fm and other websites (Metal Archives, RateYourMusic, MusicBrainz, Wikipedia). Without argument, the commands use what you are listening to right now (Spotify, MusicBee, Apple Music or LastFM). The host can switch off the website lookups, see [`-hostsetting`](#hostsetting).
+Info about artists, albums and genres from the bot's scrobble database, last.fm and other websites (Metal Archives, RateYourMusic, MusicBrainz, Wikipedia). Without argument, the commands use what you are listening to right now (Spotify, MusicBee, Apple Music or last.fm). The host can switch off the website lookups, see [`-hostsetting`](#%EF%B8%8F-hostsetting).
 
-### ai
+### ▶️ ai
 
 aliases: `artistinfo`
 
@@ -2057,15 +2056,15 @@ Information about an artist
 
 `-ai <artist>`: area, last.fm and server stats, crown, your plays, similar artists and a short bio. Without argument uses the artist you are listening to.
 
-### cover
+### ▶️ cover
 
 aliases: `co`, `cov`, `albumart`, `albumcover`
 
 Shows an album cover
 
-`-cover <artist> - <album>`, or just `-cover <album>` (the album of the artist with the most plays of it on this server), or without argument for the album you are listening to. Covers marked with [`-setnsfw`](#setnsfw) are spoilered.
+`-cover <artist> - <album>`, or just `-cover <album>` (the album of the artist with the most plays of it on this server), or without argument for the album you are listening to. Covers marked with [`-setnsfw`](#%EF%B8%8F-setnsfw) are spoilered.
 
-### membertimeline
+### ▶️ membertimeline
 
 aliases: `mtl`, `lineup`, `bandtimeline`
 
@@ -2081,11 +2080,11 @@ If the band name is not unique, you get a list of possible bands numbered from 1
 | `--eps` | also mark the EPs (thin lines) |
 | `--source wp`, `--source ma`, `--source mb` | only use Wikipedia, Metal Archives or MusicBrainz |
 
-**Where the data comes from:** the band is looked up on MusicBrainz. If its Wikipedia article (or the article's list of members) has a member timeline, the bot redraws that one: thin bars there mean a limited role (session, stand-in, hiatus). Otherwise the members come from the Metal Archives (the complete line-up saved by [`-ma`](#metal), or fetched for the band linked on its MusicBrainz page; years only), else from MusicBrainz. Bands with no members there can't be shown (they can be added on musicbrainz.org).
+**Where the data comes from:** the band is looked up on MusicBrainz. If its Wikipedia article (or the article's list of members) has a member timeline, the bot redraws that one: thin bars there mean a limited role (session, stand-in, hiatus). Otherwise the members come from the Metal Archives (the complete line-up saved by [`-ma`](#%EF%B8%8F-metal), or fetched for the band linked on its MusicBrainz page; years only), else from MusicBrainz. Bands with no members there can't be shown (they can be added on musicbrainz.org).
 
 MusicBrainz data and the Wikipedia timeline of a band are saved (MusicBrainz data also by the background music info fetch) and reused for the host's `music info days`, and also later while the sites are too busy to answer.
 
-### metal
+### ▶️ metal
 
 aliases: `metallum`, `ma`, `metalarchives`
 
@@ -2097,7 +2096,7 @@ If the band name is not unique, you get a list of possible bands numbered from 1
 
 Band pages are saved (with the complete line-up and similar artists) and shown from the saved data for the host's `music info days` without asking the site again. They are also shown while the Metal Archives don't answer (then also bands from an imported data dump, without members and similar artists).
 
-### rym
+### ▶️ rym
 
 aliases: `rateyourmusic`, `sonemic`
 
@@ -2111,11 +2110,11 @@ Without argument the command searches for the album you are listening to.
 
 RateYourMusic is quick to block network addresses that fetch from their site automatically, so hosts may disable this command instead of setting a higher rate limit.
 
-## Cog 9: Music Exchange
+## ⚙️ Cog 9: Music Exchange
 
 Tools for music exchanges, e.g. secret-santa-style album exchanges or listening parties. The permutation commands take either a number n (then they use the numbers 1 to n) or a list of items separated by semicolons, e.g. `-permute anna; ben; chris; dana`.
 
-### countdown
+### ▶️ countdown
 
 aliases: `cd`
 
@@ -2123,7 +2122,7 @@ Starts countdown
 
 `-cd <n>` counts down from n (1 to 10), without argument from 5. The bot doesn't count exact seconds, rather about 1.2 seconds per number.
 
-### cycle
+### ▶️ cycle
 
 aliases: `cyclepermute`, `circle`, `circlepermute`, `cyclic`, `cyclicpermute`, `cyclepermutation`, `circlepermutation`, `cyclicpermutation`
 
@@ -2131,7 +2130,7 @@ Cyclic permute
 
 Gives out a random cyclic permutation: everyone gives to the next one in a single circle. `-cycle <n>` or `-cycle <item>; <item>; ...`
 
-### pairs
+### ▶️ pairs
 
 aliases: `pair`, `pairing`, `pairings`
 
@@ -2139,25 +2138,25 @@ Pairings
 
 Gives out random pairs. With an odd number of entries, the first entry is paired twice. `-pairs <n>` or `-pairs <item>; <item>; ...`
 
-### permute
+### ▶️ permute
 
 aliases: `rearrange`, `derange`, `derangement`, `permutate`, `permutation`
 
 Permute without fixpoints
 
-Gives out a random permutation without fixpoints (a derangement), so nobody ends up giving a present to themselves, as needed for secret-santa-type events like album exchanges. Unlike [`-cycle`](#cycle) it can consist of several smaller circles. `-permute <n>` or `-permute <item>; <item>; ...`
+Gives out a random permutation without fixpoints (a derangement), so nobody ends up giving a present to themselves, as needed for secret-santa-type events like album exchanges. Unlike [`-cycle`](#%EF%B8%8F-cycle) it can consist of several smaller circles. `-permute <n>` or `-permute <item>; <item>; ...`
 
-## Cog 10: Shenanigans
+## ⚙️ Cog 10: Shenanigans
 
-Fun commands and custom responses. The entries (quotes, recommendations, sudo responses, custom triggers) are added by mods with [`-shenaniganadd`](#shenaniganadd) and only apply to the server they were added on; in DMs the main server's entries are used.
+Fun commands and custom responses. The entries (quotes, recommendations, sudo responses, custom triggers) are added by mods with [`-shenaniganadd`](#%EF%B8%8F-shenaniganadd) and only apply to the server they were added on; in DMs the main server's entries are used.
 
-### inspire
+### ▶️ inspire
 
 aliases: `inspiration`
 
 quote that may or may not be inspiring
 
-### mrec
+### ▶️ mrec
 
 aliases: `memerec`, `memerecommendation`
 
@@ -2165,7 +2164,7 @@ possibly great recommendation
 
 `-mrec` gives a random recommendation, `-mrec <filter name>` one of the recommendations with that filter name or alias.
 
-### shenaniganadd
+### ▶️ shenaniganadd
 
 aliases: `addshenanigans`, `addshenanigan`, `shenanigansadd`
 
@@ -2189,23 +2188,23 @@ aliases: `addshenanigans`, `addshenanigan`, `shenanigansadd`
 
 **Formatting:** line breaks in responses are written as `\n`, `emoji:<name>` inserts an emoji of the bot and `@user` mentions the user who triggered the response (also in sudo responses). A prefix in a trigger text can be written as `<prefix>`.
 
-### shenaniganedit
+### ▶️ shenaniganedit
 
 aliases: `editshenanigan`, `editshenanigans`, `shenanigansedit`
 
 🔒 Replaces DB entry
 
-`-editshenanigan <table> <id> <content>`: replaces the entry with that ID by the new content, the ID stays the same. The table and content work as in [`-shenaniganadd`](#shenaniganadd), the IDs are shown by [`-shenaniganshow`](#shenaniganshow). The old entry is only replaced if the new content is valid. For custom responses the table decides the response type, so `customreact` turns a text response into a reaction response and the other way round.
+`-editshenanigan <table> <id> <content>`: replaces the entry with that ID by the new content, the ID stays the same. The table and content work as in [`-shenaniganadd`](#%EF%B8%8F-shenaniganadd), the IDs are shown by [`-shenaniganshow`](#%EF%B8%8F-shenaniganshow). The old entry is only replaced if the new content is valid. For custom responses the table decides the response type, so `customreact` turns a text response into a reaction response and the other way round.
 
-### shenaniganremove
+### ▶️ shenaniganremove
 
 aliases: `removeshenanigans`, `shenanigansremove`, `removeshenanigan`, `deleteshenanigan`, `deleteshenanigans`, `shenanigandelete`, `shenanigansdelete`
 
 🔒 Removes DB entry
 
-`-removeshenanigan <table> <id>` with the table `inspire`, `mrec`, `sudo` or `custom`, e.g. `-removeshenanigan sudo 12`. The IDs are shown by [`-shenaniganshow`](#shenaniganshow).
+`-removeshenanigan <table> <id>` with the table `inspire`, `mrec`, `sudo` or `custom`, e.g. `-removeshenanigan sudo 12`. The IDs are shown by [`-shenaniganshow`](#%EF%B8%8F-shenaniganshow).
 
-### shenaniganshow
+### ▶️ shenaniganshow
 
 aliases: `showshenanigan`, `showshenanigans`, `shenanigansshow`
 
@@ -2213,7 +2212,7 @@ aliases: `showshenanigan`, `showshenanigans`, `shenanigansshow`
 
 `-shenaniganshow <table>` with the table `inspire`, `mrec`, `sudo` or `custom`.
 
-### sudo
+### ▶️ sudo
 
 aliases: `please`, `pls`
 
@@ -2221,13 +2220,13 @@ sudo do something
 
 `-sudo <command>` answers with one of the responses added for that command.
 
-## Cog 11: YouTube Download
+## ⚙️ Cog 11: YouTube Download
 
-Downloads of YouTube videos and their audio. They need the yt-dlp module on the bot's host, and the host decides who can use them (`youtube download` in [`-hostsetting`](#hostsetting)). Both commands are hidden from the command list.
+Downloads of YouTube videos and their audio. They need the yt-dlp module on the bot's host, and the host decides who can use them (`youtube download` in [`-hostsetting`](#%EF%B8%8F-hostsetting)). Both commands are hidden from the command list.
 
 The file is sent to Discord, so it needs to be small enough for Discord's upload limit. Livestreams can't be downloaded. The host can also use links of other sites.
 
-### ytdl
+### ▶️ ytdl
 
 aliases: `youtubedownload`
 
@@ -2235,7 +2234,7 @@ Downloads a YouTube video
 
 `-ytdl <YouTube video URL>`
 
-### ytmp3
+### ▶️ ytmp3
 
 aliases: `yta`, `yttmp3`, `youtubeaudio`, `youtubetomp3`, `youtube2mp3`, `yt2mp3`
 
@@ -2243,11 +2242,11 @@ Extracts the audio of a YouTube video
 
 `-ytmp3 <YouTube video URL>`. The audio is converted to mp3 if ffmpeg is installed on the host, otherwise it's sent in its original format (usually m4a).
 
-## Cog 12: Administration of Server
+## ⚙️ Cog 12: Administration of Server
 
-Moderation commands such as banning, kicking and muting. Who can use which command is set via the moderator tiers (see [moderator tiers](documentation.md#moderator-tiers)); members with manage server permission count as tier 1. Users are given by ID or @mention. Commands against members only work if their highest role is below yours. Users and roles can be protected from ban, kick and mute via [`-set protection`](#set-protection) (with confirmation or blocked completely).
+Moderation commands such as banning, kicking and muting. Who can use which command is set via the moderator tiers (see [moderator tiers](documentation.md#moderator-tiers)); members with manage server permission count as tier 1. Users are given by ID or @mention. Commands against members only work if their highest role is below yours. Users and roles can be protected from ban, kick and mute via [`-set protection`](#%EF%B8%8F-set-protection) (with confirmation or blocked completely).
 
-### ban
+### ▶️ ban
 
 aliases: `userban`
 
@@ -2255,9 +2254,9 @@ aliases: `userban`
 
 `-ban <user> <reason>`: the 1st argument is the user ID or @mention, everything after it is the ban reason.
 
-Members of the server can only be banned if their highest role is below yours (users who aren't on the server can be banned by ID). Use [`-set protection`](#set-protection) to protect certain users or users with certain roles from being banned by accident.
+Members of the server can only be banned if their highest role is below yours (users who aren't on the server can be banned by ID). Use [`-set protection`](#%EF%B8%8F-set-protection) to protect certain users or users with certain roles from being banned by accident.
 
-### batchban
+### ▶️ batchban
 
 aliases: `userbatchban`
 
@@ -2265,9 +2264,9 @@ aliases: `userbatchban`
 
 `-batchban <reason>` (the reason is optional) with a .txt file attached that has 1 user ID per row. Immune and protected users, and members whose highest role isn't below yours, are skipped.
 
-Users banned via batchban do not get a notification, even if the [penalty notifier](#set-penaltynotifier) is on and they are full members.
+Users banned via batchban do not get a notification, even if the [penalty notifier](#%EF%B8%8F-set-penaltynotifier) is on and they are full members.
 
-### booststatus
+### ▶️ booststatus
 
 aliases: `boosts`
 
@@ -2275,7 +2274,7 @@ aliases: `boosts`
 
 Shows the number of boosts and the boosters.
 
-### kick
+### ▶️ kick
 
 aliases: `userkick`
 
@@ -2283,7 +2282,7 @@ aliases: `userkick`
 
 `-kick <user> <reason>`: the 1st argument is the user ID or @mention, everything after it is the kick reason. Only works for members whose highest role is below yours.
 
-### mute
+### ▶️ mute
 
 aliases: `usermute`, `silence`, `timeout`
 
@@ -2297,7 +2296,7 @@ aliases: `usermute`, `silence`, `timeout`
 
 The member's roles are saved and given back with the unmute.
 
-### purge
+### ▶️ purge
 
 aliases: `delmsg`
 
@@ -2312,7 +2311,7 @@ aliases: `delmsg`
 
 Messages older than 14 days are deleted one by one in both modes, so purging those takes a while.
 
-### unban
+### ▶️ unban
 
 aliases: `userunban`
 
@@ -2320,7 +2319,7 @@ aliases: `userunban`
 
 `-unban <user ID>`
 
-### unmute
+### ▶️ unmute
 
 aliases: `unusermute`, `unsilence`
 
@@ -2328,7 +2327,7 @@ aliases: `unusermute`, `unsilence`
 
 `-unmute <user>`
 
-### userinfo
+### ▶️ userinfo
 
 aliases: `memberinfo`
 
@@ -2336,7 +2335,7 @@ aliases: `memberinfo`
 
 `-userinfo <user>`, the user has to be a member of the server.
 
-### verify
+### ▶️ verify
 
 aliases: `verifying`
 
@@ -2347,7 +2346,7 @@ aliases: `verifying`
 - `-verify <user> nomsg` verifies without a welcome message.
 - If the command is a reply to the user's introduction, the introduction is shown in the general channel as well.
 
-### verifyall
+### ▶️ verifyall
 
 aliases: `verifyingall`
 
@@ -2355,7 +2354,7 @@ aliases: `verifyingall`
 
 Handy when newly setting up an access wall, to verify all users who were members before. Members who have the access wall role are skipped.
 
-### yeetaccesswall
+### ▶️ yeetaccesswall
 
 aliases: `yeetaw`, `awyeet`, `clearaccesswall`, `clearaw`, `awclear`, `purgeaccesswall`, `purgeaw`, `awpurge`, `winterspurge`, `gatepurge`, `wintersyeet`
 
@@ -2363,13 +2362,13 @@ aliases: `yeetaw`, `awyeet`, `clearaccesswall`, `clearaw`, `awclear`, `purgeacce
 
 `-yeetaw <days>` kicks all users who have been in the access wall for at least that many days without being verified (default 7). Immune and protected users are not kicked. The bot asks for confirmation before kicking.
 
-## Cog 13: Administration of Settings
+## ⚙️ Cog 13: Administration of Settings
 
-Server settings and bot-wide settings. Server settings need the `server_settings` permission (see [moderator tiers](documentation.md#moderator-tiers)), bot-wide settings need a bot master. The quickest start on a new server is [`-setup`](#setup), which walks through the most important settings step by step. [`-settings`](#showsettings) shows the current settings.
+Server settings and bot-wide settings. Server settings need the `server_settings` permission (see [moderator tiers](documentation.md#moderator-tiers)), bot-wide settings need a bot master. The quickest start on a new server is [`-setup`](#%EF%B8%8F-setup), which walks through the most important settings step by step. [`-settings`](#%EF%B8%8F-showsettings) shows the current settings.
 
 Channels and roles can be given by #mention/@mention, ID or name; `none` removes them. On/off switches take `on` or `off`, e.g. `-set welcome on`.
 
-### botmaster
+### ▶️ botmaster
 
 aliases: `botmasters`
 
@@ -2380,17 +2379,17 @@ aliases: `botmasters`
 
 Bot masters can change bot-wide settings, switch instances and enable moderation on servers. The host (`host_user_id` in the `.env` file) is always a bot master. Bot masters count for all instances: the other instances take changes over with the next sync or switch.
 
-### inactivitycheck
+### ▶️ inactivitycheck
 
 aliases: `checkinactive`, `checkinactives`
 
 🔒 Check for members who haven't been active in x days
 
-Goes through the messages of the past x days and puts all members without messages into the inactivity channel. x is the number of days set via [`-set inactivityfilter days`](#set-inactivityfilter-days), or give a number (at least 7), e.g. `-inactivitycheck 30`. Moderators, bots, muted members and members who joined within these days are exempt.
+Goes through the messages of the past x days and puts all members without messages into the inactivity channel. x is the number of days set via [`-set inactivityfilter days`](#%EF%B8%8F-set-inactivityfilter-days), or give a number (at least 7), e.g. `-inactivitycheck 30`. Moderators, bots, muted members and members who joined within these days are exempt.
 
-Needs the [inactivity filter](#set-inactivityfilter), the [inactivity role](#set-inactivityrole) and the [inactivity channel](#set-inactivitychannel).
+Needs the [inactivity filter](#%EF%B8%8F-set-inactivityfilter), the [inactivity role](#%EF%B8%8F-set-inactivityrole) and the [inactivity channel](#%EF%B8%8F-set-inactivitychannel).
 
-### moderation
+### ▶️ moderation
 
 aliases: `moderate`
 
@@ -2398,7 +2397,7 @@ aliases: `moderate`
 
 `-moderation on` or `-moderation off`, without argument shows whether this server is moderated. On servers without moderation only the QoL features are available. The main server is always moderated.
 
-### set
+### ▶️ set
 
 🔒 tweak settings
 
@@ -2406,86 +2405,86 @@ aliases: `moderate`
 
 | Category | Subcommands |
 |---|---|
-| channels | [`botspamchannel`](#set-botspamchannel), [`generalchannel`](#set-generalchannel), [`rolechannel`](#set-rolechannel), [`accesswallchannel`](#set-accesswallchannel), [`accesswallrolechannel`](#set-accesswallrolechannel), [`turingchannel`](#set-turingchannel), [`inactivitychannel`](#set-inactivitychannel), [`genretagchannel`](#set-genretagchannel) |
-| special roles | [`accesswallrole`](#set-accesswallrole), [`botdisplayrole`](#set-botdisplayrole), [`communityrole`](#set-communityrole), [`inactivityrole`](#set-inactivityrole), [`timeoutrole`](#set-timeoutrole), [`verifiedrole`](#set-verifiedrole), [`modrole`](#set-modrole) |
-| feature on/off switches | [`accesswall`](#set-accesswall), [`accesswallroles`](#set-accesswallroles), [`autorole`](#set-autorole), [`botroleswitch`](#set-botroleswitch), [`customresponse`](#set-customresponse), [`genretagreminder`](#set-genretagreminder), [`inactivityfilter`](#set-inactivityfilter), [`memo`](#set-memo), [`pingterest`](#set-pingterest), [`reactionroles`](#set-reactionroles), [`reminders`](#set-reminders), [`suppressbotspam`](#set-suppressbotspam), [`timeout`](#set-timeout), [`turingtest`](#set-turingtest), [`turingaction`](#set-turingaction), [`turingbanmsg`](#set-turingbanmsg), [`turingmsg`](#set-turingmsg), [`welcome`](#set-welcome) |
-| notification on/off switches | [`penaltynotifier`](#set-penaltynotifier), [`detailederrorreporting`](#set-detailederrorreporting), [`channelnotification`](#set-channelnotification), [`threadnotification`](#set-threadnotification), [`rolenotification`](#set-rolenotification), [`assignnotification`](#set-assignnotification), [`vcnotification`](#set-vcnotification), [`joinleavenotification`](#set-joinleavenotification), [`editnotification`](#set-editnotification), [`usernamenotification`](#set-usernamenotification), [`eventnotification`](#set-eventnotification), [`invitenotification`](#set-invitenotification), [`modsmodsmodsnotification`](#set-modsmodsmodsnotification) |
-| text customisation | [`welcometext`](#set-welcometext), [`accesswalltext`](#set-accesswalltext), [`turingbantext`](#set-turingbantext) |
-| roles and reaction roles | [`rolecat`](#set-rolecat), [`rolemoji`](#set-rolemoji), [`assignability`](#set-assignability), [`reactrolecat`](#set-reactrolecat), [`reactroleorder`](#set-reactroleorder), [`reactrolesorting`](#set-reactrolesorting), [`reactroletype`](#set-reactroletype), [`accesswallcat`](#set-accesswallcat), [`reactroleembed`](#set-reactroleembed) |
-| moderation | [`protection`](#set-protection) |
-| bot-wide settings (bot masters) | [`activity`](#set-activity), [`emoji`](#set-emoji), [`permission`](#set-permission) |
+| channels | [`botspamchannel`](#%EF%B8%8F-set-botspamchannel), [`generalchannel`](#%EF%B8%8F-set-generalchannel), [`rolechannel`](#%EF%B8%8F-set-rolechannel), [`accesswallchannel`](#%EF%B8%8F-set-accesswallchannel), [`accesswallrolechannel`](#%EF%B8%8F-set-accesswallrolechannel), [`turingchannel`](#%EF%B8%8F-set-turingchannel), [`inactivitychannel`](#%EF%B8%8F-set-inactivitychannel), [`genretagchannel`](#%EF%B8%8F-set-genretagchannel) |
+| special roles | [`accesswallrole`](#%EF%B8%8F-set-accesswallrole), [`botdisplayrole`](#%EF%B8%8F-set-botdisplayrole), [`communityrole`](#%EF%B8%8F-set-communityrole), [`inactivityrole`](#%EF%B8%8F-set-inactivityrole), [`timeoutrole`](#%EF%B8%8F-set-timeoutrole), [`verifiedrole`](#%EF%B8%8F-set-verifiedrole), [`modrole`](#%EF%B8%8F-set-modrole) |
+| feature on/off switches | [`accesswall`](#%EF%B8%8F-set-accesswall), [`accesswallroles`](#%EF%B8%8F-set-accesswallroles), [`autorole`](#%EF%B8%8F-set-autorole), [`botroleswitch`](#%EF%B8%8F-set-botroleswitch), [`customresponse`](#%EF%B8%8F-set-customresponse), [`genretagreminder`](#%EF%B8%8F-set-genretagreminder), [`inactivityfilter`](#%EF%B8%8F-set-inactivityfilter), [`memo`](#%EF%B8%8F-set-memo), [`pingterest`](#%EF%B8%8F-set-pingterest), [`reactionroles`](#%EF%B8%8F-set-reactionroles), [`reminders`](#%EF%B8%8F-set-reminders), [`suppressbotspam`](#%EF%B8%8F-set-suppressbotspam), [`timeout`](#%EF%B8%8F-set-timeout), [`turingtest`](#%EF%B8%8F-set-turingtest), [`turingaction`](#%EF%B8%8F-set-turingaction), [`turingbanmsg`](#%EF%B8%8F-set-turingbanmsg), [`turingmsg`](#%EF%B8%8F-set-turingmsg), [`welcome`](#%EF%B8%8F-set-welcome) |
+| notification on/off switches | [`penaltynotifier`](#%EF%B8%8F-set-penaltynotifier), [`detailederrorreporting`](#%EF%B8%8F-set-detailederrorreporting), [`channelnotification`](#%EF%B8%8F-set-channelnotification), [`threadnotification`](#%EF%B8%8F-set-threadnotification), [`rolenotification`](#%EF%B8%8F-set-rolenotification), [`assignnotification`](#%EF%B8%8F-set-assignnotification), [`vcnotification`](#%EF%B8%8F-set-vcnotification), [`joinleavenotification`](#%EF%B8%8F-set-joinleavenotification), [`editnotification`](#%EF%B8%8F-set-editnotification), [`usernamenotification`](#%EF%B8%8F-set-usernamenotification), [`eventnotification`](#%EF%B8%8F-set-eventnotification), [`invitenotification`](#%EF%B8%8F-set-invitenotification), [`modsmodsmodsnotification`](#%EF%B8%8F-set-modsmodsmodsnotification) |
+| text customisation | [`welcometext`](#%EF%B8%8F-set-welcometext), [`accesswalltext`](#%EF%B8%8F-set-accesswalltext), [`turingbantext`](#%EF%B8%8F-set-turingbantext) |
+| roles and reaction roles | [`rolecat`](#%EF%B8%8F-set-rolecat), [`rolemoji`](#%EF%B8%8F-set-rolemoji), [`assignability`](#%EF%B8%8F-set-assignability), [`reactrolecat`](#%EF%B8%8F-set-reactrolecat), [`reactroleorder`](#%EF%B8%8F-set-reactroleorder), [`reactrolesorting`](#%EF%B8%8F-set-reactrolesorting), [`reactroletype`](#%EF%B8%8F-set-reactroletype), [`accesswallcat`](#%EF%B8%8F-set-accesswallcat), [`reactroleembed`](#%EF%B8%8F-set-reactroleembed) |
+| moderation | [`protection`](#%EF%B8%8F-set-protection) |
+| bot-wide settings (bot masters) | [`activity`](#%EF%B8%8F-set-activity), [`emoji`](#%EF%B8%8F-set-emoji), [`permission`](#%EF%B8%8F-set-permission) |
 
-### set accesswall
+### ▶️ set accesswall
 
 aliases: `wintersgate`
 
-Enable/disable access wall
+🔒 Enable/disable access wall
 
 `-set accesswall on` or `off`.
 
-With an access wall, newly joining users have to introduce themselves and be verified by a moderator (with [`-verify`](#verify)) before they can see and access the rest of the server. You need:
+With an access wall, newly joining users have to introduce themselves and be verified by a moderator (with [`-verify`](#%EF%B8%8F-verify)) before they can see and access the rest of the server. You need:
 
-- a separate channel where new users land instead: [`-set accesswallchannel`](#set-accesswallchannel)
-- a role for the newly joined members: [`-set accesswallrole`](#set-accesswallrole)
-- a role for all verified members: [`-set verifiedrole`](#set-verifiedrole)
+- a separate channel where new users land instead: [`-set accesswallchannel`](#%EF%B8%8F-set-accesswallchannel)
+- a role for the newly joined members: [`-set accesswallrole`](#%EF%B8%8F-set-accesswallrole)
+- a role for all verified members: [`-set verifiedrole`](#%EF%B8%8F-set-verifiedrole)
 
 Also change the channel permissions: all channels except e.g. #rules, #roles, #announcements (which should be visible to all) need to be ONLY accessible to members with the verified role, and members with the access wall role need access to the access wall channel.
 
-If you're newly setting up the access wall, use [`-verifyall`](#verifyall) to verify all members that have already joined. See also the [turing test](#set-turingtest) against bot accounts.
+If you're newly setting up the access wall, use [`-verifyall`](#%EF%B8%8F-verifyall) to verify all members that have already joined. See also the [turing test](#%EF%B8%8F-set-turingtest) against bot accounts.
 
-### set accesswallcat
+### ▶️ set accesswallcat
 
 aliases: `accesswallcategory`, `wallcat`, `wallcategory`
 
-Mark reaction role category for the access wall
+🔒 Mark reaction role category for the access wall
 
-`-set accesswallcat <category> on` or `off`. Roles of marked categories are also in the access wall role channel, where members behind the access wall can give them to themselves (see [`-set accesswallroles`](#set-accesswallroles)). Roles that would let members behind the access wall see any more channels are left out there.
+`-set accesswallcat <category> on` or `off`. Roles of marked categories are also in the access wall role channel, where members behind the access wall can give them to themselves (see [`-set accesswallroles`](#%EF%B8%8F-set-accesswallroles)). Roles that would let members behind the access wall see any more channels are left out there.
 
-### set accesswallchannel
+### ▶️ set accesswallchannel
 
 aliases: `wintersgatechannel`
 
-Set the access wall channel
+🔒 Set the access wall channel
 
-`-set accesswallchannel <#channel>`. With the [access wall](#set-accesswall) on, this channel is where new users are placed to introduce themselves before they are verified and get access to the (rest of the) server.
+`-set accesswallchannel <#channel>`. With the [access wall](#%EF%B8%8F-set-accesswall) on, this channel is where new users are placed to introduce themselves before they are verified and get access to the (rest of the) server.
 
-### set accesswallrole
+### ▶️ set accesswallrole
 
 aliases: `accesswall_role`
 
-Set the access wall role.
+🔒 Set the access wall role.
 
-`-set accesswallrole <role>`, the role of new members behind the [access wall](#set-accesswall).
+`-set accesswallrole <role>`, the role of new members behind the [access wall](#%EF%B8%8F-set-accesswall).
 
-### set accesswallrolechannel
+### ▶️ set accesswallrolechannel
 
 aliases: `accesswallroleschannel`, `wallrolechannel`
 
-Set the access wall roles channel
+🔒 Set the access wall roles channel
 
-`-set accesswallrolechannel <#channel>`. With [`-set accesswallroles on`](#set-accesswallroles), this second role channel is where members behind the access wall can give themselves the roles of the categories marked via [`-set accesswallcat`](#set-accesswallcat). Only members behind the access wall should see this channel (like a second rules channel); the regular role channel stays for verified members.
+`-set accesswallrolechannel <#channel>`. With [`-set accesswallroles on`](#%EF%B8%8F-set-accesswallroles), this second role channel is where members behind the access wall can give themselves the roles of the categories marked via [`-set accesswallcat`](#%EF%B8%8F-set-accesswallcat). Only members behind the access wall should see this channel (like a second rules channel); the regular role channel stays for verified members.
 
-### set accesswallroles
+### ▶️ set accesswallroles
 
 aliases: `accesswallreactionroles`, `wallroles`
 
-Enable/disable reaction roles behind the access wall
+🔒 Enable/disable reaction roles behind the access wall
 
 `-set accesswallroles on` or `off`.
 
-Members behind the access wall can't give themselves roles, because roles can give access to channels. With this on, they can give themselves the roles of the categories marked via [`-set accesswallcat`](#set-accesswallcat) in the [access wall role channel](#set-accesswallrolechannel), via reactions only. Roles that would let them see any more channels are never handed out there. These roles also don't count for the role check of the access wall.
+Members behind the access wall can't give themselves roles, because roles can give access to channels. With this on, they can give themselves the roles of the categories marked via [`-set accesswallcat`](#%EF%B8%8F-set-accesswallcat) in the [access wall role channel](#%EF%B8%8F-set-accesswallrolechannel), via reactions only. Roles that would let them see any more channels are never handed out there. These roles also don't count for the role check of the access wall.
 
-Needs the access wall and reaction roles to be on. Use [`-rcupdate`](#rcupdate) to send the embeds.
+Needs the access wall and reaction roles to be on. Use [`-rcupdate`](#%EF%B8%8F-rcupdate) to send the embeds.
 
-### set accesswalltext
+### ▶️ set accesswalltext
 
 aliases: `accesswallmsg`
 
-Set the initial message text in the access wall when new users join
+🔒 Set the initial message text in the access wall when new users join
 
 `-set accesswalltext <text>`, without text it is set back to the default. Write `@user` to mention the new member and `emoji:<name>` for bot emoji.
 
-### set activity
+### ▶️ set activity
 
 aliases: `status`
 
@@ -2500,113 +2499,113 @@ aliases: `status`
 - `w`: watching
 - `n`: no status
 
-### set assignability
+### ▶️ set assignability
 
 aliases: `roleassignability`
 
-Set assignability of roles
+🔒 Set assignability of roles
 
-`-set assignability <role> true/false` or `-set assignability <category> true/false`. Assignable roles can be given to oneself with [`-role`](#role).
+`-set assignability <role> true/false` or `-set assignability <category> true/false`. Assignable roles can be given to oneself with [`-role`](#%EF%B8%8F-role).
 
 Roles with more permissions than the reference role (the verified role with access wall, the community role otherwise, else @everyone) and special roles (timeout role, verified role etc.) cannot be made assignable.
 
-Subcommands: [`allon`](#set-assignability-allon), [`alloff`](#set-assignability-alloff), [`allbelow`](#set-assignability-allbelow).
+Subcommands: [`allon`](#%EF%B8%8F-set-assignability-allon), [`alloff`](#%EF%B8%8F-set-assignability-alloff), [`allbelow`](#%EF%B8%8F-set-assignability-allbelow).
 
-### set assignability allbelow
+### ▶️ set assignability allbelow
 
 aliases: `under`, `below`
 
-Set role assignability below certain role
+🔒 Set role assignability below certain role
 
 `-set assignability allbelow <role> true/false` sets the assignability of that role and all roles below it in the role hierarchy.
 
-### set assignability alloff
+### ▶️ set assignability alloff
 
 aliases: `allfalse`
 
-Sets all roles to NOT assignable
+🔒 Sets all roles to NOT assignable
 
-### set assignability allon
+### ▶️ set assignability allon
 
 aliases: `alltrue`, `all`
 
-Sets all roles (with no extra perms) to assignable
+🔒 Sets all roles (with no extra perms) to assignable
 
 Extra perms are those that go beyond the permissions of the reference role (and @everyone): the verified role with the access wall on, otherwise the community role (if set). Special roles such as the bot display role, timeout role, verified role, community role or inactivity role are exempt.
 
-### set assignnotification
+### ▶️ set assignnotification
 
 aliases: `assignotification`
 
-Enable/disable notifications for assigned/unassigned roles
+🔒 Enable/disable notifications for assigned/unassigned roles
 
-### set botdisplayrole
-
-aliases: `botdisplay_role`
-
-Set the bot display role.
-
-`-set botdisplayrole <role>`, the role for [`-set botroleswitch`](#set-botroleswitch).
-
-### set botroleswitch
-
-aliases: `displayroleswitch`
-
-Enable/disable switching display role
-
-`-set botroleswitch on` or `off`. Only needed if the bot runs on multiple instances for redundancy: the bot then gives the [bot display role](#set-botdisplayrole) to the active instance and removes it from the inactive ones, so only the active instance is displayed in the sidebar.
-
-### set botspamchannel
-
-aliases: `notification`, `notifications`, `notificationchannel`, `botspam`
-
-Set the botspam/notifications channel
-
-`-set botspam <#channel>`. This channel is used for all kinds of notifications from this bot.
-
-### set channelnotification
-
-aliases: `channelsnotification`
-
-Enable/disable notifications for created/deleted channels
-
-### set communityrole
-
-aliases: `community_role`
-
-Set the community role.
-
-`-set communityrole <role>`, the role given automatically with [`-set autorole`](#set-autorole).
-
-### set autorole
+### ▶️ set autorole
 
 aliases: `automaticrole`, `communityrolefeature`
 
-Enable/disable auto role assignment on join
+🔒 Enable/disable auto role assignment on join
 
-`-set autorole on` or `off`. Without an access wall it can still make sense to give all new members a member or community role automatically. Set the role via [`-set communityrole`](#set-communityrole).
+`-set autorole on` or `off`. Without an access wall it can still make sense to give all new members a member or community role automatically. Set the role via [`-set communityrole`](#%EF%B8%8F-set-communityrole).
 
-### set customresponse
+### ▶️ set botdisplayrole
+
+aliases: `botdisplay_role`
+
+🔒 Set the bot display role.
+
+`-set botdisplayrole <role>`, the role for [`-set botroleswitch`](#%EF%B8%8F-set-botroleswitch).
+
+### ▶️ set botroleswitch
+
+aliases: `displayroleswitch`
+
+🔒 Enable/disable switching display role
+
+`-set botroleswitch on` or `off`. Only needed if the bot runs on multiple instances for redundancy: the bot then gives the [bot display role](#%EF%B8%8F-set-botdisplayrole) to the active instance and removes it from the inactive ones, so only the active instance is displayed in the sidebar.
+
+### ▶️ set botspamchannel
+
+aliases: `notification`, `notifications`, `notificationchannel`, `botspam`
+
+🔒 Set the botspam/notifications channel
+
+`-set botspam <#channel>`. This channel is used for all kinds of notifications from this bot.
+
+### ▶️ set channelnotification
+
+aliases: `channelsnotification`
+
+🔒 Enable/disable notifications for created/deleted channels
+
+### ▶️ set communityrole
+
+aliases: `community_role`
+
+🔒 Set the community role.
+
+`-set communityrole <role>`, the role given automatically with [`-set autorole`](#%EF%B8%8F-set-autorole).
+
+### ▶️ set customresponse
 
 aliases: `customresponses`, `customcommand`, `customcommands`
 
-Enable/disable custom responses
+🔒 Enable/disable custom responses
 
-`-set customresponse on` or `off`. With this on, the bot matches all messages with the text triggers that mods set via [`-shenaniganadd`](#shenaniganadd) and answers with the set response (text and/or reaction).
+`-set customresponse on` or `off`. With this on, the bot matches all messages with the text triggers that mods set via [`-shenaniganadd`](#%EF%B8%8F-shenaniganadd) and answers with the set response (text and/or reaction).
 
-### set detailederrorreporting
+### ▶️ set detailederrorreporting
 
 aliases: `detailederrornotification`
 
-Enable/disable detailed error reports in the botspam channel
+🔒 Enable/disable detailed error reports in the botspam channel
 
-### set editnotification
+### ▶️ set editnotification
 
 aliases: `msgeditnotification`, `messageeditnotification`
 
-Enable/disable notifications for edited and deleted messages
+🔒 Enable/disable notifications for edited and deleted messages
 
-### set emoji
+### ▶️ set emoji
 
 aliases: `emojis`
 
@@ -2614,113 +2613,113 @@ aliases: `emojis`
 
 `-set emoji <name> <emoji>` with the emoji's short name as shown in `-settings emoji`.
 
-### set eventnotification
+### ▶️ set eventnotification
 
 aliases: `scheduledeventnotification`, `eventsnotification`
 
-Enable/disable notifications for scheduled events
+🔒 Enable/disable notifications for scheduled events
 
-### set generalchannel
+### ▶️ set generalchannel
 
 aliases: `general`
 
-Set the general channel
+🔒 Set the general channel
 
 `-set general <#channel>`. This channel is where welcome messages appear.
 
-### set genretagchannel
+### ▶️ set genretagchannel
 
 aliases: `genretagchannels`
 
-Set the channels where the genre tag reminder is active
+🔒 Set the channels where the genre tag reminder is active
 
-`-set genretagchannel add <#channels>`, `-set genretagchannel remove <#channels>` or `-set genretagchannel show`. Turn the reminder on with [`-set genretagreminder`](#set-genretagreminder).
+`-set genretagchannel add <#channels>`, `-set genretagchannel remove <#channels>` or `-set genretagchannel show`. Turn the reminder on with [`-set genretagreminder`](#%EF%B8%8F-set-genretagreminder).
 
-### set genretagreminder
+### ▶️ set genretagreminder
 
 aliases: `genrereminder`, `tagreminder`
 
-Enable/disable genre tag reminder
+🔒 Enable/disable genre tag reminder
 
-`-set genretagreminder on` or `off`. Set the channels where it's active with [`-set genretagchannel`](#set-genretagchannel).
+`-set genretagreminder on` or `off`. Set the channels where it's active with [`-set genretagchannel`](#%EF%B8%8F-set-genretagchannel).
 
-### set inactivitychannel
+### ▶️ set inactivitychannel
 
 aliases: `slumberchannel`, `prunechannel`
 
-Set the inactivity channel
+🔒 Set the inactivity channel
 
-`-set inactivitychannel <#channel>`. With the [inactivity filter](#set-inactivityfilter) on, users that have been inactive for X days (default: 180) are placed into this channel.
+`-set inactivitychannel <#channel>`. With the [inactivity filter](#%EF%B8%8F-set-inactivityfilter) on, users that have been inactive for X days (default: 180) are placed into this channel.
 
-### set inactivityfilter
+### ▶️ set inactivityfilter
 
 aliases: `userfilter`, `userinactivityfilter`
 
-Enable/disable inactivity filter
+🔒 Enable/disable inactivity filter
 
-`-set inactivityfilter on` or `off`. With this on, users that haven't been active within the past X days are put into the [inactivity channel](#set-inactivitychannel) (with the [inactivity role](#set-inactivityrole)); they get out again with [`-letmeout`](#letmeout). Turning it on resets the activity tracking of this server.
+`-set inactivityfilter on` or `off`. With this on, users that haven't been active within the past X days are put into the [inactivity channel](#%EF%B8%8F-set-inactivitychannel) (with the [inactivity role](#%EF%B8%8F-set-inactivityrole)); they get out again with [`-letmeout`](#%EF%B8%8F-letmeout). Turning it on resets the activity tracking of this server.
 
-Set X with [`-set inactivityfilter days <number>`](#set-inactivityfilter-days).
+Set X with [`-set inactivityfilter days <number>`](#%EF%B8%8F-set-inactivityfilter-days).
 
-### set inactivityfilter days
+### ▶️ set inactivityfilter days
 
 aliases: `day`, `time`, `triggertime`
 
-Sets the amount of days people can be inactive without being put into inactivity/slumber channel (if the user inactivity filter is enabled)
+🔒 Sets the amount of days people can be inactive without being put into inactivity/slumber channel (if the user inactivity filter is enabled)
 
 `-set inactivityfilter days <number>`
 
-### set inactivityrole
+### ▶️ set inactivityrole
 
 aliases: `inactivity_role`
 
-Set the inactivity role.
+🔒 Set the inactivity role.
 
-`-set inactivityrole <role>`, the role of members put into the inactivity channel by the [inactivity filter](#set-inactivityfilter).
+`-set inactivityrole <role>`, the role of members put into the inactivity channel by the [inactivity filter](#%EF%B8%8F-set-inactivityfilter).
 
-### set invitenotification
+### ▶️ set invitenotification
 
 aliases: `invitationnotification`, `invitecreatenotification`
 
-Enable/disable notifications for created invites
+🔒 Enable/disable notifications for created invites
 
-### set joinleavenotification
+### ▶️ set joinleavenotification
 
 aliases: `serverjoinleavenotification`
 
-Enable/disable notifications for users joining/leaving the server
+🔒 Enable/disable notifications for users joining/leaving the server
 
-### set memo
+### ▶️ set memo
 
 aliases: `backlog`, `memos`, `backlogs`
 
-Enable/disable memo/backlog commands
+🔒 Enable/disable memo/backlog commands
 
-`-set memo on` or `off`, see [cog 2](#cog-2-memo).
+`-set memo on` or `off`, see [cog 2](#%EF%B8%8F-cog-2-memo).
 
-### set modrole
+### ▶️ set modrole
 
 aliases: `moderatorrole`, `tierrole`, `modtier`
 
-Set the role of a moderator tier.
+🔒 Set the role of a moderator tier.
 
-`-set modrole <tier> <role>` with tier `1` to `4` (1 being the highest), `none` as role removes it. What each tier is allowed to do is shown in `-settings permissions` and changed by bot masters with [`-set permission`](#set-permission). Members with manage server permission always count as tier 1.
+`-set modrole <tier> <role>` with tier `1` to `4` (1 being the highest), `none` as role removes it. What each tier is allowed to do is shown in `-settings permissions` and changed by bot masters with [`-set permission`](#%EF%B8%8F-set-permission). Members with manage server permission always count as tier 1.
 
-### set modsmodsmodsnotification
+### ▶️ set modsmodsmodsnotification
 
 aliases: `modsmodsmods`
 
-Enable/disable notifications for when users write 'mods mods mods'
+🔒 Enable/disable notifications for when users write 'mods mods mods'
 
-### set penaltynotifier
+### ▶️ set penaltynotifier
 
 aliases: `penaltynotification`, `usermutebankicknotification`
 
-Enable/disable DM notifications to users who get banned/kicked/muted
+🔒 Enable/disable DM notifications to users who get banned/kicked/muted
 
 `-set penaltynotifier on` or `off`. Only full members (with verified/community role, depending on settings) get notified.
 
-### set permission
+### ▶️ set permission
 
 aliases: `permissions`, `perm`, `perms`
 
@@ -2728,19 +2727,19 @@ aliases: `permissions`, `perm`, `perms`
 
 `-set permission <permission> <who> on/off` with who being `user`, `t1` to `t4` or `mods` (all tiers), e.g. `-set permission ban t3 on`. See `-settings permissions` for all permissions. They apply to all servers.
 
-### set pingterest
+### ▶️ set pingterest
 
 aliases: `pingterests`, `pingableinterests`
 
-Enable/disable pingable interests
+🔒 Enable/disable pingable interests
 
-`-set pingterest on` or `off`, see [cog 3](#cog-3-pingable-interests).
+`-set pingterest on` or `off`, see [cog 3](#%EF%B8%8F-cog-3-pingable-interests).
 
-### set protection
+### ▶️ set protection
 
 aliases: `protecc`, `protect`
 
-Protect a role or user from ban/kick/mute
+🔒 Protect a role or user from ban/kick/mute
 
 `-set protection <@role/user> <soft/hard/none> <ban/kick/mute>`, e.g. `-set protection @Staff soft ban`.
 
@@ -2751,35 +2750,35 @@ Protect a role or user from ban/kick/mute
 
 The role or user has to be mentioned. With only an ID, the bot first searches for a role with this ID, then for a user.
 
-### set reactionroles
+### ▶️ set reactionroles
 
 aliases: `reactionrole`
 
-Enable/disable reaction roles
+🔒 Enable/disable reaction roles
 
-`-set reactionroles on` or `off`. Members can then give themselves roles by reacting in the [roles channel](#set-rolechannel). Which roles are shown is set with [`-set reactrolecat`](#set-reactrolecat) and [`-set rolemoji`](#set-rolemoji), the embeds are sent with [`-rcupdate`](#rcupdate).
+`-set reactionroles on` or `off`. Members can then give themselves roles by reacting in the [roles channel](#%EF%B8%8F-set-rolechannel). Which roles are shown is set with [`-set reactrolecat`](#%EF%B8%8F-set-reactrolecat) and [`-set rolemoji`](#%EF%B8%8F-set-rolemoji), the embeds are sent with [`-rcupdate`](#%EF%B8%8F-rcupdate).
 
-### set reactrolecat
+### ▶️ set reactrolecat
 
 aliases: `reactionrolecategories`, `reactrolecategory`
 
-Include/exclude role categories for reaction role feature
+🔒 Include/exclude role categories for reaction role feature
 
 `-set reactrolecat <category> <action>` (write spaces in the category name as underscores):
 
 | Action | |
 |---|---|
-| `on` / `off` | enable/disable the role reacts of this category (and add it to the database if it wasn't there before); use [`-rcupdate`](#rcupdate) to refresh the embeds in the roles channel |
+| `on` / `off` | enable/disable the role reacts of this category (and add it to the database if it wasn't there before); use [`-rcupdate`](#%EF%B8%8F-rcupdate) to refresh the embeds in the roles channel |
 | `rename <new name>` | rename the role category |
 | `remove` | remove the role category from the database; its roles move to the default `none` category |
 
-`on` also makes these roles assignable via [`-role`](#role) for users (except roles with extra permissions). Setting a category `off` does not revert that, use [`-set assignability`](#set-assignability) for that.
+`on` also makes these roles assignable via [`-role`](#%EF%B8%8F-role) for users (except roles with extra permissions). Setting a category `off` does not revert that, use [`-set assignability`](#%EF%B8%8F-set-assignability) for that.
 
-### set reactroleembed
+### ▶️ set reactroleembed
 
 aliases: `reactionroleembed`
 
-Set customised embed for reaction role category
+🔒 Set customised embed for reaction role category
 
 By default every embed has a simple title, text, footer and black embed colour. Customise them via
 
@@ -2788,200 +2787,200 @@ By default every embed has a simple title, text, footer and black embed colour. 
 - Only the category is required, but empty arguments still need their double-semicolons, e.g. to only change the footer: `-set reactroleembed <category> ;; ;; ;; <footer> ;;`
 - `remove` sets an entry back to the default, e.g. `-set reactroleembed <category> ;; ;; remove ;; ;; remove` removes the text and colour.
 
-### set reactroleorder
+### ▶️ set reactroleorder
 
 aliases: `reactionroleorder`, `reactionrolerank`, `reactrolerank`, `reactcatorder`, `reactcatrank`
 
-Set the order of reaction role categories
+🔒 Set the order of reaction role categories
 
 `-set reactroleorder <category> <position>` (1 being the first; write spaces as underscores).
 
-### set reactrolesorting
+### ▶️ set reactrolesorting
 
 aliases: `reactionrolesorting`, `reactrolesort`, `reactionrolesort`, `reactcatsort`, `reactcatsorting`
 
-Set sorting of roles within reaction role categories
+🔒 Set sorting of roles within reaction role categories
 
 `-set reactrolesorting rank` orders the roles by role hierarchy (the order in the server's role settings), `-set reactrolesorting alphabetical` by name.
 
-### set reactroletype
+### ▶️ set reactroletype
 
 aliases: `reactionroletype`, `reactrolebutton`, `reactbuttontype`
 
-Set button type of roles within category
+🔒 Set button type of roles within category
 
 `-set reactroletype <category> f` (free): members can pick as many roles of the category as they want. `-set reactroletype <category> r` (radiobutton): at most 1 role of the category, e.g. for name colour roles.
 
-### set reminders
+### ▶️ set reminders
 
 aliases: `reminder`, `reminderfunctionality`
 
-Enable/disable reminders for non-mods
+🔒 Enable/disable reminders for non-mods
 
 `-set reminders on` or `off`. If off, only users with manage server permission can create new reminders.
 
-### set rolecat
+### ▶️ set rolecat
 
 aliases: `rolecategory`
 
-Set category for roles
+🔒 Set category for roles
 
 `-set rolecat <role> <category>` with role ID, @mention or name (names aren't necessarily unique). Categories can't have spaces, use underscores instead.
 
 - Several roles at once need @mentions: `-set rolecat <@role1> <@role2> <@role3> <category>`
-- All roles between two roles (incl. the two) in the role hierarchy: [`-set rolecat between`](#set-rolecat-between)
+- All roles between two roles (incl. the two) in the role hierarchy: [`-set rolecat between`](#%EF%B8%8F-set-rolecat-between)
 
-### set rolecat between
+### ▶️ set rolecat between
 
 aliases: `amidst`
 
-Set category for roles between 2 roles
+🔒 Set category for roles between 2 roles
 
 `-set rolecat between <@role1> <@role2> <category>` puts all roles between the two (incl. the two) in the role hierarchy into the category.
 
-### set rolechannel
+### ▶️ set rolechannel
 
 aliases: `roleschannel`
 
-Set the roles channel
+🔒 Set the roles channel
 
-`-set rolechannel <#channel>`. This channel is where users can assign/unassign roles to themselves by reacting (see [`-set reactionroles`](#set-reactionroles)).
+`-set rolechannel <#channel>`. This channel is where users can assign/unassign roles to themselves by reacting (see [`-set reactionroles`](#%EF%B8%8F-set-reactionroles)).
 
-### set rolemoji
+### ▶️ set rolemoji
 
 aliases: `roleemoji`
 
-Set emoji of roles (for reacts)
+🔒 Set emoji of roles (for reacts)
 
 `-set rolemoji <role> <emoji>` sets the emoji for assigning/unassigning a role with a react in the roles channel (`none` removes it). Several pairs are separated by semicolons: `-set rolemoji <@role1> <emoji1>; <@role2> <emoji2>`.
 
-- Update the roles channel embeds with [`-rcupdate`](#rcupdate) afterwards, otherwise the old emoji stays in the embed and doesn't work anymore.
+- Update the roles channel embeds with [`-rcupdate`](#%EF%B8%8F-rcupdate) afterwards, otherwise the old emoji stays in the embed and doesn't work anymore.
 - Only relevant for roles shown in the roles channel.
-- An emoji can't be used for several roles. [`-checkrolemoji`](#checkrolemoji) checks this.
+- An emoji can't be used for several roles. [`-checkrolemoji`](#%EF%B8%8F-checkrolemoji) checks this.
 
-### set rolenotification
+### ▶️ set rolenotification
 
 aliases: `rolesnotification`
 
-Enable/disable notifications for created/deleted roles
+🔒 Enable/disable notifications for created/deleted roles
 
-### set suppressbotspam
+### ▶️ set suppressbotspam
 
 aliases: `botspamsuppress`
 
-Enable/disable suppression of edit/delete notifications in the botspam channel
+🔒 Enable/disable suppression of edit/delete notifications in the botspam channel
 
-### set threadnotification
+### ▶️ set threadnotification
 
 aliases: `threadsnotification`
 
-Enable/disable notifications for created/deleted threads
+🔒 Enable/disable notifications for created/deleted threads
 
-### set timeout
+### ▶️ set timeout
 
 aliases: `muting`
 
-Enable/disable timeout system
+🔒 Enable/disable timeout system
 
-`-set timeout on` or `off`. Muting users (and [`-selfmute`](#selfmute)) gives them the [timeout role](#set-timeoutrole) instead of all their other roles.
+`-set timeout on` or `off`. Muting users (and [`-selfmute`](#%EF%B8%8F-selfmute)) gives them the [timeout role](#%EF%B8%8F-set-timeoutrole) instead of all their other roles.
 
-### set timeoutrole
+### ▶️ set timeoutrole
 
 aliases: `timeout_role`
 
-Set the timeout role.
+🔒 Set the timeout role.
 
-`-set timeoutrole <role>`, the role of muted members with the [timeout system](#set-timeout).
+`-set timeoutrole <role>`, the role of muted members with the [timeout system](#%EF%B8%8F-set-timeout).
 
-### set turingaction
+### ▶️ set turingaction
 
 aliases: `turingban`, `turingkick`, `turingpenalty`
 
-Set whether the turing test kicks or bans
+🔒 Set whether the turing test kicks or bans
 
 `-set turingaction kick` (default) or `ban`. Kicked users can rejoin and try again, banned users can't.
 
-### set turingbanmsg
+### ▶️ set turingbanmsg
 
 aliases: `turingbanmessage`
 
-Enable/disable the DM to users kicked/banned by the turing test
+🔒 Enable/disable the DM to users kicked/banned by the turing test
 
-`-set turingbanmsg on` or `off`. Set the text via [`-set turingbantext`](#set-turingbantext).
+`-set turingbanmsg on` or `off`. Set the text via [`-set turingbantext`](#%EF%B8%8F-set-turingbantext).
 
-### set turingbantext
+### ▶️ set turingbantext
 
 aliases: `turingbanmsgtext`, `turingbanmessagetext`
 
-Set the DM text for those failing the turing test (kicked or banned).
+🔒 Set the DM text for those failing the turing test (kicked or banned).
 
 `-set turingbantext <text>`, without text the message is disabled.
 
-### set turingchannel
+### ▶️ set turingchannel
 
 aliases: `turingtestchannel`
 
-Set the turing test channel
+🔒 Set the turing test channel
 
-`-set turingchannel <#channel>`. With the access wall and the [turing test](#set-turingtest) on, the turing test is done in this channel (the #rules channel is recommended).
+`-set turingchannel <#channel>`. With the access wall and the [turing test](#%EF%B8%8F-set-turingtest) on, the turing test is done in this channel (the #rules channel is recommended).
 
-### set turingmsg
+### ▶️ set turingmsg
 
 aliases: `turingcalibration`, `turingmessage`
 
-Recalibrate turing test
+🔒 Recalibrate turing test
 
-`-set turingmsg` makes the last message in the [turing test channel](#set-turingchannel) the message of the [turing test](#set-turingtest). Give a message ID or link to pick another message.
+`-set turingmsg` makes the last message in the [turing test channel](#%EF%B8%8F-set-turingchannel) the message of the [turing test](#%EF%B8%8F-set-turingtest). Give a message ID or link to pick another message.
 
-### set turingtest
+### ▶️ set turingtest
 
 aliases: `turing`
 
-Enable/disable turing test
+🔒 Enable/disable turing test
 
-`-set turingtest on` or `off`, only available with the [access wall](#set-accesswall) on.
+`-set turingtest on` or `off`, only available with the [access wall](#%EF%B8%8F-set-accesswall) on.
 
 Many (malicious) bot accounts join servers and try to look human by reacting to the last few messages in the channels they can see (such as #roles and #rules). Most of them just pick the first reaction on these messages. So write into your #rules that users shall not react with the first reaction of this message until they are verified, because they'd be removed automatically.
 
-The bot then kicks (or bans, see [`-set turingaction`](#set-turingaction)) anyone with the access wall role but no verified role who reacts to the message set via [`-set turingmsg`](#set-turingmsg) (the last message in the #rules channel is recommended). Set the channel with [`-set turingchannel`](#set-turingchannel).
+The bot then kicks (or bans, see [`-set turingaction`](#%EF%B8%8F-set-turingaction)) anyone with the access wall role but no verified role who reacts to the message set via [`-set turingmsg`](#%EF%B8%8F-set-turingmsg) (the last message in the #rules channel is recommended). Set the channel with [`-set turingchannel`](#%EF%B8%8F-set-turingchannel).
 
-### set usernamenotification
+### ▶️ set usernamenotification
 
 aliases: `namechangenotification`
 
-Enable/disable notifications for users changing their server name
+🔒 Enable/disable notifications for users changing their server name
 
-### set vcnotification
+### ▶️ set vcnotification
 
 aliases: `voicechatnotification`
 
-Enable/disable notifications for users joining/leaving voice chats
+🔒 Enable/disable notifications for users joining/leaving voice chats
 
-### set verifiedrole
+### ▶️ set verifiedrole
 
 aliases: `verified_role`
 
-Set the verified role.
+🔒 Set the verified role.
 
-`-set verifiedrole <role>`, the role of verified members with the [access wall](#set-accesswall).
+`-set verifiedrole <role>`, the role of verified members with the [access wall](#%EF%B8%8F-set-accesswall).
 
-### set welcome
+### ▶️ set welcome
 
 aliases: `welcoming`
 
-Enable/disable welcome messages
+🔒 Enable/disable welcome messages
 
-`-set welcome on` or `off`. Welcome messages are sent to the [general channel](#set-generalchannel) on join, or with an access wall on verification. Change the text with [`-set welcometext`](#set-welcometext).
+`-set welcome on` or `off`. Welcome messages are sent to the [general channel](#%EF%B8%8F-set-generalchannel) on join, or with an access wall on verification. Change the text with [`-set welcometext`](#%EF%B8%8F-set-welcometext).
 
-### set welcometext
+### ▶️ set welcometext
 
 aliases: `welcomemsgtext`, `welcomemessagetext`
 
-Set the welcome message text
+🔒 Set the welcome message text
 
 `-set welcometext <text>`, without text it is set back to the default. With the access wall on and off, a different text is saved. Write `@user` to mention the new member and `emoji:<name>` for bot emoji.
 
-### setup
+### ▶️ setup
 
 aliases: `botsetup`
 
@@ -2989,7 +2988,7 @@ aliases: `botsetup`
 
 Step by step setup of the most important features: botspam channel, welcome message, access wall, turing test, automatic role, timeout system and reaction roles (also behind the access wall). Can also be used again later to change these settings. Answer `skip` to skip a step or `cancel` to end the setup at any point.
 
-### showsettings
+### ▶️ showsettings
 
 aliases: `settings`
 
@@ -3008,15 +3007,15 @@ aliases: `settings`
 | `permissions` | the permissions of the moderator tiers |
 | `roles` | special roles |
 
-## Cog 14: Administration of Bot Instance
+## ⚙️ Cog 14: Administration of Bot Instance
 
 Backups and the management of several bot instances. The bot can run on several bot accounts at once for redundancy: one instance is active and answers commands, the others wait (see [multiple instances](documentation.md#multiple-instances) and [backups and broken databases](documentation.md#backups-and-broken-databases)). With only one instance, mostly the backup commands matter.
 
-These commands need a bot master on the main server, except [`-hostsetting`](#hostsetting), which is only for the host of an instance (see [host and bot masters](documentation.md#host-and-bot-masters)).
+These commands need a bot master on the main server, except [`-hostsetting`](#%EF%B8%8F-hostsetting), which is only for the host of an instance (see [host and bot masters](documentation.md#host-and-bot-masters)).
 
-The database backups (`.zip` files in the bot channel) contain all `.db` files except `0host.db` and the scrobble data. The scrobble data is backed up separately to Dropbox ([`-savecloud`](#savecloud), [`-loadcloud`](#loadcloud)), which needs the dropbox module and the Dropbox keys in the `.env` file.
+The database backups (`.zip` files in the bot channel) contain all `.db` files except `0host.db` and the scrobble data. The scrobble data is backed up separately to Dropbox ([`-savecloud`](#%EF%B8%8F-savecloud), [`-loadcloud`](#%EF%B8%8F-loadcloud)), which needs the dropbox module and the Dropbox keys in the `.env` file.
 
-### hostsetting
+### ▶️ hostsetting
 
 aliases: `hostset`
 
@@ -3028,26 +3027,26 @@ aliases: `hostset`
 |---|---|
 | `reboot time` | `<hour>:<minute>` (24h, no spaces) or `none`, optionally followed by a time zone (default: UTC) |
 | `daily update` | `<hour>:<minute>` (UTC) |
-| `rym scraping` | `on` or `off`, see [`-rym`](#rym) |
-| `metallum scraping` | `on` or `off`, see [`-ma`](#metal) |
+| `rym scraping` | `on` or `off`, see [`-rym`](#%EF%B8%8F-rym) |
+| `metallum scraping` | `on` or `off`, see [`-ma`](#%EF%B8%8F-metal) |
 | `metallum data` | `on` or `off`: the saved Metal Archives genre tags in the genre features and now playing, no requests (default: on) |
 | `metallum import` | the path of a Metal Archives CSV dump on the bot's machine (its zip file or the folder with `metal_bands.csv` and `all_bands_discography.csv`): imports the bands and releases, then matches the scrobbled artists (by their MusicBrainz link, else by name if they already have a metal tag; several bands of that name: by country) |
 | `metallum match` | only matches the scrobbled artists again (also done daily) |
 | `scrobbling` | `on` or `off` |
 | `scrobble auto update` | `on` or `off`: hourly update of the scrobbles of all users, needs `scrobbling` on |
-| `cloud backup` | `on` or `off`: upload of the scrobble data to Dropbox on restart and with [`-makebackup`](#makebackup), download when this instance becomes active via [`-switch`](#switch); needs the dropbox module and keys (default: off) |
-| `genre caches` | `on` or `off`: faster genre and plays commands (e.g. [`-gp`](#gp), [`-sgp`](#sgp)). Keeps a table of plays per user, artist and month in the scrobble database, up to date with every scrobble change (which makes scrobble imports a bit slower), and an index of the genre tags in memory, updated with new tags; built a minute after start (default: off) |
-| `week start` | a weekday, optionally followed by a time zone, e.g. `friday Europe/Berlin`: weeks of [`-noodles`](#noodles) then run from Friday 00:00 to Thursday 23:59:59 Berlin time, like the music charts, and the weekly bars of the plays graphs like [`-ap`](#ap) start on Friday (in UTC like their days and months; default: `monday UTC`) |
-| `youtube download` | `off`, `on`, `dm_only`, `server_only` (main server), `mod_only` or `mod_or_dm`, see [cog 11](#cog-11-youtube-download) |
+| `cloud backup` | `on` or `off`: upload of the scrobble data to Dropbox on restart and with [`-makebackup`](#%EF%B8%8F-makebackup), download when this instance becomes active via [`-switch`](#%EF%B8%8F-switch); needs the dropbox module and keys (default: off) |
+| `genre caches` | `on` or `off`: faster genre and plays commands (e.g. [`-gp`](#%EF%B8%8F-gp), [`-sgp`](#%EF%B8%8F-sgp)). Keeps a table of plays per user, artist and month in the scrobble database, up to date with every scrobble change (which makes scrobble imports a bit slower), and an index of the genre tags in memory, updated with new tags; built a minute after start (default: off) |
+| `week start` | a weekday, optionally followed by a time zone, e.g. `friday Europe/Berlin`: weeks of [`-noodles`](#%EF%B8%8F-noodles) then run from Friday 00:00 to Thursday 23:59:59 Berlin time, like the music charts, and the weekly bars of the plays graphs like [`-ap`](#%EF%B8%8F-ap) start on Friday (in UTC like their days and months; default: `monday UTC`) |
+| `youtube download` | `off`, `on`, `dm_only`, `server_only` (main server), `mod_only` or `mod_or_dm`, see [cog 11](#%EF%B8%8F-cog-11-youtube-download) |
 | `music info auto fetch` | `on` or `off`: looks up tags, genres, areas, dates, images and covers of the scrobbled artists and albums in the background, for each service the never looked up ones first, then the least recently looked up (default: off) |
 | `music info minutes` | minutes between two lookup runs (default: 5) |
 | `music info batch` | `lastfm`, `musicbrainz` or `spotify` and the number of artists and albums that service looks up per run (defaults: 100, 30, 50, divided by how many of each are due); without a service for all three |
 | `music info days` | days after which an artist or album is looked up again, also if nothing was found (default: 180, also for the lookups of commands like who knows) |
 | `music cover days` | days a found album cover is used before it is looked up again (default: 365, album covers rarely change; a missing cover is looked up again after `music info days`) |
 
-Entries in the `.env` file overwrite these settings on start, except for the scrobble auto update, cloud backup, genre caches, week start and music info settings, which have no `.env` entry.
+Only `reboot time`, `rym scraping`, `metallum scraping` and `scrobbling` also have an entry in the `.env` file (`reboot`, `import_rym`, `import_metallum` and `import_scrobbles`), which overwrites the setting on start.
 
-### loadbackup
+### ▶️ loadbackup
 
 aliases: `loaddatabases`
 
@@ -3057,9 +3056,9 @@ Attach a .zip file with .db files (e.g. a backup from the bot channel): the bot 
 
 - To only replace *some* files, upload a .zip with only those .db files; the other files stay.
 - Server specific databases need to be in a folder named after the server ID (as in the backups).
-- `0host.db` and the scrobble data are never replaced; for the scrobble data use [`-loadcloud`](#loadcloud).
+- `0host.db` and the scrobble data are never replaced; for the scrobble data use [`-loadcloud`](#%EF%B8%8F-loadcloud).
 
-### loadcloud
+### ▶️ loadcloud
 
 aliases: `cloudload`
 
@@ -3067,15 +3066,15 @@ aliases: `cloudload`
 
 Replaces the local scrobble data with the cloud backup (shared by all instances), if it is newer than the local data. `-loadcloud force` loads the cloud backup even if the local data is newer. Scrobble updates are blocked while loading.
 
-### makebackup
+### ▶️ makebackup
 
 aliases: `backup`, `makebackups`, `savebackup`, `savebackups`, `backups`
 
 🔒 Backup of all databases
 
-Makes a .zip of all .db files (except `0host.db` and the scrobble data) and posts it in the bot channel. On the active instance the scrobble data is also uploaded to the cloud, if the host setting `cloud backup` is on (see [`-hostsetting`](#hostsetting)).
+Makes a .zip of all .db files (except `0host.db` and the scrobble data) and posts it in the bot channel. On the active instance the scrobble data is also uploaded to the cloud, if the host setting `cloud backup` is on (see [`-hostsetting`](#%EF%B8%8F-hostsetting)).
 
-### savecloud
+### ▶️ savecloud
 
 aliases: `cloudsave`
 
@@ -3083,7 +3082,7 @@ aliases: `cloudsave`
 
 Uploads the scrobble data of the active instance to Dropbox, also if the host setting `cloud backup` is off. All instances share one cloud backup, so nothing is uploaded if the cloud backup is newer than this instance's data; `-savecloud force` overwrites it anyway.
 
-### status
+### ▶️ status
 
 aliases: `instancestatus`
 
@@ -3091,7 +3090,7 @@ aliases: `instancestatus`
 
 Shows for each instance whether it is active or inactive, and its version.
 
-### switch
+### ▶️ switch
 
 aliases: `instance`, `instances`
 
@@ -3099,27 +3098,27 @@ aliases: `instance`, `instances`
 
 `-switch <1/2/3/off>` sets the chosen instance active and the others inactive. Add `nosync` to skip the synchronisation with the last active instance's databases.
 
-### sync
+### ▶️ sync
 
 aliases: `synchronise`, `synchronize`
 
 🔒 Sync databases between instances
 
-The active instance posts a current backup in the bot channel, and the inactive instances replace their databases with it (with the newest backup of the last active instance, if no active instance is online). The current databases of the inactive instances are backed up first. The scrobble data is not included, use [`-loadcloud`](#loadcloud) for that.
+The active instance posts a current backup in the bot channel, and the inactive instances replace their databases with it (with the newest backup of the last active instance, if no active instance is online). The current databases of the inactive instances are backed up first. The scrobble data is not included, use [`-loadcloud`](#%EF%B8%8F-loadcloud) for that.
 
-### troubleshoot
+### ▶️ troubleshoot
 
 aliases: `trouble`, `troubles`
 
 🔒 Looks for problems and solutions with the database files
 
-Checks all database files (incl. server specific ones) and tries to replace broken ones with the newest backups in the bot channel. `0host.db` and the scrobble data are not in these backups; for the scrobble data use [`-loadcloud`](#loadcloud).
+Checks all database files (incl. server specific ones) and tries to replace broken ones with the newest backups in the bot channel. `0host.db` and the scrobble data are not in these backups; for the scrobble data use [`-loadcloud`](#%EF%B8%8F-loadcloud).
 
-## Cog 15: Help
+## ⚙️ Cog 15: Help
 
 Help and info about the bot and the server.
 
-### help
+### ▶️ help
 
 aliases: `halp`
 
@@ -3136,7 +3135,7 @@ The category numbers are the same as in this reference and the same for everyone
 
 Mods can put `simple` (or `user`, `member`) in front to hide the mod commands (🔒), or `mod` to only show the mod commands, e.g. `-help mod` or `-help mod 12`.
 
-### help cog
+### ▶️ help cog
 
 aliases: `cat`, `category`
 
@@ -3144,7 +3143,7 @@ Shows commands of a cog
 
 `-help cog <number or name>`, the same as `-help <number>`.
 
-### info
+### ▶️ info
 
 aliases: `serverinfo`
 
@@ -3152,13 +3151,13 @@ shows server information
 
 Number of users (active/inactive with the inactivity filter on), owner, server ID and creation date.
 
-### test
+### ▶️ test
 
 check availability
 
 The bot replies if it is online and active.
 
-### version
+### ▶️ version
 
 aliases: `v`
 

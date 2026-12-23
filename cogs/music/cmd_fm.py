@@ -33,7 +33,7 @@ class Music_NowPlaying(commands.Cog):
     async def _nowplaying(self, ctx, *, args: str = ""):
         """NowPlaying
 
-        Shows your current track from Spotify, MusicBee, Apple Music or LastFM (mention a user for theirs).
+        Shows your current track from Spotify, MusicBee, Apple Music or last.fm (mention a user for theirs).
         `<prefix>npx` uses your own tags (see `<prefix>tagsettings`), `<prefix>n` shows no tags.
         """
         await fnc_np.now_playing(ctx, args.split(), "any", True, False)
@@ -114,7 +114,7 @@ class Music_NowPlaying(commands.Cog):
 
     @commands.command(name='fm', aliases = ['lastfm', 'lfm'])
     async def _lastfm(self, ctx, *, args: str = ""):
-        """NowPlaying for LastFM
+        """NowPlaying for last.fm
 
         Use `<prefix>fmx` to get your customisable tags and info to the track you're playing.
         """
@@ -124,7 +124,7 @@ class Music_NowPlaying(commands.Cog):
 
     @commands.command(name='fmx', aliases = ['lfmx', 'lastfmx'])
     async def _lastfm_extra(self, ctx, *, args: str = ""):
-        """㊙️ NowPlaying for LastFM with customisable tags"""
+        """㊙️ NowPlaying for last.fm with customisable tags"""
         await fnc_np.now_playing(ctx, args.split(), "lastfm", True, True)
 
 
@@ -159,7 +159,7 @@ class Music_NowPlaying(commands.Cog):
         """Show what people on this server are listening to
 
         From the Spotify, MusicBee and Apple Music statuses.
-        `<prefix>playing +fm` also shows LastFM listeners without a music status.
+        `<prefix>playing +fm` also shows last.fm listeners without a music status.
         """
         await fnc_fm.server_playing(ctx, args.split())
 
