@@ -7,18 +7,18 @@ import sqlite3
 import time
 
 import cogs.music.utl_plays_graph as utl_pg
-from cogs.music.fnc_scrobble_info import ScrobbleInfoFunctions as fnc_si
-from cogs.music.fnc_whoknows   import WhoKnowsFunctions   as fnc_wk
 from cogs.music.utl_caches     import CacheUtils          as utl_ca
 from cogs.music.utl_caches     import PLAYS_TABLE
+from cogs.music.utl_genre_data import GenreDataUtils      as utl_gd
 from cogs.music.utl_music      import MusicUtils          as utl_m
 from cogs.music.utl_scrobbles  import ScrobbleUtils       as utl_sc
 from cogs.music.utl_scrobbles  import MIN_VALID_TIME, NOT_GIVEN, SORTING_RULES
+from cogs.music.utl_targets    import TargetUtils         as utl_tg
 from cogs.utils.utl_discord    import DiscordUtils        as utl_d
 from cogs.utils.utl_general    import GeneralUtils        as utl_g
 from cogs.utils.utl_simple     import SimpleUtils         as utl_s
-from cogs.utils.utl_trans      import TransformationUtils as utl_t
 from cogs.utils.utl_time       import DAY
+from cogs.utils.utl_trans      import TransformationUtils as utl_t
 
 # TOP LISTS AND PLAY COUNTS FROM THE SCROBBLE DATABASE (databases/music/fm.db, table scrobbles)
 
@@ -59,23 +59,23 @@ class StatsFunctions():
         if with_time:
             timelength, target = await StatsFunctions.plays_target(ctx, rest, wk_type, artist_from)
             return member, lfm_name, target, timelength
-        return member, lfm_name, await fnc_wk.find_target(ctx, ' '.join(rest), wk_type, artist_from), NOT_GIVEN
+        return member, lfm_name, await utl_tg.find_target(ctx, ' '.join(rest), wk_type, artist_from), NOT_GIVEN
 
 
 
     async def genre_target(ctx, words: list[str]):
-        """target of the plays of a genre: the artists with a tag containing each genre (several separated by commas, see fnc_scrobble_info.genre_artist_keys), None if there is none"""
+        """target of the plays of a genre: the artists with a tag containing each genre (several separated by commas, see utl_genre_data.genre_artist_keys), None if there is none"""
         genre_text = ' '.join(words).strip()
-        problem = fnc_si.genre_problem(genre_text)
+        problem = utl_gd.genre_problem(genre_text)
         if problem:
             await ctx.send(problem)
             return None
-        genres = fnc_si.genre_search(genre_text)
-        artist_keys = await asyncio.to_thread(fnc_si.genre_artist_keys, genres)
+        genres = utl_gd.genre_search(genre_text)
+        artist_keys = await asyncio.to_thread(utl_gd.genre_artist_keys, genres)
         if not artist_keys:
             await ctx.send(f"No artists with this genre found {utl_g.emoji('disappointed')}")
             return None
-        name = ', '.join(fnc_si.genre_pieces(genre_text))[:100] # (escaped where it is shown as text: the graph image uses it too)
+        name = ', '.join(utl_gd.genre_pieces(genre_text))[:100] # (escaped where it is shown as text: the graph image uses it too)
         return {"type": "genre", "artist_keys": artist_keys, "header": f"{name} artists"}
 
 
@@ -91,14 +91,14 @@ class StatsFunctions():
 
 
     async def plays_target(ctx, args: list[str], wk_type: str, artist_from=None) -> tuple:
-        """(timeframe, target or None) from arguments without user: a genre, or an artist/album/track (see fnc_whoknows.find_target)"""
+        """(timeframe, target or None) from arguments without user: a genre, or an artist/album/track (see utl_targets.find_target)"""
         options = await StatsFunctions.artist_options(ctx, args, NOT_GIVEN, "c", wk_type, False, True)
         if options is None:
             return NOT_GIVEN, None
         timelength, _, rest = options
         if wk_type == "genre":
             return timelength, await StatsFunctions.genre_target(ctx, rest)
-        return timelength, await fnc_wk.find_target(ctx, ' '.join(rest), wk_type, artist_from)
+        return timelength, await utl_tg.find_target(ctx, ' '.join(rest), wk_type, artist_from)
 
 
 
@@ -182,7 +182,7 @@ class StatsFunctions():
         if artist_key is not None:
             conditions, params = " AND artist_key = ?" + conditions, [artist_key] + params
         rows = []
-        for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+        for placeholders, chunk in utl_m.name_chunks(lfm_names):
             query = f"SELECT lfm_name, {', '.join(keys + names)}, COUNT(*) FROM scrobbles WHERE lfm_name IN ({placeholders}){conditions} GROUP BY lfm_name, {', '.join(keys + names)}"
             rows += curFm.execute(query, chunk + params).fetchall()
         return rows
@@ -193,7 +193,7 @@ class StatsFunctions():
         """rows (lfm_name, artist_key, plays) from the plays cache: of the months from months[0] up to before months[1], all months (also scrobbles without valid time) if months is None"""
         condition, params = ("", []) if months is None else (" AND month >= ? AND month < ?", list(months))
         rows = []
-        for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+        for placeholders, chunk in utl_m.name_chunks(lfm_names):
             rows += curFm.execute(f"SELECT lfm_name, artist_key, SUM(plays) FROM {PLAYS_TABLE} WHERE lfm_name IN ({placeholders}) AND artist_key != ''{condition} GROUP BY 1, 2", chunk + params).fetchall()
         return rows
 
@@ -243,7 +243,7 @@ class StatsFunctions():
         missing = [item["key"][0] for item in StatsFunctions.sort_items(items, rule)[:SERVER_TOP_MAX] if item["name"] is None]
         if not missing:
             return
-        names = fnc_si.stored_artist_names(missing)
+        names = utl_m.stored_artist_names(missing)
         rest  = [key for key in missing if key not in names]
         names.update(utl_m.artist_spellings(rest, lfm_names) if rest else {})
         for key in missing:
@@ -360,7 +360,7 @@ class StatsFunctions():
         timelength, rule, rest = options
 
         async with ctx.typing():
-            target = await fnc_wk.find_target(ctx, ' '.join(rest), "artist")
+            target = await utl_tg.find_target(ctx, ' '.join(rest), "artist")
         if target is not None:
             await StatsFunctions.send_server_list(ctx, wk_type, timelength, rule, target)
 
@@ -406,7 +406,7 @@ class StatsFunctions():
         timelength, _, rest = options
         since, until, _ = utl_sc.top_bounds(timelength, utl_s.utcnow())
         async with ctx.typing():
-            target = await fnc_wk.find_target(ctx, ' '.join(rest), "artist")
+            target = await utl_tg.find_target(ctx, ' '.join(rest), "artist")
             if target is None:
                 return
             result = await asyncio.to_thread(StatsFunctions.artist_items_fetch, lfm_name, target["artist_key"], wk_type, since, until)
@@ -452,7 +452,7 @@ class StatsFunctions():
         cached = cache and StatsFunctions.plays_cached(target, curFm)
         totals = f"SELECT lfm_name, SUM(plays) FROM {PLAYS_TABLE}" if cached else "SELECT lfm_name, COUNT(*) FROM scrobbles"
         result = {}
-        for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+        for placeholders, chunk in utl_m.name_chunks(lfm_names):
             for name, total in curFm.execute(f"{totals} WHERE lfm_name IN ({placeholders}) AND {cond} GROUP BY lfm_name", chunk + params).fetchall():
                 result[name] = (utl_s.force_integer(total), 0)
         if since is None:
@@ -474,7 +474,7 @@ class StatsFunctions():
         cond, params = utl_m.condition(target)
         columns = f"lfm_name, {group}, COUNT(*)" if group else "lfm_name, COUNT(*)"
         rows = []
-        for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+        for placeholders, chunk in utl_m.name_chunks(lfm_names):
             query = f"SELECT {columns} FROM scrobbles WHERE lfm_name IN ({placeholders}) AND {cond} AND utc_time > ? AND utc_time <= ? GROUP BY {'1, 2' if group else '1'}"
             rows += cur.execute(query, chunk + params + [start, end]).fetchall()
         return rows
@@ -492,7 +492,7 @@ class StatsFunctions():
             month = utl_pg.next_start(month, "month")
         cond, params = utl_m.condition(target)
         users, artists = set(), set()
-        for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+        for placeholders, chunk in utl_m.name_chunks(lfm_names):
             query = f"SELECT DISTINCT lfm_name, artist_key FROM {PLAYS_TABLE} WHERE lfm_name IN ({placeholders}) AND {cond} AND month IN ({','.join('?' for _ in months)})"
             for name, artist in cur.execute(query, chunk + params + months).fetchall():
                 users.add(name)
@@ -531,7 +531,7 @@ class StatsFunctions():
             add(StatsFunctions.raw_rows(curFm, lfm_names, target, start, end, utl_pg.group_sql(plan["unit"], plan.get("origin", utl_pg.MONDAY)), cached))
         if months is not None:
             key = "month" if plan["unit"] == "month" else "substr(month, 1, 4)"
-            for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+            for placeholders, chunk in utl_m.name_chunks(lfm_names):
                 add(curFm.execute(f"SELECT lfm_name, {key}, SUM(plays) FROM {PLAYS_TABLE} WHERE lfm_name IN ({placeholders}) AND {cond} AND month >= ? AND month < ? GROUP BY 1, 2",
                                   chunk + params + list(months)).fetchall())
         return plan, {name: utl_pg.counts_of(keys, plan) for name, keys in grouped.items()}
@@ -562,7 +562,7 @@ class StatsFunctions():
             return None, {}, {}, {}
         group = utl_pg.group_sql(plan["unit"], plan.get("origin", utl_pg.MONDAY))
         grouped, spellings, artists, users = {}, {}, {}, {}
-        for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+        for placeholders, chunk in utl_m.name_chunks(lfm_names):
             rows = curFm.execute(f"""SELECT artist_key, album_key, album_full, MAX(artist_full), {group}, lfm_name, COUNT(*) FROM scrobbles
                                      WHERE lfm_name IN ({placeholders}) AND {cond} AND utc_time > ? AND utc_time <= ? GROUP BY 1, 2, 3, 5, 6""",
                                  chunk + params + [cut, plan["until"]]).fetchall()
@@ -598,7 +598,7 @@ class StatsFunctions():
         if cached:
             cond, params = utl_m.condition(target)
             months = []
-            for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+            for placeholders, chunk in utl_m.name_chunks(lfm_names):
                 months.append(cur.execute(f"SELECT MIN(month) FROM {PLAYS_TABLE} WHERE lfm_name IN ({placeholders}) AND {cond} AND month != ''", chunk + params).fetchone()[0])
             months = [m for m in months if m]
             if not months:
@@ -607,7 +607,7 @@ class StatsFunctions():
             lfm_names, target = StatsFunctions.cached_scope(cur, lfm_names, target, start - 1, utl_pg.next_start(start, "month") - 1)
         cond, params = utl_m.condition(target)
         first = None
-        for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+        for placeholders, chunk in utl_m.name_chunks(lfm_names):
             found = cur.execute(f"SELECT MIN(utc_time) FROM scrobbles WHERE lfm_name IN ({placeholders}) AND {cond} AND utc_time >= ?", chunk + params + [MIN_VALID_TIME]).fetchone()[0]
             if found is not None:
                 first = min(first, utl_s.force_integer(found)) if first is not None else utl_s.force_integer(found)
@@ -665,13 +665,13 @@ class StatsFunctions():
             count = len(target["artist_keys"])
             embed.set_footer(text=f"{count:,} artist{'s' if count != 1 else ''} with a tag containing it (only artists with tag data, partial matches included)")
         elif "without artist" in target["type"]:
-            artists = await asyncio.to_thread(fnc_wk.matched_artists, target, lfm_names)
+            artists = await asyncio.to_thread(utl_tg.matched_artists, target, lfm_names)
             if artists:
-                embed.set_footer(text=fnc_wk.matches_footer(target["type"], artists))
+                embed.set_footer(text=utl_tg.matches_footer(target["type"], artists))
         else:
-            if fnc_wk.thumbnail(target):
-                embed.set_thumbnail(url=fnc_wk.thumbnail(target))
-            note = fnc_wk.match_note(target)
+            if utl_tg.thumbnail(target):
+                embed.set_thumbnail(url=utl_tg.thumbnail(target))
+            note = utl_tg.match_note(target)
             if note:
                 embed.set_footer(text=note)
 
@@ -767,7 +767,7 @@ class StatsFunctions():
         conFm = utl_m.fm_connection()
         curFm = conFm.cursor()
         rows  = curFm.execute(f"SELECT track_key, track_full, COUNT(*) FROM scrobbles WHERE lfm_name = ? AND {cond}{times} GROUP BY track_key, track_full", [lfm_name] + params + time_params).fetchall()
-        artists = fnc_wk.matched_artists(target, [lfm_name]) if "without artist" in target["type"] else []
+        artists = utl_tg.matched_artists(target, [lfm_name]) if "without artist" in target["type"] else []
         return StatsFunctions.named_plays(rows, "track"), artists
 
 
@@ -788,8 +788,8 @@ class StatsFunctions():
         title  = f"{target['header'][:160]} track plays{utl_sc.period_suffix(timelength)}"
         header = utl_m.user_header(member, title)
         plays  = f"{sum(x[1] for x in result)} album plays"
-        footer = fnc_wk.matches_footer(target["type"], artists, plays, 1500) or plays
-        note   = fnc_wk.match_note(target)
+        footer = utl_tg.matches_footer(target["type"], artists, plays, 1500) or plays
+        note   = utl_tg.match_note(target)
         if note:
             footer += f"\n{note}"
         await utl_d.embed_pages(ctx, header, utl_d.line_pages(lines, USER_PAGE_LENGTH), member.colour, footer, True)

@@ -3,10 +3,10 @@ import discord
 import os
 import requests
 
-from cogs.utils.utl_discord import DiscordUtils         as utl_d
-from cogs.utils.utl_general import GeneralUtils         as utl_g
-from cogs.utils.utl_simple  import SimpleUtils          as utl_s
-from cogs.utils.utl_trans   import TransformationUtils  as utl_t
+from cogs.utils.utl_discord import DiscordUtils        as utl_d
+from cogs.utils.utl_general import GeneralUtils        as utl_g
+from cogs.utils.utl_simple  import SimpleUtils         as utl_s
+from cogs.utils.utl_trans   import TransformationUtils as utl_t
 
 try:
     from langdetect import detect
@@ -55,14 +55,26 @@ class WebSearchFunctions():
     #########################################################################################################
 
 
+    def google_keys() -> tuple[str, str]:
+        """(API key, search engine ID) of the google image search, empty strings if not set"""
+        return (os.getenv("google_search_key") or "").strip(), (os.getenv("google_search_engine_id") or "").strip()
+
+
+
+    async def google_request(ctx, query: str) -> dict:
+        api_key, engine_id = WebSearchFunctions.google_keys()
+        payload = {'key': api_key, 'cx': engine_id, 'hl': 'lang_en', 'q': query.strip(), 'safe': 'active', 'searchType': 'image'}
+        return await WebSearchFunctions.get(ctx, 'https://customsearch.googleapis.com/customsearch/v1', payload)
+
+
+
     async def image_search(ctx, args: str) -> None:
         if args.strip() == "":
             await ctx.send("This command needs an argument.")
             return
 
-        api_key   = (os.getenv("google_search_key") or "").strip()
-        engine_id = (os.getenv("google_search_engine_id") or "").strip()
-        hint      = "||(Ask mods to get an API key + Search Engine ID from developers.google.com)||"
+        api_key, engine_id = WebSearchFunctions.google_keys()
+        hint = "||(Ask mods to get an API key + Search Engine ID from developers.google.com)||"
         if not api_key:
             await ctx.send(f"Error: No API key provided. {utl_g.emoji('disappointed')}\n{hint}")
             return
@@ -73,9 +85,7 @@ class WebSearchFunctions():
         if not await utl_d.cooldown_check(ctx, "googlesearch"):
             return
 
-        payload = {'key': api_key, 'cx': engine_id, 'hl': 'lang_en', 'q': args.strip(), 'safe': 'active', 'searchType': 'image'}
-        rjson   = await WebSearchFunctions.get(ctx, 'https://customsearch.googleapis.com/customsearch/v1', payload)
-
+        rjson = await WebSearchFunctions.google_request(ctx, args)
         if 'items' not in rjson:
             try:
                 error_code   = rjson['error']['code']
@@ -111,13 +121,11 @@ class WebSearchFunctions():
 
     async def google_image(ctx, query: str) -> str:
         """first usable image of a google image search without any message (no key, cooldown, error or nothing found: empty string)"""
-        api_key   = (os.getenv("google_search_key") or "").strip()
-        engine_id = (os.getenv("google_search_engine_id") or "").strip()
+        api_key, engine_id = WebSearchFunctions.google_keys()
         if not api_key or not engine_id or not query.strip() or not await utl_d.cooldown_check(ctx, "googlesearch", notify=False):
             return ""
         try:
-            payload = {'key': api_key, 'cx': engine_id, 'hl': 'lang_en', 'q': query.strip(), 'safe': 'active', 'searchType': 'image'}
-            rjson   = await WebSearchFunctions.get(ctx, 'https://customsearch.googleapis.com/customsearch/v1', payload)
+            rjson = await WebSearchFunctions.google_request(ctx, query)
             return WebSearchFunctions.usable_image(rjson.get('items') or []) or ""
         except Exception as e:
             utl_s.debug(f"Error while searching a google image: {e}")

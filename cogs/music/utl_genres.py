@@ -4,7 +4,7 @@ import unicodedata
 from cogs.utils.utl_trans import TransformationUtils as utl_t
 
 # GENRE MATH: turning (cleaned) tags of several sources and plays into genre shares, comparing two users' genre shares
-# pure functions without discord or database access (plans: other/taste_genres_plan.md, other/noodles_plan.md)
+# pure functions without discord or database access (plans: other/plans/taste_genres_plan.md, other/plans/noodles_plan.md)
 
 GENRE_TAGS_PER_SOURCE = 5 # tags further down are mostly noise ("seen live", countries)
 
@@ -329,7 +329,7 @@ class GenreUtils():
 
 
     def entity_vector(release_tags, artist_tags, mode: str = DEFAULT_ENTITY_MODE) -> dict:
-        """genre key -> weight (adding up to 1) of a scrobble's release and artist (both: source -> cleaned tags, or None), see ENTITY_MODES"""
+        """genre key -> weight (adding up to 1) of a scrobble's release and artist (both: source -> cleaned tags, or None), see DEFAULT_ENTITY_MODE"""
         artist = GenreUtils.merged_vector(artist_tags or {})
         if mode == "artist":
             return artist

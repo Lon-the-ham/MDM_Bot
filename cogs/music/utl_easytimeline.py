@@ -5,7 +5,7 @@ from dataclasses                   import dataclass
 from cogs.music.utl_timeline_image import Member, Release, Stint, Timeline, modifier_only, role_group
 
 # EASYTIMELINE: reads the band member timeline of a Wikipedia article (<timeline> markup, mediawiki.org/wiki/Extension:EasyTimeline)
-# into the common data model of utl_timeline_image (plan: other/membertimeline_plan.md, section 2.1)
+# into the common data model of utl_timeline_image (plan: other/plans/membertimeline_plan.md, section 2.1)
 # only what member timelines use: DateFormat, Period, Colors (legend = roles), BarData (names), PlotData (bars), LineData (release lines), Define
 #
 # a member's bars are cut at every date where something changes: the widest bar there is the main role, narrower ones are further roles (stripes),

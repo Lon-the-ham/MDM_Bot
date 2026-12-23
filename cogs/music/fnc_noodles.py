@@ -5,44 +5,35 @@ import discord
 import io
 import pytz
 import re
-import sqlite3
 import zlib
 
-from cogs.music.fnc_scrobble_info import ScrobbleInfoFunctions as fnc_si
-from cogs.music.fnc_whoknows      import WhoKnowsFunctions     as fnc_wk
-from cogs.music.utl_genres        import GenreUtils            as utl_ge
-from cogs.music.utl_genres        import DEFAULT_ENTITY_MODE, SOURCE_TRUST
-from cogs.music.utl_music         import MusicUtils            as utl_m
-from cogs.music.utl_scrobbles     import MIN_VALID_TIME
-from cogs.utils.utl_discord       import DiscordUtils          as utl_d
-from cogs.utils.utl_fonts         import FontStack
-from cogs.utils.utl_general       import GeneralUtils          as utl_g
-from cogs.utils.utl_simple        import SimpleUtils           as utl_s
+from cogs.music.utl_charts     import ChartUtils     as utl_ch
+from cogs.music.utl_genre_data import GenreDataUtils as utl_gd
+from cogs.music.utl_genre_data import LOW_COVERAGE
+from cogs.music.utl_genres     import GenreUtils     as utl_ge
+from cogs.music.utl_genres     import SOURCE_TRUST
+from cogs.music.utl_music      import MusicUtils     as utl_m
+from cogs.music.utl_scrobbles  import MIN_VALID_TIME
+from cogs.music.utl_visuals    import BLACK as BACKGROUND, WHITE as TEXT, GREY as SUBTEXT
+from cogs.utils.utl_discord    import DiscordUtils   as utl_d
+from cogs.utils.utl_fonts      import FontStack
+from cogs.utils.utl_general    import GeneralUtils   as utl_g
+from cogs.utils.utl_simple     import SimpleUtils    as utl_s
 try:
     from PIL import Image, ImageDraw
 except ImportError:
     Image = None # the command is turned off without Pillow (check of the image charts)
 
 # GENRE NOODLES: a user's top genres per week as a bump chart (one column per week, one row per rank, lines join a genre's weeks)
-# plan: other/noodles_plan.md, genre math: utl_genres (each scrobble counts once, split across the genres of its release or artist)
+# plan: other/plans/noodles_plan.md, genre math: utl_genres (each scrobble counts once, split across the genres of its release or artist)
 
 WEEK_SHORT    = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] # (weeks start at 00:00 of the host setting 'week start', utl_general.week_start)
 DEFAULT_WEEKS = 8
 WEEKS_RANGE   = (4, 16)
 DEFAULT_TOP   = 8
 TOP_RANGE     = (5, 12)
+UNIT_PATTERN  = re.compile(r"(?<![^\s,;])(\d+)[\s,;]+(weeks|week|w|genres|genre|rows|top)(?![^\s,;])", re.IGNORECASE) # a number followed by its unit
 MIN_PLAYS     = 1.0 # genre plays a genre needs in a week to be drawn
-LOW_COVERAGE  = 0.5 # below this share of scrobbles with genres the image notes that the background info fetch fills the gaps
-
-# source names in arguments -> source keys of utl_genres, and their shown names
-SOURCE_WORDS = {"rym": "rym", "rateyourmusic": "rym", "mb": "musicbrainz", "musicbrainz": "musicbrainz", "spotify": "spotify", "spoofy": "spotify", "sp": "spotify",
-                "lfm": "lastfm", "lastfm": "lastfm", "fm": "lastfm", "ma": "metallum", "metallum": "metallum", "metalarchives": "metallum"}
-SOURCE_LIST  = "`rym`, `mb`, `spotify`, `lfm` and/or `ma`" # (for the error messages)
-# tag settings (-tagsettings) that switch a source on or off for a user's noodles: on unless set to 'off' (-1)
-SOURCE_SETTINGS = {"rym": "rym_genretags", "musicbrainz": "musicbrainz_tags", "spotify": "spotify_genretags", "lastfm": "lastfm_tags", "metallum": "metallum_tags"}
-MODE_WORDS   = {"release": "release", "releases": "release", "album": "release", "albums": "release",
-                "artist": "artist", "artists": "artist", "mix": "mix", "mixed": "mix"}
-TEXT_WORDS   = ["text", "txt", "list", "debug"]
 
 # image (drawn at twice the size, then scaled down: smooth curves)
 SCALE      = 2
@@ -54,9 +45,6 @@ BOTTOM     = 105 # week labels and footer
 STUB       = 35  # a node's circle is STUB left of the column middle, its stub ends STUB right of it
 NODE_R     = 11
 LINE_W     = 7
-BACKGROUND = (0, 0, 0)
-TEXT       = (255, 255, 255)
-SUBTEXT    = (165, 168, 176)
 RANK_FILL  = (40, 41, 46)
 
 
@@ -68,99 +56,17 @@ class NoodleFunctions():
     #########################################################################################################
 
 
-    def number_in(text: str, low: int, high: int, name: str) -> int:
-        """the number of an argument, raises ValueError if it isn't one or out of range"""
-        if not text.isdecimal():
-            raise ValueError(f"`{name}` needs a number, e.g. `{name}:{low}`.")
-        value = int(text)
-        if not low <= value <= high:
-            raise ValueError(f"`{name}` has to be from {low} to {high}.")
-        return value
-
-
-
-    def parse_sources(text: str) -> set:
-        sources = set()
-        for word in re.split(r"[,+/&\s]+", text):
-            word = utl_s.alphanum(word)
-            if not word:
-                continue
-            if word not in SOURCE_WORDS:
-                raise ValueError(f"Unknown source `{utl_s.shorten(word, 30)}`. Use {SOURCE_LIST}, e.g. `src:rym,mb`.")
-            sources.add(SOURCE_WORDS[word])
-        if not sources:
-            raise ValueError(f"`src` needs at least one source: {SOURCE_LIST}, e.g. `src:rym,mb`.")
-        return sources
-
-
-
     def parse_args(text: str, server: bool = False) -> dict:
         """(not for the server) user (mention/ID or last.fm name), `weeks:8` (or `8 weeks`), `top:8`, `src:rym,mb`, `release`/`artist`/`mix`, `text`
         raises ValueError with a message for the user"""
-        args = {"weeks": DEFAULT_WEEKS, "top": DEFAULT_TOP, "sources": None, "mode": DEFAULT_ENTITY_MODE, "text": False, "user_id": None, "name": None}
-        # 'name: value' as one word, arguments separated by spaces, commas or semicolons; words right after `src:` that are sources belong to it
-        text   = re.sub(r"\s*([:=])\s*", ":", text.strip())
-        tokens = [t for t in re.split(r"[\s,;]+", text) if t]
-        in_sources = False
-        i = 0
-        while i < len(tokens):
-            raw  = tokens[i]
-            i   += 1
-            name, colon, value = raw.partition(":")
-            key  = utl_s.alphanum(name)
-            if in_sources and not colon and utl_s.alphanum(raw) in SOURCE_WORDS:
-                args["sources"] |= NoodleFunctions.parse_sources(raw)
-                continue
-            in_sources = False
-            if colon:
-                if key in ["src", "source", "sources", "tags"]:
-                    args["sources"] = NoodleFunctions.parse_sources(value)
-                    in_sources = True
-                elif key in ["weeks", "week", "w"]:
-                    args["weeks"] = NoodleFunctions.number_in(value, *WEEKS_RANGE, "weeks")
-                elif key in ["top", "rows", "genres", "n"]:
-                    args["top"] = NoodleFunctions.number_in(value, *TOP_RANGE, "top")
-                elif not server and key in ["user", "u"] and utl_s.user_id(value) is not None:
-                    args["user_id"] = utl_s.user_id(value)
-                elif not server and key in ["user", "u", "fm", "lfm"] and value:
-                    args["name"] = value
-                else:
-                    raise ValueError(f"Unknown argument `{utl_s.shorten(raw, 40)}`.")
-                continue
-            # '8 weeks', '10 genres'
-            if raw.isdecimal() and i < len(tokens) and utl_s.alphanum(tokens[i]) in ["weeks", "week", "w", "genres", "genre", "rows", "top"]:
-                unit = utl_s.alphanum(tokens[i])
-                i   += 1
-                if unit.startswith("w"):
-                    args["weeks"] = NoodleFunctions.number_in(raw, *WEEKS_RANGE, "weeks")
-                else:
-                    args["top"] = NoodleFunctions.number_in(raw, *TOP_RANGE, "top")
-                continue
-            lower = utl_s.alphanum(raw)
-            if not lower:
-                continue
-            if lower in MODE_WORDS:
-                args["mode"] = MODE_WORDS[lower]
-            elif lower in TEXT_WORDS:
-                args["text"] = True
-            elif not server and utl_s.user_id(raw) is not None and args["user_id"] is None and args["name"] is None:
-                args["user_id"] = utl_s.user_id(raw)
-            elif not server and args["name"] is None and args["user_id"] is None:
-                args["name"] = raw
-            else:
-                raise ValueError(f"Unknown argument `{utl_s.shorten(raw, 40)}`.")
-        return args
+        def named(key: str, value: str, raw: str):
+            if key in ["weeks", "week", "w"]:
+                return {"weeks": utl_ch.number_in(value, *WEEKS_RANGE, "weeks")}
+            if key in ["top", "rows", "genres", "genre", "n"]:
+                return {"top": utl_ch.number_in(value, *TOP_RANGE, "top")}
 
-
-
-    def user_sources(user_id: int) -> set:
-        """sources of a user's own tag settings (-tagsettings): all except those set to 'off', all of them without own settings"""
-        try:
-            settings = utl_m.get_tag_settings(user_id, True)
-        except sqlite3.Error:
-            return set(SOURCE_TRUST)
-        sources = {source for source, setting in SOURCE_SETTINGS.items() if settings.get(setting, 1) != -1}
-        return sources or set(SOURCE_TRUST)
+        text = UNIT_PATTERN.sub(r"\2:\1", text) # '8 weeks', '10 genres' -> 'weeks:8', 'genres:10'
+        return utl_ch.parse_genre_args(text, server, {"weeks": DEFAULT_WEEKS, "top": DEFAULT_TOP}, named)
 
 
 
@@ -215,41 +121,15 @@ class NoodleFunctions():
         start = starts[0]
         week  = "CASE " + ' '.join(f"WHEN utc_time < {int(s)} THEN {k}" for k, s in enumerate(starts[1:])) + f" ELSE {len(starts) - 1} END" # (weeks of local time can differ in length)
         rows, listeners = [], set()
-        for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+        for placeholders, chunk in utl_m.name_chunks(lfm_names):
             for *row, names in curFm.execute(f"SELECT {week}, artist_key, album_key, MAX(artist_full), COUNT(*), GROUP_CONCAT(DISTINCT lfm_name) FROM scrobbles "
                                              f"WHERE lfm_name IN ({placeholders}) AND utc_time >= ? AND utc_time < ? AND utc_time >= {MIN_VALID_TIME} GROUP BY 1, artist_key, album_key",
                                              chunk + [start, end]).fetchall():
                 rows.append(row)
                 listeners |= set(str(names or "").split(","))
-        vectors, shown = NoodleFunctions.entity_vectors([row[1:] for row in rows], sources, mode)
+        vectors, shown = utl_gd.entity_vectors([row[1:] for row in rows], sources, mode)
         weekly = utl_ge.weekly_genre_plays([(int(week), (str(a or ""), str(b or "")), count) for week, a, b, _, count in rows], vectors, len(starts))
         return weekly, shown, len(listeners - {""})
-
-
-
-    def entity_vectors(rows, sources: set, mode: str) -> tuple[dict, dict]:
-        """(entity (artist_key, album_key) -> genre vector, genre key -> shown name) of rows (artist_key, album_key, artist name, plays)
-        the genres of each release (or of its artist, see utl_genres.ENTITY modes) from the given sources, spellings weighted by the plays
-        (also for the genre wheel)"""
-        names    = {}
-        entities = {}
-        for artist_key, album_key, artist_full, count in rows:
-            artist_key, album_key = str(artist_key or ""), str(album_key or "")
-            names.setdefault(artist_key, str(artist_full or ""))
-            entities[(artist_key, album_key)] = entities.get((artist_key, album_key), 0) + count
-
-        artist_tags  = fnc_si.artist_genre_sources(list(names), names) # (own name of the last.fm rule: the stored name as in -g and -t, else the scrobbled one)
-        release_tags = fnc_si.release_genre_sources(list(entities), names) if mode != "artist" else {}
-        vectors   = {}
-        spellings = {}
-        for entity, plays in entities.items():
-            release = utl_ge.only_sources(release_tags.get(entity) or {}, sources)
-            artist  = utl_ge.only_sources(artist_tags.get(entity[0]) or {}, sources)
-            vector  = utl_ge.entity_vector(release, artist, mode)
-            if vector:
-                vectors[entity] = vector
-                utl_ge.add_spellings(spellings, {**{f"a_{s}": t for s, t in artist.items()}, **{f"r_{s}": t for s, t in release.items()}}, vector, plays)
-        return vectors, utl_ge.shown_names(spellings)
 
 
 
@@ -397,40 +277,19 @@ class NoodleFunctions():
     #########################################################################################################
 
 
-    def find_account(ctx, args: dict):
-        """(user_id or None, last.fm name, error message or None)"""
-        if args["name"] is not None:
-            found = utl_m.find_lfm_account(args["name"])
-            if found is None:
-                return None, None, f"Could not find a user with lastfm name `{utl_s.shorten(args['name'], 40)}`."
-            user_id, lfm_name, status = found
-        else:
-            user_id = args["user_id"] or ctx.author.id
-            account = utl_m.lfm_account(user_id)
-            if account is None:
-                if user_id == ctx.author.id:
-                    return None, None, f"You need to set your lastfm username via `{ctx.bot.prfx}setfm` and import your scrobbles via `{ctx.bot.prfx}u` first."
-                return None, None, f"Could not find a lastfm account of user with ID `{user_id}`."
-            lfm_name, status = account
-        if status.startswith("scrobble_banned"):
-            return None, None, "This user is scrobble banned."
-        return user_id, lfm_name, None
-
-
-
     async def noodles(ctx, text: str) -> None:
         try:
             args = NoodleFunctions.parse_args(text)
         except ValueError as e:
             await ctx.send(str(e))
             return
-        user_id, lfm_name, error = NoodleFunctions.find_account(ctx, args)
+        user_id, lfm_name, error = utl_ch.find_account(ctx, args)
         if error:
             await ctx.send(error)
             return
 
         async with ctx.typing():
-            sources = args["sources"] or await asyncio.to_thread(NoodleFunctions.user_sources, user_id)
+            sources = args["sources"] or await asyncio.to_thread(utl_gd.user_sources, user_id)
             await NoodleFunctions.send_noodles(ctx, lfm_name, args, [lfm_name], sources, False)
 
 

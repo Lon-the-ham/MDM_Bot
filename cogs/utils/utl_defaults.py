@@ -153,7 +153,7 @@ EMOJI_DEFAULTS = {
     "giggle": "😆", "grin": "🙃", "gun": "🔫", "hello": "👋", "hmm": "🤔", "inactive": "😪", "load": "⏳",
     "login": "🔆", "lurk": "👀", "metal": "🤘", "morning": "🌞", "mute": "🙊", "nice": "😀", "no": "🙅",
     "note": "📝", "nsfw": "🔞", "ohh": "😮", "ohno": "🙉", "pain": "💀", "panic": "😱", "pensive": "😔",
-    "pleading": "😴", "pout": "🙎", "powerful": "💪", "pray": "🙏", "sad": "😢", "sfw": "🚸", "shaking": "🫨",
+    "pleading": "🥺", "pout": "🙎", "powerful": "💪", "pray": "🙏", "sad": "😢", "sfw": "🚸", "shaking": "🫨",
     "shrug": "🤷", "shy": "🙈", "sleep": "😴", "smug": "👀", "sob": "😭", "stonks": "📈", "stonks_down": "📉",
     "surprised": "😮", "think": "🤔", "think_hmm": "🤔", "think_sceptic": "🤔", "think_smug": "🤔", "thumb_up": "👍", "thumbs_up": "👍",
     "umm": "😐", "unleashed": "🦖", "unleashed_mild": "🦕", "upset": "😾", "welp": "🙈", "yay": "😄", "yes": "🙆",

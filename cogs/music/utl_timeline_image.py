@@ -3,6 +3,7 @@ import io
 import re
 
 from dataclasses           import dataclass, field
+from cogs.music.utl_visuals import SURFACE, TEXT, TEXT_2
 from cogs.utils.utl_fonts  import FontStack
 
 try:
@@ -13,7 +14,7 @@ except ImportError:
 
 # MEMBER TIMELINE IMAGE: one row per band member with a bar for each period in the band (Wikipedia style), coloured by the main role,
 # further roles as thin stripes inside the bar, vertical lines for the releases, legend and source below
-# the data model is shared by all sources (MusicBrainz, Wikipedia, later Metal Archives, see other/membertimeline_plan.md)
+# the data model is shared by all sources (MusicBrainz, Wikipedia, Metal Archives, see other/plans/membertimeline_plan.md)
 #
 # colours: the dark steps of the dataviz reference palette. guitar red, bass yellow and drums blue as in Guitar Pro,
 # the other roles picked so that the most common stripes stand out from their bars: backing vocals (aqua) on guitar, bass and drums, guitar on vocals (violet)
@@ -51,7 +52,7 @@ class Release:
 @dataclass
 class Timeline:
     band: str
-    source: str                      # "MusicBrainz", "Wikipedia (CC BY-SA 4.0)", later "Metal Archives"
+    source: str                      # "MusicBrainz", "Wikipedia (CC BY-SA 4.0)" or "Metal Archives"
     source_url: str
     start: datetime.date
     end: datetime.date
@@ -175,11 +176,8 @@ MAX_ROWS     = 40
 TICK_SPACING = 64            # min. pixels between year labels
 YEAR_STEPS   = [1, 2, 5, 10, 20, 25, 50, 100]
 
-SURFACE      = (0x19, 0x19, 0x19)
 ROW_SHADE    = (0x20, 0x20, 0x20)
 GRID         = (0x2c, 0x2c, 0x2c)
-TEXT         = (0xef, 0xef, 0xef)
-TEXT_2       = (0x9c, 0x9c, 0x9c)
 ALBUM_LINE   = (0x96, 0x96, 0x96)
 EP_LINE      = (0x6c, 0x6c, 0x6c)
 LIVE_TINT    = 0.5           # live stints: role colour mixed half with the row background

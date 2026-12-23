@@ -308,8 +308,9 @@ class ReminderFunctions():
 
 
     async def list_recurring(ctx) -> None:
+        """(ordered by length first: the IDs are text, R1000 comes after R999)"""
         conS, curS = ReminderFunctions.connect()
-        reminder_list = curS.execute("SELECT reminder_id, next_time, remindertext, channel_id, interval, remindertitle FROM recurring WHERE guild_id = ? ORDER BY reminder_id", (ctx.guild.id,)).fetchall()
+        reminder_list = curS.execute("SELECT reminder_id, next_time, remindertext, channel_id, interval, remindertitle FROM recurring WHERE guild_id = ? ORDER BY LENGTH(reminder_id), reminder_id", (ctx.guild.id,)).fetchall()
 
         lines = [f"`{reminder_id}.` ~<t:{next_time}:f> {interval} in <#{channel_id}>: [**{ReminderFunctions.short(title)}**] {ReminderFunctions.short(remindertext)}" for reminder_id, next_time, remindertext, channel_id, interval, title in reminder_list]
         await ctx.send(embed=discord.Embed(title="", description=ReminderFunctions.list_text("♻️⏰ All recurring reminders on this server:\n", lines), color=0x000000))
@@ -342,7 +343,7 @@ class ReminderFunctions():
 
         recurring_to_remove = []
         if is_manager:
-            recurring_to_remove = [item for item in curS.execute("SELECT reminder_id, next_time, remindertext, channel_id FROM recurring WHERE guild_id = ? ORDER BY reminder_id", (ctx.guild.id,)).fetchall() if str(item[0]).upper() in recurring_ids]
+            recurring_to_remove = [item for item in curS.execute("SELECT reminder_id, next_time, remindertext, channel_id FROM recurring WHERE guild_id = ? ORDER BY LENGTH(reminder_id), reminder_id", (ctx.guild.id,)).fetchall() if str(item[0]).upper() in recurring_ids]
 
         if len(reminders_to_remove) == 0 and len(recurring_to_remove) == 0:
             await ctx.send("You cannot remove any of these reminders.")

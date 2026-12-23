@@ -7,10 +7,10 @@ import sqlite3
 import urllib.parse
 import zipfile
 
-from cogs.music.utl_music   import MusicUtils   as utl_m
-from cogs.utils.utl_general import GeneralUtils as utl_g
-from cogs.utils.utl_geo     import GeoUtils     as utl_geo
-from cogs.utils.utl_simple  import SimpleUtils  as utl_s
+from cogs.music.utl_music   import MusicUtils          as utl_m
+from cogs.utils.utl_general import GeneralUtils        as utl_g
+from cogs.utils.utl_geo     import GeoUtils            as utl_geo
+from cogs.utils.utl_simple  import SimpleUtils         as utl_s
 from cogs.utils.utl_trans   import TransformationUtils as utl_t
 
 # ENCYCLOPAEDIA METALLUM (METAL ARCHIVES) DATA (plan: other/plans/metallum_plan.md)
@@ -41,8 +41,8 @@ MA_LINK        = re.compile(r"metal-archives\.com/bands?/[^/?#]*/(\d+)", re.IGNO
 # last words that make a part of a genre a genre of its own ('Heavy/Thrash Metal': 'heavy' isn't, it gets 'metal' of the next part)
 GENRE_NOUNS    = {"metal", "rock", "punk", "hardcore", "grindcore", "grind", "crust", "noise", "ambient", "electronica", "electronic", "pop", "jazz", "blues",
                   "wave", "music", "synthpop", "drone", "industrial", "darkwave", "shoegaze", "neofolk", "roll"} # (not 'folk': 'Folk/Black Metal' is folk metal)
-# release types (lower case): several releases with the same album key (a demo and a full-length of the same name): the first type of this order
 YEAR_RANGE     = re.compile(r"(\d{4}|\?)\s*(-\s*(\d{4}|\?|present))?", re.IGNORECASE) # (one part of a lineup row's years)
+# release types (lower case): several releases with the same album key (a demo and a full-length of the same name): the first type of this order
 TYPE_ORDER     = ["full-length", "ep", "live album", "compilation", "split", "single", "demo", "boxed set", "collaboration", "video", "split video", "unknown type"]
 
 
@@ -353,16 +353,14 @@ class MetallumUtils():
         clear_unmatched: also clears the types of all artists not in matched (False: matched are only some of the artists, e.g. one band's)"""
         curFm, now, updates = conFm.cursor(), utl_s.utcnow(), []
         conMa = MetallumUtils.connection()
-        keys  = list(matched)
-        for i in range(0, len(keys), 500):
-            chunk    = keys[i:i+500]
+        for placeholders, chunk in utl_m.name_chunks(list(matched)):
             ids      = sorted({matched[key] for key in chunk})
             releases = {} # ma_id -> album_key -> (type, year)
             for ma_id, album_key, release_type, year in conMa.execute(f"SELECT ma_id, album_key, type, year FROM ma_releases WHERE ma_id IN ({','.join('?' for _ in ids)})", ids):
                 best = releases.setdefault(int(ma_id), {}).get(album_key)
                 if best is None or MetallumUtils.type_rank(release_type) < MetallumUtils.type_rank(best[0]):
                     releases[int(ma_id)][album_key] = (release_type, year)
-            for rowid, artist_key, album_key, old_type, old_year in curFm.execute(f"SELECT rowid, artist_key, album_key, ma_release_type, ma_year FROM info_releases WHERE artist_key IN ({','.join('?' for _ in chunk)})", chunk).fetchall():
+            for rowid, artist_key, album_key, old_type, old_year in curFm.execute(f"SELECT rowid, artist_key, album_key, ma_release_type, ma_year FROM info_releases WHERE artist_key IN ({placeholders})", chunk).fetchall():
                 new_type, new_year = releases.get(matched[str(artist_key)], {}).get(album_key, (None, None))
                 if (old_type or None, old_year or None) != (new_type or None, new_year or None):
                     updates.append((new_type, new_year, now, rowid))
@@ -523,7 +521,7 @@ class MetallumUtils():
 
 
     def save_scraped(info: dict, band: dict, releases, similar) -> bool:
-        """saves a band page -ma scraped (info as parsed by fnc_info, with 'lineup'), its discography (releases, None: not fetched, the saved ones stay)
+        """saves a band page -ma scraped (info as parsed by utl_metallum_pages, with 'lineup'), its discography (releases, None: not fetched, the saved ones stay)
         and similar artists (None: not fetched, the saved ones stay) as source 'page', and updates the tags and release types of the artists matched to it;
         returns whether it was saved (not without band ID)"""
         ma_id = utl_s.force_integer(info.get("id"))

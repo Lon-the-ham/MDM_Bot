@@ -10,6 +10,7 @@ from cogs.admin.utl_admin       import AdministrationUtils  as utl_a
 from cogs.utils.prc_bootload    import Environment          as env
 from cogs.utils.prc_bootload    import BootLoadFunctions    as blf
 from cogs.utils.utl_checks      import ComCheckUtils        as utl_c
+from cogs.utils.utl_discord     import DiscordUtils         as utl_d
 from cogs.utils.utl_general     import GeneralUtils         as utl_g
 from cogs.utils.utl_simple      import SimpleUtils          as utl_s
 
@@ -138,7 +139,7 @@ class MDMBot(commands.Bot):
             blf.set_reboot_time(self.reboot_time_string)
             blf.clear_db_residue()
             await utl_act.instance_wide_activity_check(self)
-            await blf.set_discord_status(self) # after the activity check: inactive instances show 'standby mode'
+            await utl_d.set_discord_status(self) # after the activity check: inactive instances show 'standby mode'
             blf.setup_cooldown_settings(self)
             self.cooldown_ram_db = blf.setup_cooldown_in_memory_db()
             blf.setup_webinfo_import(self)
@@ -147,7 +148,7 @@ class MDMBot(commands.Bot):
             self.setup_done = True
 
             # announce presence
-            channel = await utl_act.bot_channel(self)
+            channel = await utl_d.bot_channel(self)
             emoji   = utl_g.emoji("login")
             await channel.send(f'`I have logged in` {emoji}')
             if self.failed_extensions:

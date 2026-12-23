@@ -2,19 +2,19 @@ import asyncio
 import discord
 import io
 
-from cogs.music.fnc_chart    import ChartFunctions    as fnc_ch
-from cogs.music.fnc_chart    import LOOKUP_PARALLEL
-from cogs.music.fnc_whoknows import WhoKnowsFunctions as fnc_wk
-from cogs.music.utl_music    import MusicUtils        as utl_m
-from cogs.utils.utl_discord  import DiscordUtils      as utl_d
-from cogs.utils.utl_fonts    import FontStack
-from cogs.utils.utl_general  import GeneralUtils      as utl_g
-from cogs.utils.utl_simple   import SimpleUtils       as utl_s
+from cogs.music.utl_charts  import ChartUtils   as utl_ch
+from cogs.music.utl_charts  import LOOKUP_PARALLEL
+from cogs.music.utl_music   import MusicUtils   as utl_m
+from cogs.music.utl_targets import TargetUtils  as utl_tg
+from cogs.utils.utl_discord import DiscordUtils as utl_d
+from cogs.utils.utl_fonts   import FontStack
+from cogs.utils.utl_general import GeneralUtils as utl_g
+from cogs.utils.utl_simple  import SimpleUtils  as utl_s
 
 try:
     from PIL import Image, ImageDraw
 except ImportError:
-    pass # the commands are turned off via ChartFunctions.check_image_charts_enabled
+    pass # the commands are turned off via ChartUtils.check_image_charts_enabled
 
 # ARTIST ALBUM CHART: artist image with the top 9 albums of that artist on a server (or of certain users) on a template background
 
@@ -80,11 +80,11 @@ class ArtistChartFunctions():
         draw    = ImageDraw.Draw(collage)
         _, _, _, line_height = font["normal"].bbox("Ff Gg Jj Pp Qq Yy Zz")
 
-        contents = fnc_ch.download_all([artist_url] + [url for _, url in albums])
+        contents = utl_ch.download_all([artist_url] + [url for _, url in albums])
 
         # artist image and title
         x, y = ARTIST_POSITION
-        collage.paste(fnc_ch.cell_image(contents[0], ARTIST_SIZE), (x, y))
+        collage.paste(utl_ch.cell_image(contents[0], ARTIST_SIZE), (x, y))
         for k, line in enumerate(header_lines):
             line_font = font["large"] if k == 0 else font["normal"]
             line, w   = line_font.fit(line, ARTIST_SIZE)
@@ -92,7 +92,7 @@ class ArtistChartFunctions():
 
         # albums with name and plays
         for (lines, _), content, (x, y) in zip(albums, contents[1:], ALBUM_POSITIONS):
-            collage.paste(fnc_ch.cell_image(content, ALBUM_SIZE), (x, y))
+            collage.paste(utl_ch.cell_image(content, ALBUM_SIZE), (x, y))
             for k, line in enumerate(lines):
                 line_font = font["normal"] if k == 0 else font["small"]
                 line, w   = line_font.fit(line, CAPTION_WIDTH)
@@ -158,7 +158,7 @@ class ArtistChartFunctions():
             return
 
         async with ctx.typing():
-            target = await fnc_wk.find_target(ctx, ' '.join(rest), "artist", fetch_tags=False) # (the chart shows no tags: no last.fm request for them)
+            target = await utl_tg.find_target(ctx, ' '.join(rest), "artist", fetch_tags=False) # (the chart shows no tags: no last.fm request for them)
             if target is None:
                 return
 
@@ -172,11 +172,11 @@ class ArtistChartFunctions():
 
             async def artist_lookup():
                 async with limit:
-                    return await fnc_ch.artist_image(artist)
+                    return await utl_ch.artist_image(artist)
 
             async def album_lookup(album: str):
                 async with limit:
-                    return await fnc_ch.album_image(ctx, artist, album), await asyncio.to_thread(utl_m.is_nsfw, artist, album)
+                    return await utl_ch.album_image(ctx, artist, album), await asyncio.to_thread(utl_m.is_nsfw, artist, album)
 
             # the artist image and the covers are looked up in parallel
             # (the image via artist_image, not the one of find_target: the same saved image, but with spotify searched again when outdated)

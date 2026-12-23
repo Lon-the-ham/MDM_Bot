@@ -1,7 +1,9 @@
 from   discord.ext                import commands
-from   cogs.utils.utl_checks      import ComCheckUtils       as utl_c
-from   cogs.music.fnc_nowplaying  import NowPlayingFunctions as fnc_np
-from   cogs.music.fnc_fm          import FmFunctions         as fnc_fm
+from   cogs.music.fnc_fake_np    import FakeNpFunctions     as fnc_fnp
+from   cogs.music.fnc_fm         import FmFunctions         as fnc_fm
+from   cogs.music.fnc_nowplaying import NowPlayingFunctions as fnc_np
+from   cogs.music.fnc_tags       import TagFunctions        as fnc_tag
+from   cogs.utils.utl_checks     import ComCheckUtils       as utl_c
 
 # COG FOR NOW PLAYING AND LAST.FM ACCOUNT SETTINGS
 # commands without x use the standard tags, commands with x the user's custom tag settings (see <prefix>tagsettings)
@@ -135,21 +137,21 @@ class Music_NowPlaying(commands.Cog):
 
         `<prefix>fnp <artist> - <track>` (`<prefix>fnpx` with your own tags, `<prefix>fnp0` without tags)
         """
-        await fnc_fm.fake_now_playing(ctx, args, True, False)
+        await fnc_fnp.fake_now_playing(ctx, args, True, False)
 
 
 
     @commands.command(name='fnpx', aliases = ['fakenowplayingx', 'fakenpx', 'fakeplayingx', 'fakex', 'fpx'])
     async def _fakenowplaying_extra(self, ctx, *, args: str = ""):
         """㊙️ Now playing of any track with customisable tags"""
-        await fnc_fm.fake_now_playing(ctx, args, True, True)
+        await fnc_fnp.fake_now_playing(ctx, args, True, True)
 
 
 
     @commands.command(name='fnp0', aliases = ['fakenowplaying0', 'fakenp0', 'fakeplaying0', 'fake0', 'fp0'])
     async def _fakenowplaying_zero(self, ctx, *, args: str = ""):
         """㊙️ Now playing of any track without tags"""
-        await fnc_fm.fake_now_playing(ctx, args, False, False)
+        await fnc_fnp.fake_now_playing(ctx, args, False, False)
 
 
 
@@ -209,7 +211,7 @@ class Music_NowPlaying(commands.Cog):
         Without arguments shows your settings, `<prefix>tags <setting> <value>` changes one, `<prefix>tags reset` resets all.
         Used by the now playing commands with x (`<prefix>npx`, `<prefix>fmx`, ...).
         """
-        await fnc_fm.tag_settings(ctx, args.split())
+        await fnc_tag.tag_settings(ctx, args.split())
 
 
 
@@ -251,7 +253,7 @@ class Music_NowPlaying(commands.Cog):
 
         `<prefix>tagban <tag>; <tag>`, `<prefix>tagban p <phrase>` blocks every tag containing the phrase.
         """
-        await fnc_fm.tag_ban(ctx, args.split())
+        await fnc_tag.tag_ban(ctx, args.split())
 
 
 
@@ -263,7 +265,7 @@ class Music_NowPlaying(commands.Cog):
 
         `<prefix>tagunban <tag>; <tag>`
         """
-        await fnc_fm.tag_unban(ctx, args)
+        await fnc_tag.tag_unban(ctx, args)
 
 
 
@@ -272,7 +274,7 @@ class Music_NowPlaying(commands.Cog):
     @commands.check(MUSIC_SETTINGS)
     async def _tagbanregex(self, ctx, *, args: str = ""):
         """🔒 Blocks tags via regular expression"""
-        await fnc_fm.tag_ban_regex(ctx, args, True)
+        await fnc_tag.tag_ban_regex(ctx, args, True)
 
 
 
@@ -281,7 +283,7 @@ class Music_NowPlaying(commands.Cog):
     @commands.check(MUSIC_SETTINGS)
     async def _tagunbanregex(self, ctx, *, args: str = ""):
         """🔒 Removes a regular expression tag block"""
-        await fnc_fm.tag_ban_regex(ctx, args, False)
+        await fnc_tag.tag_ban_regex(ctx, args, False)
 
 
 
@@ -292,7 +294,7 @@ class Music_NowPlaying(commands.Cog):
 
         `<prefix>testtag <tag>; <tag>`
         """
-        await fnc_fm.test_tags(ctx, args)
+        await fnc_tag.test_tags(ctx, args)
 
 
 
@@ -304,7 +306,7 @@ class Music_NowPlaying(commands.Cog):
 
         Attach a file with one tag per line.
         """
-        await fnc_fm.tag_ban_import(ctx, "exact")
+        await fnc_tag.tag_ban_import(ctx, "exact")
 
 
 
@@ -313,7 +315,7 @@ class Music_NowPlaying(commands.Cog):
     @commands.check(MUSIC_SETTINGS)
     async def _tagbanimport_phrase(self, ctx):
         """🔒 Import .txt file with phrases to ban"""
-        await fnc_fm.tag_ban_import(ctx, "included")
+        await fnc_tag.tag_ban_import(ctx, "included")
 
 
 
@@ -322,7 +324,7 @@ class Music_NowPlaying(commands.Cog):
     @commands.check(MUSIC_SETTINGS)
     async def _tagbanimport_regex(self, ctx):
         """🔒 Import .txt file with regular expressions to ban"""
-        await fnc_fm.tag_ban_import(ctx, "regex")
+        await fnc_tag.tag_ban_import(ctx, "regex")
 
 
 
@@ -330,7 +332,7 @@ class Music_NowPlaying(commands.Cog):
     @commands.check(MUSIC_SETTINGS)
     async def _tagbanexport(self, ctx):
         """🔒 Export .txt files with banned tags, phrases and regular expressions"""
-        await fnc_fm.tag_ban_export(ctx)
+        await fnc_tag.tag_ban_export(ctx)
 
 
 
@@ -342,7 +344,7 @@ class Music_NowPlaying(commands.Cog):
 
         `<prefix>genrealias add trve kvlt > black metal`, `<prefix>genrealias remove <spelling>`, `<prefix>genrealias list`
         """
-        await fnc_fm.genre_alias(ctx, args)
+        await fnc_tag.genre_alias(ctx, args)
 
 
 

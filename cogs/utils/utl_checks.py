@@ -92,13 +92,6 @@ class ComCheckUtils():
 
 
 
-    def check_is_import_metallum_enabled(ctx: Context) -> bool:
-        if not ctx.bot.webinfo_import["ma"]:
-            raise commands.CheckFailure("Error: MA scraper disabled")
-        return True
-
-
-
     def check_is_import_scrobbles_enabled(ctx: Context) -> bool:
         if not ctx.bot.webinfo_import["lfm"]:
             raise commands.CheckFailure("Error: Scrobbling disabled")

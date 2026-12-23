@@ -7,17 +7,18 @@ import pytz
 import re
 import sqlite3
 
-from cogs.music.fnc_chart     import ChartFunctions    as fnc_ch
-from cogs.music.fnc_scrobble_user import UserStatsFunctions as fnc_us
-from cogs.music.fnc_scrobble_user import MINUTE_WORDS, UNKNOWN_LENGTH
-from cogs.music.utl_music     import MusicUtils        as utl_m
-from cogs.music.utl_scrobbles import MIN_VALID_TIME
 from cogs.general.fnc_location import LocationFunctions as fnc_loc
-from cogs.utils.utl_discord   import DiscordUtils      as utl_d
-from cogs.utils.utl_fonts     import FontStack
-from cogs.utils.utl_general   import GeneralUtils      as utl_g
-from cogs.utils.utl_simple    import SimpleUtils       as utl_s
-from cogs.utils.utl_time      import DAY
+from cogs.music.utl_charts     import ChartUtils        as utl_ch
+from cogs.music.utl_music      import MusicUtils        as utl_m
+from cogs.music.utl_music_info import MusicInfoUtils    as utl_mi
+from cogs.music.utl_music_info import UNKNOWN_LENGTH, MINUTE_WORDS
+from cogs.music.utl_scrobbles  import MIN_VALID_TIME
+from cogs.music.utl_visuals    import BLACK as BACKGROUND, WHITE as TEXT, GREY as SUBTEXT
+from cogs.utils.utl_discord    import DiscordUtils      as utl_d
+from cogs.utils.utl_fonts      import FontStack
+from cogs.utils.utl_general    import GeneralUtils      as utl_g
+from cogs.utils.utl_simple     import SimpleUtils       as utl_s
+from cogs.utils.utl_time       import DAY
 try:
     from PIL import Image, ImageDraw
 except ImportError:
@@ -73,10 +74,7 @@ SPLIT_PATTERN  = re.compile(r"(?<![\w-])(?:--split|split)(?:\s*[:=]\s*|\s+)?([24
 OFFSET_PATTERN = re.compile(r"(?:UTC|GMT)?\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?", re.IGNORECASE)
 
 # colours
-BACKGROUND = (0, 0, 0)
 WEDGE      = (30, 31, 35)
-TEXT       = (255, 255, 255)
-SUBTEXT    = (165, 168, 176)
 RULE       = (60, 62, 68)
 BAR_LOW    = (165, 28, 42)
 BAR_HIGH   = (255, 122, 138)
@@ -101,6 +99,13 @@ class ListeningClockFunctions():
 
 
 
+    def set_day_start(args: dict, value: str) -> None:
+        args["daystart"] = ListeningClockFunctions.day_start(value)
+        if args["daystart"] is None:
+            args["error"] = f"The day start must be an hour from 0 to {MAX_DAY_START}, e.g. `--daystart 6` (0 = midnight)."
+
+
+
     def take_flags(text: str, args: dict) -> str:
         """`--tz <zone>`, `--daystart <hour>` and `--split <2|4>` / `split: 4` into args, returns the rest of the text"""
         def flag(found):
@@ -108,9 +113,7 @@ class ListeningClockFunctions():
             if name in ["tz", "timezone", "zone"]:
                 args.setdefault("tz", "UTC" if value.lower() in ["utc", "gmt"] else value)
             elif "daystart" not in args:
-                args["daystart"] = ListeningClockFunctions.day_start(value)
-                if args["daystart"] is None:
-                    args["error"] = f"The day start must be an hour from 0 to {MAX_DAY_START}, e.g. `--daystart 6` (0 = midnight)."
+                ListeningClockFunctions.set_day_start(args, value)
             return " "
 
         def split(found):
@@ -149,9 +152,7 @@ class ListeningClockFunctions():
             if name in ["tz", "timezone", "zone"] and value.strip() and "tz" not in args:
                 args["tz"] = value.strip()
             elif name in ["daystart", "day start", "day-start", "day_start"] and value.strip() and "daystart" not in args:
-                args["daystart"] = ListeningClockFunctions.day_start(value)
-                if args["daystart"] is None:
-                    args["error"] = f"The day start must be an hour from 0 to {MAX_DAY_START}, e.g. `--daystart 6` (0 = midnight)."
+                ListeningClockFunctions.set_day_start(args, value)
             elif arg in ["utc", "gmt"] and "tz" not in args:
                 args["tz"] = "UTC"
             elif re.fullmatch(r"(?:utc|gmt)[+-]\d{1,2}(?::?\d{2})?", raw.lower()) and "tz" not in args:
@@ -165,11 +166,11 @@ class ListeningClockFunctions():
             elif arg in SPLIT4_WORDS and "split" not in args:
                 args["split"] = 4
             elif arg.startswith(("time", "from")) and len(arg) > 4 and "timecut" not in args:
-                fnc_ch.parse_time(raw, arg[4:], now, args)
-            elif "timecut" not in args and fnc_ch.timeframe_start(now, arg) is not None:
-                args["timecut"] = fnc_ch.timeframe_start(now, arg)
+                utl_ch.parse_time(raw, arg[4:], now, args)
+            elif "timecut" not in args and utl_ch.timeframe_start(now, arg) is not None:
+                args["timecut"] = utl_ch.timeframe_start(now, arg)
             elif "timecut" not in args:
-                fnc_ch.parse_time(f"time: {raw}", arg, now, args) # e.g. `3 months` without argument name
+                utl_ch.parse_time(f"time: {raw}", arg, now, args) # e.g. `3 months` without argument name
 
         if "timecut" not in args:
             args["timecut"]     = now - DEFAULT_DAYS * DAY
@@ -360,10 +361,10 @@ class ListeningClockFunctions():
             return None
         after   = curFm.execute("SELECT MIN(utc_time) FROM scrobbles WHERE lfm_name = ? AND utc_time >= ?", (lfm_name, max(timeend, MIN_VALID_TIME))).fetchone()[0]
         starts  = [int(row[0]) for row in rows] + ([int(after)] if after is not None else [])
-        lengths = fnc_us.track_lengths(curFm, list({str(row[1] or "") for row in rows}))
+        lengths = utl_mi.track_lengths(curFm, list({str(row[1] or "") for row in rows}))
         grid, known = [[0] * 24 for _ in range(7)], 0
         for i, (utc_time, artist_key, album_key, track_key) in enumerate(rows):
-            seconds = fnc_us.length_of(lengths, artist_key, album_key, track_key)
+            seconds = utl_mi.length_of(lengths, artist_key, album_key, track_key)
             known  += 1 if seconds else 0
             played  = seconds or UNKNOWN_LENGTH
             if i + 1 < len(starts):
@@ -445,7 +446,7 @@ class ListeningClockFunctions():
 
     def amount_text(amount: float, minutes: bool) -> str:
         """scrobbles as number, minutes as '45 min' / '6.5 h'"""
-        return fnc_us.listening_text(amount) if minutes else str(round(amount))
+        return utl_mi.listening_text(amount) if minutes else str(round(amount))
 
 
 

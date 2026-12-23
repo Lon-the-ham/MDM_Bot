@@ -1,6 +1,6 @@
 import asyncio
 
-from cogs.music.fnc_crowns    import CrownFunctions      as fnc_cr
+from cogs.music.utl_crowns    import CrownUtils          as utl_cr
 from cogs.music.utl_music     import MusicUtils          as utl_m
 from cogs.music.utl_scrobbles import ScrobbleUtils       as utl_sc
 from cogs.utils.utl_discord   import DiscordUtils        as utl_d
@@ -70,7 +70,7 @@ class ScrobbleAdminFunctions():
                 pairs    = [(field, service, condition) for field, services in INFO_STAT_COLUMNS[kind].items() for service, condition in services.items()]
                 columns  = [f"MAX({condition}) AS c{i}" for i, (_, _, condition) in enumerate(pairs)]
                 columns += [f"MAX({' OR '.join(services.values())}) AS any_{field}" for field, services in INFO_STAT_COLUMNS[kind].items()]
-                conFm.execute(f"DROP TABLE IF EXISTS stat_info")
+                conFm.execute("DROP TABLE IF EXISTS stat_info")
                 conFm.execute(f"CREATE TEMP TABLE stat_info AS SELECT {key_list}, {', '.join(columns)} FROM {table} WHERE {filled} GROUP BY {key_list}")
                 scrobbled = f"SELECT DISTINCT {key_list} FROM stat_scrobbled WHERE {filled}"
                 count     = conFm.execute(f"SELECT COUNT(*) FROM ({scrobbled})").fetchone()[0]
@@ -232,7 +232,7 @@ class ScrobbleAdminFunctions():
         keys = list(dict.fromkeys(artist_keys))
         _, changed = utl_sc.rekey_scrobbles(None, keys)
         utl_sc.rekey_artist_tables(keys)
-        return changed, fnc_cr.clean_up_crowns()
+        return changed, utl_cr.clean_up_crowns()
 
 
 

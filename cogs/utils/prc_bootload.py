@@ -1,4 +1,3 @@
-import discord
 import os
 import shutil
 import sqlite3
@@ -36,9 +35,6 @@ MAIN_EXTENSIONS = [
     ("cogs.xtended.cmd_youtube_download",     "youtube_download"),
 ]
 OPTIONAL_EXTENSIONS = [("cogs.sandbox", "sandbox")] # not part of the repository, only loaded if present
-STATUS_ACTIVITIES   = {"c": (discord.ActivityType.competing, "COMPETING IN"), "l": (discord.ActivityType.listening, "LISTENING TO"),
-                       "p": (discord.ActivityType.playing, "PLAYING"), "w": (discord.ActivityType.watching, "WATCHING")}
-STREAM_URL          = "https://www.twitch.tv/mdmbot/home"
 
 
 
@@ -354,36 +350,3 @@ class BootLoadFunctions():
                 utl_s.debug("(reboot time is only relevant so the bot knows around which time it should not start lengthier operations)")
         except Exception as e:
             utl_s.debug(f"> error while trying to set reboot time: {e}")
-
-
-
-    #########################################################################################################
-    ##                                       start-up: discord status                                      ##
-    #########################################################################################################
-
-
-
-    async def set_discord_status(bot) -> None:
-        """the active instance shows the activity status saved in botsettings.db (set via the status command), inactive ones 'playing standby mode'
-        called whenever the activity of the instance changes"""
-        if not bot.is_active():
-            await bot.change_presence(activity=discord.Game(name="standby mode"))
-            utl_s.debug("> status: standby mode")
-            return
-        try:
-            found = utl_g.get_bot_setting_row("status") # value: status text, details: status type
-            stat_name, stat_type = (str(found[0]), str(found[1])) if found is not None else ("", "n")
-            if stat_type == "n":
-                await bot.change_presence(activity=None)
-                utl_s.debug("> empty status")
-            elif stat_type == "s":
-                await bot.change_presence(activity=discord.Streaming(name=stat_name, url=STREAM_URL))
-                utl_s.debug(f"> set status STREAMING {stat_name}")
-            else:
-                if stat_type not in STATUS_ACTIVITIES:
-                    utl_s.debug("> saved status type is not valid, setting status type WATCHING")
-                activity_type, text = STATUS_ACTIVITIES.get(stat_type, STATUS_ACTIVITIES["w"])
-                await bot.change_presence(activity=discord.Activity(type=activity_type, name=stat_name))
-                utl_s.debug(f"> set status {text} {stat_name}")
-        except Exception as e:
-            utl_s.debug(f"> error in loading default status: {e}")

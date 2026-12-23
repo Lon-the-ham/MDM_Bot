@@ -10,24 +10,25 @@ import requests
 import urllib.parse
 
 from discord.ext                   import commands
-from cogs.music.fnc_info           import InfoFunctions  as fnc_info
-from cogs.music.fnc_info           import BROWSER_HEADERS
-from cogs.music.utl_metallum       import MetallumUtils  as utl_ma
-from cogs.music.utl_easytimeline   import EasyTimeline   as utl_et
-from cogs.music.utl_music          import MusicUtils     as utl_m
-from cogs.music.utl_music_info     import MusicInfoUtils as utl_mi
+from cogs.music.utl_easytimeline   import EasyTimeline        as utl_et
+from cogs.music.utl_metallum       import MetallumUtils       as utl_ma
+from cogs.music.utl_metallum_pages import MetallumPageUtils   as utl_mp
+from cogs.music.utl_music          import MusicUtils          as utl_m
+from cogs.music.utl_music_info     import MusicInfoUtils      as utl_mi
 from cogs.music.utl_music_info     import MB_GROUP_TYPES, MB_MEMBER_TYPES, MB_PAGE_INC
-from cogs.music.utl_timeline_image import TimelineImage  as utl_ti
+from cogs.music.utl_timeline_image import TimelineImage       as utl_ti
 from cogs.music.utl_timeline_image import Member, Release, Stint, Timeline, image_enabled, normalise_role, sort_roles
-from cogs.utils.utl_discord        import DiscordUtils   as utl_d
-from cogs.utils.utl_general        import GeneralUtils   as utl_g
-from cogs.utils.utl_geo            import GeoUtils       as utl_geo
-from cogs.utils.utl_pages          import PageUtils      as utl_p
-from cogs.utils.utl_simple         import SimpleUtils    as utl_s
+from cogs.music.utl_webpages       import WebpageUtils        as utl_web
+from cogs.music.utl_webpages       import BROWSER_HEADERS
+from cogs.utils.utl_discord        import DiscordUtils        as utl_d
+from cogs.utils.utl_general        import GeneralUtils        as utl_g
+from cogs.utils.utl_geo            import GeoUtils            as utl_geo
+from cogs.utils.utl_pages          import PageUtils           as utl_p
+from cogs.utils.utl_simple         import SimpleUtils         as utl_s
 from cogs.utils.utl_trans          import TransformationUtils as utl_t
 
 # MEMBER TIMELINE: a band's lineup history as an image (one row per member, coloured by role, lines for the releases)
-# sources in this order (plan: other/membertimeline_plan.md): Wikipedia timeline, Metal Archives (saved line-ups, see utl_metallum), MusicBrainz
+# sources in this order (plan: other/plans/membertimeline_plan.md): Wikipedia timeline, Metal Archives (saved line-ups, see utl_metallum), MusicBrainz
 # the band is always looked up on MusicBrainz first: its page also links the band's Wikidata item and Metal Archives page for the other sources,
 # so the Wikipedia article is the right band's (no guessing by name)
 
@@ -38,8 +39,6 @@ LIST_LIMIT     = 10   # top results listed when no band has exactly this name
 SCORE_LEAD     = 5    # search score lead that picks a band among several with the same name
 MB_PAUSE       = 1.1  # seconds between MusicBrainz requests (about one per second allowed)
 
-GROUP_TYPES     = MB_GROUP_TYPES
-MEMBER_TYPES    = MB_MEMBER_TYPES # relation type -> live
 FLAG_ATTRIBUTES = {"original", "additional", "guest", "minor", "solo"} # relation attributes that are no roles
 
 WP_SITE        = "https://en.wikipedia.org"
@@ -174,9 +173,9 @@ class MemberTimelineFunctions():
         # member relations, the same person and period merged (MusicBrainz often has one relation per instrument)
         people = {} # person id -> {"name", "stints": {(begin, end, ended, live): {"roles", "original"}}}
         for relation in page.get("relations", []):
-            if relation.get("target-type") != "artist" or relation.get("direction") != "backward" or relation.get("type") not in MEMBER_TYPES:
+            if relation.get("target-type") != "artist" or relation.get("direction") != "backward" or relation.get("type") not in MB_MEMBER_TYPES:
                 continue
-            is_live = MEMBER_TYPES[relation["type"]]
+            is_live = MB_MEMBER_TYPES[relation["type"]]
             if is_live and not live:
                 continue
             artist = relation.get("artist") or {}
@@ -253,7 +252,7 @@ class MemberTimelineFunctions():
         exact = [a for a in choices if MemberTimelineFunctions.mb_named(a, search)]
         if not specification:
             # groups first; of several with this name the clearly best match (MusicBrainz scores well-known artists higher: Iron Maiden 100, the 60s band 69)
-            candidates = sorted([a for a in exact if a.get("type") in GROUP_TYPES] or exact, key=lambda a: -utl_s.force_integer(a.get("score")))
+            candidates = sorted([a for a in exact if a.get("type") in MB_GROUP_TYPES] or exact, key=lambda a: -utl_s.force_integer(a.get("score")))
             if len(candidates) == 1 or (len(candidates) > 1 and utl_s.force_integer(candidates[0].get("score")) - utl_s.force_integer(candidates[1].get("score")) >= SCORE_LEAD):
                 return candidates[0], [], ""
             return None, choices, ""
@@ -611,11 +610,11 @@ class MemberTimelineFunctions():
             return None
         link = (saved or {}).get("link") or utl_ma.band_link((saved or {}).get("name") or "band", ma_id)
         try:
-            response = await fnc_info.get(requests.session(), link, BROWSER_HEADERS)
-            if fnc_info.is_blocked(response) or response.status_code != 200:
+            response = await utl_web.get(requests.session(), link, BROWSER_HEADERS)
+            if utl_web.is_blocked(response) or response.status_code != 200:
                 return None
             band = {"link": link, "name": (saved or {}).get("name", ""), "akas": [a.strip() for a in str((saved or {}).get("aka") or "").split(";") if a.strip()]}
-            info = fnc_info.ma_parse_band_page(response.text, band)
+            info = utl_mp.ma_parse_band_page(response.text, band)
             if str(info.get("id")) != str(ma_id):
                 info["id"] = str(ma_id) # (the page has its own ID; the link is the band's)
             await asyncio.to_thread(utl_ma.save_scraped, info, band, None, None) # (releases and similar artists: the saved ones stay)
@@ -638,7 +637,7 @@ class MemberTimelineFunctions():
         saved = await asyncio.to_thread(utl_ma.saved_band, ma_id)
         band["metallum"] = {"ma_id": ma_id, "link": (saved or {}).get("link") or utl_ma.band_link((saved or {}).get("name") or band.get("name", ""), ma_id)}
         has_lineup = bool(saved and saved.get("lineup"))
-        if not has_lineup or utl_s.force_integer(saved.get("lineup_updated")) < utl_s.utcnow() - utl_m.info_max_age():
+        if not has_lineup or not MemberTimelineFunctions.fresh(utl_s.force_integer(saved.get("lineup_updated"))):
             scraped = await MemberTimelineFunctions.ma_scrape(ctx, ma_id, saved)
             if scraped is not None and scraped.get("lineup"):
                 saved = scraped
@@ -647,7 +646,7 @@ class MemberTimelineFunctions():
             return None
         today    = datetime.datetime.now(datetime.timezone.utc).date()
         timeline = MemberTimelineFunctions.ma_timeline(saved, today, options["live"], options["eps"])
-        if timeline is not None and utl_s.force_integer(saved.get("lineup_updated")) < utl_s.utcnow() - utl_m.info_max_age():
+        if timeline is not None and not MemberTimelineFunctions.fresh(utl_s.force_integer(saved.get("lineup_updated"))):
             timeline.notes.append(f"Line-up saved {datetime.datetime.fromtimestamp(utl_s.force_integer(saved.get('lineup_updated')), datetime.timezone.utc):%Y-%m-%d} (Metal Archives didn't answer)")
         return timeline
 
@@ -667,7 +666,7 @@ class MemberTimelineFunctions():
         search = options["search"]
         if not search:
             async with ctx.typing():
-                search = await fnc_info.now_playing_search(ctx, False)
+                search = await utl_web.now_playing_search(ctx, False)
         if not search:
             await ctx.send(f"Need a band name to look up. {utl_g.emoji('load')}")
             return
@@ -770,7 +769,7 @@ class MemberTimelineFunctions():
                     timeline.notes.append(NO_RELEASES_NOTE.format("album and EP" if options["eps"] else "album"))
 
             if not timeline.members:
-                musicians = [r for r in page.get("relations", []) if r.get("direction") == "backward" and r.get("type") in MEMBER_TYPES]
+                musicians = [r for r in page.get("relations", []) if r.get("direction") == "backward" and r.get("type") in MB_MEMBER_TYPES]
                 if page.get("type") == "Person":
                     await ctx.send(f"**{name}** is a person on MusicBrainz, not a band. {utl_g.emoji('think')}\n<{link}>")
                 elif wikipedia.get("png"):

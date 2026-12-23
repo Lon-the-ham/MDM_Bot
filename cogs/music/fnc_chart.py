@@ -1,38 +1,28 @@
 import asyncio
-import concurrent.futures
 import discord
 import io
 import math
-import requests
 
-from discord.ext             import commands
-from cogs.music.fnc_whoknows  import WhoKnowsFunctions as fnc_wk
-from cogs.music.utl_music_info import MusicInfoUtils    as utl_mi
-from cogs.music.utl_music     import MusicUtils        as utl_m
+from cogs.music.utl_charts    import ChartUtils   as utl_ch
+from cogs.music.utl_charts    import LOOKUP_PARALLEL
+from cogs.music.utl_music     import MusicUtils   as utl_m
 from cogs.music.utl_scrobbles import MIN_VALID_TIME
-from cogs.music.utl_scrobbles import ScrobbleUtils     as utl_sc
-from cogs.utils.utl_defaults  import BROWSER_HEADERS
-from cogs.utils.utl_discord   import DiscordUtils      as utl_d
+from cogs.utils.utl_discord   import DiscordUtils as utl_d
 from cogs.utils.utl_fonts     import FontStack
-from cogs.utils.utl_simple    import SimpleUtils       as utl_s
-from cogs.utils.utl_time      import TimeUtils         as utl_tm
-from cogs.utils.utl_time      import DAY, TIMEFRAMES
+from cogs.utils.utl_simple    import SimpleUtils  as utl_s
+from cogs.utils.utl_time      import DAY
 try:
     from PIL import Image, ImageDraw
-    image_charts_enabled = True
 except ImportError:
-    image_charts_enabled = False
+    pass # the commands are turned off via ChartUtils.check_image_charts_enabled
 
 # IMAGE CHARTS (collage of album covers / artist images) OF A USER OR SERVER, from the last.fm API or the local scrobble database
 
-DEFAULT_COVER    = "other/resources/lastfm_default.jpg"
 MIN_SIZE, MAX_SIZE = 1, 12
 CHART_PIXELS     = 1200
 MAX_CELL_PIXELS  = 300
 CAPTION_MAX      = 60
 OVERLAY_OPACITY  = int(255 * 0.6)
-DOWNLOAD_THREADS = 8
-LOOKUP_PARALLEL  = 4        # image url lookups (database, last.fm album.getInfo, spotify search) at the same time
 SKIP_EXTRA       = (2, 10)  # with 'skip': candidates fetched = top * factor + extra, to fill the places of skipped entries
 API_PAGES_MAX    = 6        # 50 entries per page
 API_PERIODS      = [(6, 8, "7day"), (28, 33, "1month"), (85, 95, "3month"), (175, 185, "6month"), (360, 370, "12month")] # (min days, max days, last.fm period)
@@ -41,57 +31,9 @@ API_PERIODS      = [(6, 8, "7day"), (28, 33, "1month"), (85, 95, "3month"), (175
 
 class ChartFunctions():
 
-    def check_image_charts_enabled(ctx) -> bool:
-        if not image_charts_enabled:
-            raise commands.CheckFailure("This functionality is turned off (Pillow module not installed).")
-        return True
-
-
-
     #########################################################################################################
     ##                                            arguments                                                ##
     #########################################################################################################
-
-
-    def timeframe_start(now: int, word: str):
-        """start time of a timeframe word (0 for all time), None if no timeframe"""
-        if word not in TIMEFRAMES:
-            return None
-        return now - TIMEFRAMES[word] if TIMEFRAMES[word] is not None else 0
-
-
-
-    def parse_scope(arg: str, args: dict) -> None:
-        """`scope: server` or `user: <id>` (alphanumeric argument) into args["scope"]"""
-        value = arg[5:] if arg.startswith("scope") else arg[4:]
-        if value in ["server", "guild"]:
-            args["scope"] = "server"
-        elif utl_s.user_id(value) is not None:
-            args["scope"] = int(value)
-
-
-
-    def parse_time(raw: str, value: str, now: int, args: dict, timestamps: bool = False) -> None:
-        """`time: 2023` (that year), `time: <timeframe>` or `time: <time period>` (e.g. 2 months) into args timecut/timeend/timedisplay
-        raw: the argument as written, value: its alphanumeric part after the argument name, timestamps: also accept a UNIX timestamp as start"""
-        if len(value) == 4 and value.isdecimal():
-            year = utl_sc.calendar_year(value)
-            if year is None:
-                args["error"] = utl_sc.year_error(value)
-                return
-            since, until = utl_tm.year_bounds(year, now)
-            args["timecut"]     = since + 1 # (charts count from timecut up to before timeend)
-            args["timeend"]     = until + 1
-            args["timedisplay"] = str(year)
-        elif timestamps and value.isdecimal() and 0 < int(value) <= now - DAY:
-            args["timecut"] = int(value)
-        elif ChartFunctions.timeframe_start(now, value) is not None:
-            args["timecut"] = ChartFunctions.timeframe_start(now, value)
-        else:
-            seconds, _, _ = utl_tm.timeparse(raw.split(":", 1)[-1] if ":" in raw else raw[4:])
-            if seconds is not None and seconds >= DAY:
-                args["timecut"] = max(now - int(seconds), 0)
-
 
 
     def parse_args(text: str) -> dict:
@@ -124,15 +66,15 @@ class ChartFunctions():
                     side = math.ceil(math.sqrt(top))
                     args.update({"top": top, "width": side, "height": math.ceil(top / side)})
             elif arg.startswith(("scope", "user")) and "scope" not in args:
-                ChartFunctions.parse_scope(arg, args)
+                utl_ch.parse_scope(arg, args)
             elif arg in ["server", "guild"] and "scope" not in args:
                 args["scope"] = "server"
             elif arg.startswith("time") and len(arg) > 4 and "timecut" not in args:
-                ChartFunctions.parse_time(raw, arg[4:], now, args)
-            elif "timecut" not in args and ChartFunctions.timeframe_start(now, arg) is not None:
-                args["timecut"] = ChartFunctions.timeframe_start(now, arg)
+                utl_ch.parse_time(raw, arg[4:], now, args)
+            elif "timecut" not in args and utl_ch.timeframe_start(now, arg) is not None:
+                args["timecut"] = utl_ch.timeframe_start(now, arg)
             elif "timecut" not in args and len(arg) == 4 and arg.isdecimal():
-                ChartFunctions.parse_time(raw, arg, now, args) # a year without argument name
+                utl_ch.parse_time(raw, arg, now, args) # a year without argument name
             elif arg.startswith("font") and len(arg) > 4:
                 value = utl_s.force_integer(arg.removeprefix("fontfactor").removeprefix("fontsize").removeprefix("font"))
                 if value > 0:
@@ -173,57 +115,6 @@ class ChartFunctions():
     #########################################################################################################
 
 
-    def stored_artist_image(artist_key: str) -> tuple[str, bool]:
-        """(saved image or '', whether spotify should be searched): a custom image first (never searched), then spotify's, then last.fm's
-        spotify is searched again once its last search (also one without result) is older than 'music cover days', as with the album covers"""
-        conFm  = utl_m.fm_connection()
-        curFm  = conFm.cursor()
-        custom = curFm.execute("SELECT image_url FROM custom_images WHERE artist_key = ? AND album_key = ''", (artist_key,)).fetchone()
-        if custom and custom[0]:
-            return str(custom[0]), False
-        found = curFm.execute("SELECT spotify_image, lfm_image, spotify_image_updated FROM info_artists WHERE artist_key = ?", (artist_key,)).fetchone()
-        if found is None:
-            return "", True
-        image = next((str(x) for x in found[:2] if x and not utl_m.is_placeholder_image(str(x))), "")
-        return image, utl_s.force_integer(found[2]) < utl_s.utcnow() - utl_m.cover_max_age()
-
-
-
-    def spotify_artist_image(artist: str) -> str:
-        """artist image via spotify search (saved to fm.db with the genres), empty string if not found"""
-        try:
-            match  = utl_mi.spotify_artist(artist)
-            images = (match or {}).get('images') or []
-            return images[0]['url'] if images else ""
-        except Exception as e:
-            utl_s.debug(f"Error while searching spotify artist image of {artist}: {e}")
-            return ""
-
-
-
-    async def artist_image(artist: str) -> str:
-        """saved artist image, a new spotify search if the last one is too old (the saved image if it finds none), empty string if none"""
-        image, search = await asyncio.to_thread(ChartFunctions.stored_artist_image, utl_m.artist_key(artist))
-        if search:
-            image = await asyncio.to_thread(ChartFunctions.spotify_artist_image, artist) or image
-        return image
-
-
-
-    async def album_image(ctx, artist: str, album: str, lfm_image: str = "", lookup: bool = True) -> str:
-        """custom/recent database cover, the given last.fm image, a cover from the last.fm API (only with lookup), else an older saved cover"""
-        cover = await asyncio.to_thread(utl_m.database_cover, artist, album)
-        if cover:
-            return cover
-        if lfm_image and not utl_m.is_placeholder_image(lfm_image):
-            return lfm_image
-        if not lookup: # (an old saved cover is better than none: as when last.fm can't be asked)
-            return await asyncio.to_thread(utl_m.database_cover, artist, album, True)
-        cover, _ = await fnc_wk.album_cover(ctx, artist, album, cooldown=False, database_checked=True)
-        return cover
-
-
-
     async def entry_item(ctx, entry: tuple, args: dict, charttype: str, lfm_names: list[str], from_api: bool, limit: asyncio.Semaphore):
         """(caption, image url or '', corner label, nsfw) of one chart entry (artist, album or '', plays, last.fm image)
         limit: how many lookups run at the same time (the last.fm and spotify lookups of a chart run in parallel)"""
@@ -233,15 +124,15 @@ class ChartFunctions():
             label        = str(plays) if args["numbered"] and plays > 0 else ""
             if charttype == "artists":
                 caption = artist_shown
-                image   = await ChartFunctions.artist_image(artist)
+                image   = await utl_ch.artist_image(artist)
                 album   = "" # (the album whose cover stands in for a missing artist image: its NSFW mark counts)
                 if not image:
                     album = await asyncio.to_thread(ChartFunctions.top_album_of_artist, lfm_names, artist)
-                    image = await ChartFunctions.album_image(ctx, artist, album) if album else ""
+                    image = await utl_ch.album_image(ctx, artist, album) if album else ""
             else:
                 # with 'skip' and last.fm data: no extra last.fm request if the top albums list already had no cover
                 caption = f"{artist_shown}\n{utl_m.addendum_filter(album, 'album').strip()}"
-                image   = await ChartFunctions.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
+                image   = await utl_ch.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
             # (no NSFW check for entries that 'skip' leaves out)
             nsfw = bool(album and image) and await asyncio.to_thread(utl_m.is_nsfw, artist, album)
             return caption, image, label, nsfw
@@ -251,27 +142,6 @@ class ChartFunctions():
     #########################################################################################################
     ##                                              data                                                   ##
     #########################################################################################################
-
-
-    def resolve_scope(ctx, args: dict):
-        """(lfm_names, display name), raises ValueError with a message for the user"""
-        if args["scope"] == "server":
-            if ctx.guild is None:
-                raise ValueError("The server scope only works on a server.")
-            members = utl_m.server_lfm_members(ctx.guild, ["wk_banned"])
-            if not members:
-                raise ValueError("No one on this server has a last.fm account set.")
-            return list(members), ctx.guild.name
-        user_id = ctx.author.id if args["scope"] == "user" else args["scope"]
-        account = utl_m.lfm_account(user_id)
-        if account is None:
-            if args["scope"] == "user":
-                raise ValueError(f"To use the chart commands you need to set your lastfm username via `{ctx.bot.prfx}setfm` and import your scrobbles via `{ctx.bot.prfx}u` first.")
-            raise ValueError(f"Could not find a lastfm account of user with ID `{user_id}`.")
-        if account[1].startswith("scrobble_banned"):
-            raise ValueError("This user is scrobble banned.")
-        return [account[0]], account[0]
-
 
 
     def candidate_count(args: dict) -> int:
@@ -363,57 +233,19 @@ class ChartFunctions():
     #########################################################################################################
 
 
-    def download(url: str):
-        if not url or not url.startswith("http"):
-            return None
-        try:
-            response = requests.get(url, headers=BROWSER_HEADERS, timeout=10)
-            return response.content if response.status_code == 200 else None
-        except Exception as e:
-            utl_s.debug(f"Error while downloading chart image {url}: {e}")
-            return None
-
-
-
-    def download_all(urls: list[str]) -> list:
-        """contents of the urls in their order (None for failed ones), each address only downloaded once"""
-        unique = list(dict.fromkeys(urls))
-        with concurrent.futures.ThreadPoolExecutor(max_workers=DOWNLOAD_THREADS) as pool:
-            found = dict(zip(unique, pool.map(ChartFunctions.download, unique)))
-        return [found[url] for url in urls]
-
-
-
-    def cell_image(content, img_size: int):
-        """square cell with the image centered (default cover if missing or broken)"""
-        try:
-            img_cell = Image.open(io.BytesIO(content)).convert("RGB") if content else Image.open(DEFAULT_COVER).convert("RGB")
-        except Exception:
-            img_cell = Image.new("RGB", (img_size, img_size), (40, 40, 40))
-        img_cell.thumbnail((img_size, img_size))
-        w, h = img_cell.size
-        if max(w, h) < img_size:
-            img_cell = img_cell.resize((img_size, max(int(img_size * h / w), 1)) if w > h else (max(int(img_size * w / h), 1), img_size))
-            w, h = img_cell.size
-        img = Image.new('RGB', (img_size, img_size))
-        img.paste(img_cell, ((img_size - w) // 2, (img_size - h) // 2))
-        return img
-
-
-
     def render(items: list[tuple], width: int, height: int, font_factor: int) -> bytes:
         """items: (caption, image url, corner label or ''), the label (e.g. play count) is shown in the top right corner, returns jpg bytes"""
         img_size = min(round(CHART_PIXELS / max(width, height)), MAX_CELL_PIXELS)
         collage  = Image.new('RGB', (img_size * width, img_size * height))
         font     = FontStack(max(round(img_size / 10 * font_factor / 100), 6))
 
-        contents = ChartFunctions.download_all([item[1] for item in items])
+        contents = utl_ch.download_all([item[1] for item in items])
 
         _, _, _, line_height = font.bbox("Ff Gg Jj Pp Qq Yy Zz")
         padding = max(round(line_height * 0.2), 2)
 
         for n, ((caption, _, label), content) in enumerate(zip(items, contents)):
-            img   = ChartFunctions.cell_image(content, img_size)
+            img   = utl_ch.cell_image(content, img_size)
             lines = [utl_s.shorten(line, CAPTION_MAX) for line in caption.split("\n")]
 
             # semi-transparent boxes behind the caption and the corner label
@@ -454,7 +286,7 @@ class ChartFunctions():
             return
         async with ctx.typing():
             try:
-                lfm_names, name = ChartFunctions.resolve_scope(ctx, args)
+                lfm_names, name = utl_ch.resolve_scope(ctx, args)
             except ValueError as e:
                 await ctx.send(str(e))
                 return

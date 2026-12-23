@@ -99,7 +99,7 @@ class MessagingFunctions():
 
         if "options:" not in wholetext:
             if otherchannel:
-                message = await channel.send("Quick poll: " + wholetext)
+                message = await channel.send(f"Quick poll: {wholetext}"[:2000])
             else:
                 message = ctx.message
             await message.add_reaction('✅')

@@ -3,16 +3,16 @@ import os
 import shutil
 import zipfile
 
-from cogs.utils.utl_discord  import DiscordUtils        as utl_d
-from cogs.utils.utl_general  import GeneralUtils        as utl_g
-from cogs.utils.utl_simple   import SimpleUtils         as utl_s
-from cogs.utils.prc_bootload import BootLoadFunctions  as blf
+from cogs.utils.utl_discord  import DiscordUtils      as utl_d
+from cogs.utils.utl_general  import GeneralUtils      as utl_g
+from cogs.utils.utl_simple   import SimpleUtils       as utl_s
+from cogs.utils.prc_bootload import BootLoadFunctions as blf
 
 from cogs.admin.utl_admin     import AdministrationUtils as utl_a
 from cogs.admin.utl_backup    import BackupUtils         as utl_bu
-from cogs.admin.utl_activity  import ActivityUtils      as utl_act
-from cogs.music.utl_scrobbles import ScrobbleUtils     as utl_sc
-from cogs.music.utl_music     import MusicUtils        as utl_m
+from cogs.admin.utl_activity  import ActivityUtils       as utl_act
+from cogs.music.utl_scrobbles import ScrobbleUtils       as utl_sc
+from cogs.music.utl_music     import MusicUtils          as utl_m
 
 SYNC_WAIT          = 90      # seconds an instance waits during a switch for the backup of the previously active instance
 UPLOAD_NOTICE      = "...uploading scrobble data to cloud"
@@ -96,7 +96,7 @@ class AdministrationFunctions():
 
     async def last_active_backups(bot) -> list[tuple]:
         """(last edited time, message) of the "`LAST ACTIVE`" backups of this bot's instances in the bot channel, newest posted first"""
-        channel = await utl_act.bot_channel(bot)
+        channel = await utl_d.bot_channel(bot)
 
         # from any bot account (users can't fake that): an instance doesn't necessarily know the application ids of the others
         backups = []
@@ -169,7 +169,7 @@ class AdministrationFunctions():
         this_instance_was_active: activity before a switch (the switch sets the instance inactive before the backup), None: current activity
         cloud: False for safety backups before replacing databases (the scrobble data isn't replaced by them)"""
         bot     = ctx.bot
-        channel = await utl_act.bot_channel(bot)
+        channel = await utl_d.bot_channel(bot)
         try:
             await utl_bu.send_backup(channel, active=this_instance_was_active)
         except Exception as e:
@@ -271,7 +271,7 @@ class AdministrationFunctions():
                 emoji = utl_g.emoji("sleep")
                 await utl_act.set_botrole(ctx.bot, False)
 
-            await blf.set_discord_status(ctx.bot) # saved status if active, otherwise 'standby mode'
+            await utl_d.set_discord_status(ctx.bot) # saved status if active, otherwise 'standby mode'
             await ctx.send(f"done {emoji}")
 
 
@@ -302,7 +302,7 @@ class AdministrationFunctions():
                 utl_s.debug("Error while trying to post deactivation marker:", e)
 
             await utl_act.set_botrole(ctx.bot, False)
-            await blf.set_discord_status(ctx.bot)
+            await utl_d.set_discord_status(ctx.bot)
             await ctx.send("Shut down.")
 
 
@@ -310,7 +310,7 @@ class AdministrationFunctions():
     async def wait_for_cloud_upload(bot, posted_after) -> None:
         """waits until the upload of the previously active instance (notice posted after posted_after) is reported done
         returns right away if no upload notice appears within UPLOAD_NOTICE_WAIT seconds"""
-        channel = await utl_act.bot_channel(bot)
+        channel = await utl_d.bot_channel(bot)
         waited  = 0
         notice  = None
         while waited < UPLOAD_WAIT:

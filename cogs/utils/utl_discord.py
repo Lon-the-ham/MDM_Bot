@@ -4,7 +4,6 @@ import discord
 import io
 import sqlite3
 
-from cogs.admin.utl_activity import ActivityUtils       as utl_act
 from cogs.utils.utl_general  import GeneralUtils        as utl_g
 from cogs.utils.utl_pages    import FIRST, BACK, FORWARD, LAST
 from cogs.utils.utl_simple   import SimpleUtils         as utl_s
@@ -21,6 +20,10 @@ MFA_EXPLANATION = ("Discord requires two-factor authentication for this (error 6
                    "Enable 2FA on that account, no restart needed.")
 MFA_REPORT_INTERVAL = 6*60*60 # seconds between botspam notifications per server (events like reaction roles would fail again and again)
 MFA_REPORTED = {} # server id -> time of the last notification
+STATUS_ACTIVITIES = {"c": (discord.ActivityType.competing, "COMPETING IN"), "l": (discord.ActivityType.listening, "LISTENING TO"),
+                     "p": (discord.ActivityType.playing, "PLAYING"), "w": (discord.ActivityType.watching, "WATCHING")}
+STREAM_URL        = "https://www.twitch.tv/mdmbot/home"
+
 
 
 class DiscordUtils():
@@ -135,6 +138,12 @@ class DiscordUtils():
 
 
 
+    async def bot_channel(bot):
+        """the bot channel (bot_channel_id in .env), fetched if it isn't cached"""
+        return bot.get_channel(bot.bot_channel_id) or await bot.fetch_channel(bot.bot_channel_id)
+
+
+
     async def notification_send(bot, server_id: int, title: str, text: str) -> None:
         """sends notification to the botspam channel of the given (moderated) server,
         falls back to the bot channel for server_id None/0 or if no such channel is set"""
@@ -148,7 +157,7 @@ class DiscordUtils():
                 footer = f"Error: This message was supposed to be sent to the botspam channel of server with ID {server_id}."
 
         if channel is None:
-            channel = await utl_act.bot_channel(bot)
+            channel = await DiscordUtils.bot_channel(bot)
         await DiscordUtils.send_embed_message(channel, title, text, footer, None)
 
 
@@ -374,13 +383,16 @@ class DiscordUtils():
     #########################################################################################################
 
 
+    def answer_check(ctx):
+        """check for wait_for('message'): a message of the same user in the same channel"""
+        return lambda m: m.author == ctx.author and m.channel == ctx.channel
+
+
+
     async def confirmation_check(ctx, question_text: str, cancelled: str = None) -> bool:
         """Asks for confirmation whether an action should continue: the user answers `yes`/`y` or clicks ✅ (❌ or any other answer cancels)
         cancelled: what is sent when cancelled (default 'Cancelled action.'), also after 'Action timed out.' if given
         the bot removes its two reactions once there is an answer (or none came in time)"""
-
-        def message_check(m): # checking if it's the same user and channel
-            return ((m.author == ctx.author) and (m.channel == ctx.channel))
 
         def reaction_check(payload):
             # a click on any message after the command counts, not only on this question:
@@ -395,7 +407,7 @@ class DiscordUtils():
             utl_s.debug(f"Could not add confirmation reactions: {e}") # answering with `yes` still works
 
         # raw reaction event: also for the questions of other instances, which aren't in this instance's cache
-        waiting = [asyncio.create_task(ctx.bot.wait_for('message', check=message_check)),
+        waiting = [asyncio.create_task(ctx.bot.wait_for('message', check=DiscordUtils.answer_check(ctx))),
                    asyncio.create_task(ctx.bot.wait_for('raw_reaction_add', check=reaction_check))]
         try:
             async with ctx.typing():
@@ -595,3 +607,35 @@ class DiscordUtils():
                 con.commit()
             except Exception as e:
                 utl_s.debug(f"Error during garbage collection for cooldown tracking ({'in memory' if precision else 'tracking.db'}): {e}")
+
+
+
+    #########################################################################################################
+    ##                                           bot status                                                ##
+    #########################################################################################################
+
+
+    async def set_discord_status(bot) -> None:
+        """the active instance shows the activity status saved in botsettings.db (set via the status command), inactive ones 'playing standby mode'
+        called whenever the activity of the instance changes"""
+        if not bot.is_active():
+            await bot.change_presence(activity=discord.Game(name="standby mode"))
+            utl_s.debug("> status: standby mode")
+            return
+        try:
+            found = utl_g.get_bot_setting_row("status") # value: status text, details: status type
+            stat_name, stat_type = (str(found[0]), str(found[1])) if found is not None else ("", "n")
+            if stat_type == "n":
+                await bot.change_presence(activity=None)
+                utl_s.debug("> empty status")
+            elif stat_type == "s":
+                await bot.change_presence(activity=discord.Streaming(name=stat_name, url=STREAM_URL))
+                utl_s.debug(f"> set status STREAMING {stat_name}")
+            else:
+                if stat_type not in STATUS_ACTIVITIES:
+                    utl_s.debug("> saved status type is not valid, setting status type WATCHING")
+                activity_type, text = STATUS_ACTIVITIES.get(stat_type, STATUS_ACTIVITIES["w"])
+                await bot.change_presence(activity=discord.Activity(type=activity_type, name=stat_name))
+                utl_s.debug(f"> set status {text} {stat_name}")
+        except Exception as e:
+            utl_s.debug(f"> error in loading default status: {e}")

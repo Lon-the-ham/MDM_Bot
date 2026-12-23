@@ -1,14 +1,14 @@
-from   discord.ext                  import commands
-from   cogs.utils.utl_checks        import ComCheckUtils      as utl_c
-from   cogs.general.fnc_messaging   import MessagingFunctions as fnc_msg
-from   cogs.general.fnc_roll        import RollFunctions      as fnc_rll
-from   cogs.general.fnc_translation import TranslationFunctions as fnc_trl
-from   cogs.general.fnc_conversion  import ConversionFunctions  as fnc_con
-from   cogs.general.fnc_reminders   import ReminderFunctions    as fnc_rem
-from   cogs.general.fnc_server_tools import ServerToolFunctions as fnc_srv
-from   cogs.general.fnc_location    import LocationFunctions    as fnc_loc
-from   cogs.general.fnc_websearch   import WebSearchFunctions   as fnc_web
-from   cogs.general.fnc_gpt         import GPTFunctions         as fnc_gpt
+from   discord.ext                   import commands
+from   cogs.utils.utl_checks         import ComCheckUtils        as utl_c
+from   cogs.general.fnc_messaging    import MessagingFunctions   as fnc_msg
+from   cogs.general.fnc_roll         import RollFunctions        as fnc_rll
+from   cogs.general.fnc_translation  import TranslationFunctions as fnc_trl
+from   cogs.general.fnc_conversion   import ConversionFunctions  as fnc_con
+from   cogs.general.fnc_reminders    import ReminderFunctions    as fnc_rem
+from   cogs.general.fnc_server_tools import ServerToolFunctions  as fnc_srv
+from   cogs.general.fnc_location     import LocationFunctions    as fnc_loc
+from   cogs.general.fnc_websearch    import WebSearchFunctions   as fnc_web
+from   cogs.general.fnc_gpt          import GPTFunctions         as fnc_gpt
 
 # COG for broad utility features
 

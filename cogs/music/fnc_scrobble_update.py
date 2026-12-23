@@ -2,16 +2,16 @@ import asyncio
 import re
 import discord
 
-from cogs.music.fnc_crowns    import CrownFunctions as fnc_cr
-from cogs.music.utl_metallum  import MetallumUtils as utl_ma
-from cogs.music.utl_music     import MusicUtils    as utl_m, LFM_UNREACHABLE, LastfmAccountError, LastfmKeyError, LastfmUnavailable
-from cogs.music.utl_scrobbles import ScrobbleUtils as utl_sc
-from cogs.utils.utl_discord   import DiscordUtils  as utl_d
-from cogs.utils.utl_general   import GeneralUtils  as utl_g
-from cogs.utils.utl_simple    import SimpleUtils   as utl_s
-from cogs.utils.utl_time      import TimeUtils     as utl_tm
-from cogs.utils.utl_trans     import TransformationUtils as utl_t
+from cogs.music.utl_crowns    import CrownUtils          as utl_cr
+from cogs.music.utl_metallum  import MetallumUtils       as utl_ma
+from cogs.music.utl_music     import MusicUtils          as utl_m, LFM_UNREACHABLE, LastfmAccountError, LastfmKeyError, LastfmUnavailable
+from cogs.music.utl_scrobbles import ScrobbleUtils       as utl_sc
+from cogs.utils.utl_discord   import DiscordUtils        as utl_d
+from cogs.utils.utl_general   import GeneralUtils        as utl_g
+from cogs.utils.utl_simple    import SimpleUtils         as utl_s
+from cogs.utils.utl_time      import TimeUtils           as utl_tm
 from cogs.utils.utl_time      import DAY, TIMEFRAMES
+from cogs.utils.utl_trans     import TransformationUtils as utl_t
 
 FORCE_DEFAULT_SEC = 14*DAY
 DONE_COLOUR       = 0x00A36C
@@ -167,7 +167,7 @@ class ScrobbleUpdateFunctions():
                 key_only_changed += await asyncio.to_thread(utl_ma.retranslate_keys)
                 checked, changed = await asyncio.to_thread(utl_sc.rekey_scrobbles, None)
                 other_changed    = await asyncio.to_thread(utl_sc.rekey_artist_tables, None)
-                crowns_changed   = await asyncio.to_thread(fnc_cr.clean_up_crowns)
+                crowns_changed   = await asyncio.to_thread(utl_cr.clean_up_crowns)
             text = f"Done! Checked {checked} scrobbles, {changed} had outdated name keys."
             if key_only_changed:
                 text += f"\nUpdated {key_only_changed} name aliases and Metallum entries to the current letter rules."

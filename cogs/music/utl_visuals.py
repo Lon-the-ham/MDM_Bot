@@ -1,6 +1,14 @@
 # GRAPHICS GENERATION LOCK: only one bar chart race per service at a time, as it is heavy on CPU and memory (image charts are deliberately not locked)
 # kept in memory, so a crash or reboot can't leave it blocked
 
+# COLOURS of the drawn images
+BLACK    = (0, 0, 0)          # background, WHITE and GREY are the texts on it
+WHITE    = (255, 255, 255)
+GREY     = (165, 168, 176)
+SURFACE  = (0x19, 0x19, 0x19) # dark grey background, TEXT and TEXT_2 are the texts on it
+TEXT     = (0xef, 0xef, 0xef)
+TEXT_2   = (0x9c, 0x9c, 0x9c)
+
 GFX_STATE = {} # service -> holder name
 
 

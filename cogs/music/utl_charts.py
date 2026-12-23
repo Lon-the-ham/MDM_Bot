@@ -1,0 +1,274 @@
+import asyncio
+import concurrent.futures
+import io
+import re
+import requests
+
+from discord.ext import commands
+from cogs.music.utl_genre_data import GenreDataUtils as utl_gd
+from cogs.music.utl_genre_data import SOURCE_WORDS, MODE_WORDS
+from cogs.music.utl_genres     import DEFAULT_ENTITY_MODE
+from cogs.music.utl_music      import MusicUtils     as utl_m
+from cogs.music.utl_music_info import MusicInfoUtils as utl_mi
+from cogs.music.utl_scrobbles  import ScrobbleUtils  as utl_sc
+from cogs.music.utl_targets    import TargetUtils    as utl_tg
+from cogs.utils.utl_defaults   import BROWSER_HEADERS
+from cogs.utils.utl_simple     import SimpleUtils    as utl_s
+from cogs.utils.utl_time       import TimeUtils      as utl_tm
+from cogs.utils.utl_time       import DAY, TIMEFRAMES
+try:
+    from PIL import Image
+    image_charts_enabled = True
+except ImportError:
+    image_charts_enabled = False
+
+# SHARED BY THE CHART COMMANDS (image and artist charts, bar chart race, noodles, genre wheel, listening clock): arguments and images
+
+DEFAULT_COVER    = "other/resources/lastfm_default.jpg"
+DOWNLOAD_THREADS = 8
+LOOKUP_PARALLEL  = 4        # image url lookups (database, last.fm album.getInfo, spotify search) at the same time
+TEXT_WORDS       = ["text", "txt", "list", "debug"]
+
+
+
+class ChartUtils():
+
+    #########################################################################################################
+    ##                                              arguments                                              ##
+    #########################################################################################################
+
+
+    def check_image_charts_enabled(ctx) -> bool:
+        if not image_charts_enabled:
+            raise commands.CheckFailure("This functionality is turned off (Pillow module not installed).")
+        return True
+
+
+
+    def timeframe_start(now: int, word: str):
+        """start time of a timeframe word (0 for all time), None if no timeframe"""
+        if word not in TIMEFRAMES:
+            return None
+        return now - TIMEFRAMES[word] if TIMEFRAMES[word] is not None else 0
+
+
+
+    def parse_scope(arg: str, args: dict) -> None:
+        """`scope: server` or `user: <id>` (alphanumeric argument) into args["scope"]"""
+        value = arg[5:] if arg.startswith("scope") else arg[4:]
+        if value in ["server", "guild"]:
+            args["scope"] = "server"
+        elif utl_s.user_id(value) is not None:
+            args["scope"] = int(value)
+
+
+
+    def resolve_scope(ctx, args: dict):
+        """(lfm_names, display name), raises ValueError with a message for the user"""
+        if args["scope"] == "server":
+            if ctx.guild is None:
+                raise ValueError("The server scope only works on a server.")
+            members = utl_m.server_lfm_members(ctx.guild, ["wk_banned"])
+            if not members:
+                raise ValueError("No one on this server has a last.fm account set.")
+            return list(members), ctx.guild.name
+        user_id = ctx.author.id if args["scope"] == "user" else args["scope"]
+        account = utl_m.lfm_account(user_id)
+        if account is None:
+            if args["scope"] == "user":
+                raise ValueError(f"To use the chart commands you need to set your lastfm username via `{ctx.bot.prfx}setfm` and import your scrobbles via `{ctx.bot.prfx}u` first.")
+            raise ValueError(f"Could not find a lastfm account of user with ID `{user_id}`.")
+        if account[1].startswith("scrobble_banned"):
+            raise ValueError("This user is scrobble banned.")
+        return [account[0]], account[0]
+
+
+
+    def parse_time(raw: str, value: str, now: int, args: dict, timestamps: bool = False) -> None:
+        """`time: 2023` (that year), `time: <timeframe>` or `time: <time period>` (e.g. 2 months) into args timecut/timeend/timedisplay
+        raw: the argument as written, value: its alphanumeric part after the argument name, timestamps: also accept a UNIX timestamp as start"""
+        if len(value) == 4 and value.isdecimal():
+            year = utl_sc.calendar_year(value)
+            if year is None:
+                args["error"] = utl_sc.year_error(value)
+                return
+            since, until = utl_tm.year_bounds(year, now)
+            args["timecut"]     = since + 1 # (charts count from timecut up to before timeend)
+            args["timeend"]     = until + 1
+            args["timedisplay"] = str(year)
+        elif timestamps and value.isdecimal() and 0 < int(value) <= now - DAY:
+            args["timecut"] = int(value)
+        elif ChartUtils.timeframe_start(now, value) is not None:
+            args["timecut"] = ChartUtils.timeframe_start(now, value)
+        else:
+            seconds, _, _ = utl_tm.timeparse(raw.split(":", 1)[-1] if ":" in raw else raw[4:])
+            if seconds is not None and seconds >= DAY:
+                args["timecut"] = max(now - int(seconds), 0)
+
+
+
+    def number_in(text: str, low: int, high: int, name: str) -> int:
+        """the number of an argument, raises ValueError if it isn't one or out of range"""
+        if not text.isdecimal():
+            raise ValueError(f"`{name}` needs a number, e.g. `{name}:{low}`.")
+        value = int(text)
+        if not low <= value <= high:
+            raise ValueError(f"`{name}` has to be from {low} to {high}.")
+        return value
+
+
+
+    def parse_genre_args(text: str, server: bool, defaults: dict, named, word=None) -> dict:
+        """arguments of the noodles and the genre wheel: `src:rym,mb`, `release`/`artist`/`mix`, `text` and (not for the server) a user mention/ID or last.fm name,
+        and the command's own ones (defaults: their default values): named(key, value, raw) for `key:value` and word(word, raw) for single words
+        return the args they set (None: not one of them); raises ValueError with a message for the user"""
+        args = {**defaults, "sources": None, "mode": DEFAULT_ENTITY_MODE, "text": False, "user_id": None, "name": None}
+        # 'name: value' as one word, arguments separated by spaces, commas or semicolons; words right after `src:` that are sources belong to it
+        text       = re.sub(r"\s*([:=])\s*", ":", text.strip())
+        in_sources = False
+        for raw in [t for t in re.split(r"[\s,;]+", text) if t]:
+            name, colon, value = raw.partition(":")
+            key = utl_s.alphanum(name)
+            if in_sources and not colon and key in SOURCE_WORDS:
+                args["sources"] |= utl_gd.parse_sources(raw)
+                continue
+            in_sources = False
+            no_user    = not server and args["user_id"] is None and args["name"] is None
+            found      = named(key, value, raw) if colon else word(raw.lower().removeprefix("--"), raw) if word and key else None
+            if found is not None:
+                args.update(found)
+            elif colon and key in ["src", "source", "sources", "tags"]:
+                args["sources"] = utl_gd.parse_sources(value)
+                in_sources = True
+            elif colon and not server and key in ["user", "u"] and utl_s.user_id(value) is not None:
+                args["user_id"] = utl_s.user_id(value)
+            elif colon and not server and key in ["user", "u", "fm", "lfm"] and value:
+                args["name"] = value
+            elif not key and not colon:
+                continue
+            elif not colon and key in MODE_WORDS:
+                args["mode"] = MODE_WORDS[key]
+            elif not colon and key in TEXT_WORDS:
+                args["text"] = True
+            elif not colon and no_user and utl_s.user_id(raw) is not None:
+                args["user_id"] = utl_s.user_id(raw)
+            elif not colon and no_user and not raw.startswith("--"):
+                args["name"] = raw
+            else:
+                raise ValueError(f"Unknown argument `{utl_s.shorten(raw, 40)}`.")
+        return args
+
+
+
+    def find_account(ctx, args: dict):
+        """(user_id or None, last.fm name, error message or None)"""
+        if args["name"] is not None:
+            found = utl_m.find_lfm_account(args["name"])
+            if found is None:
+                return None, None, f"Could not find a user with lastfm name `{utl_s.shorten(args['name'], 40)}`."
+            user_id, lfm_name, status = found
+        else:
+            user_id = args["user_id"] or ctx.author.id
+            account = utl_m.lfm_account(user_id)
+            if account is None:
+                if user_id == ctx.author.id:
+                    return None, None, f"You need to set your lastfm username via `{ctx.bot.prfx}setfm` and import your scrobbles via `{ctx.bot.prfx}u` first."
+                return None, None, f"Could not find a lastfm account of user with ID `{user_id}`."
+            lfm_name, status = account
+        if status.startswith("scrobble_banned"):
+            return None, None, "This user is scrobble banned."
+        return user_id, lfm_name, None
+
+
+
+    #########################################################################################################
+    ##                                                images                                               ##
+    #########################################################################################################
+
+
+    def stored_artist_image(artist_key: str) -> tuple[str, bool]:
+        """(saved image or '', whether spotify should be searched): a custom image first (never searched), then spotify's, then last.fm's
+        spotify is searched again once its last search (also one without result) is older than 'music cover days', as with the album covers"""
+        conFm  = utl_m.fm_connection()
+        curFm  = conFm.cursor()
+        custom = curFm.execute("SELECT image_url FROM custom_images WHERE artist_key = ? AND album_key = ''", (artist_key,)).fetchone()
+        if custom and custom[0]:
+            return str(custom[0]), False
+        found = curFm.execute("SELECT spotify_image, lfm_image, spotify_image_updated FROM info_artists WHERE artist_key = ?", (artist_key,)).fetchone()
+        if found is None:
+            return "", True
+        image = next((str(x) for x in found[:2] if x and not utl_m.is_placeholder_image(str(x))), "")
+        return image, utl_s.force_integer(found[2]) < utl_s.utcnow() - utl_m.cover_max_age()
+
+
+
+    def spotify_artist_image(artist: str) -> str:
+        """artist image via spotify search (saved to fm.db with the genres), empty string if not found"""
+        try:
+            match  = utl_mi.spotify_artist(artist)
+            images = (match or {}).get('images') or []
+            return images[0]['url'] if images else ""
+        except Exception as e:
+            utl_s.debug(f"Error while searching spotify artist image of {artist}: {e}")
+            return ""
+
+
+
+    async def artist_image(artist: str) -> str:
+        """saved artist image, a new spotify search if the last one is too old (the saved image if it finds none), empty string if none"""
+        image, search = await asyncio.to_thread(ChartUtils.stored_artist_image, utl_m.artist_key(artist))
+        if search:
+            image = await asyncio.to_thread(ChartUtils.spotify_artist_image, artist) or image
+        return image
+
+
+
+    async def album_image(ctx, artist: str, album: str, lfm_image: str = "", lookup: bool = True) -> str:
+        """custom/recent database cover, the given last.fm image, a cover from the last.fm API (only with lookup), else an older saved cover"""
+        cover = await asyncio.to_thread(utl_m.database_cover, artist, album)
+        if cover:
+            return cover
+        if lfm_image and not utl_m.is_placeholder_image(lfm_image):
+            return lfm_image
+        if not lookup: # (an old saved cover is better than none: as when last.fm can't be asked)
+            return await asyncio.to_thread(utl_m.database_cover, artist, album, True)
+        cover, _ = await utl_tg.album_cover(ctx, artist, album, cooldown=False, database_checked=True)
+        return cover
+
+
+
+    def download(url: str):
+        if not url or not url.startswith("http"):
+            return None
+        try:
+            response = requests.get(url, headers=BROWSER_HEADERS, timeout=10)
+            return response.content if response.status_code == 200 else None
+        except Exception as e:
+            utl_s.debug(f"Error while downloading chart image {url}: {e}")
+            return None
+
+
+
+    def download_all(urls: list[str]) -> list:
+        """contents of the urls in their order (None for failed ones), each address only downloaded once"""
+        unique = list(dict.fromkeys(urls))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=DOWNLOAD_THREADS) as pool:
+            found = dict(zip(unique, pool.map(ChartUtils.download, unique)))
+        return [found[url] for url in urls]
+
+
+
+    def cell_image(content, img_size: int):
+        """square cell with the image centered (default cover if missing or broken)"""
+        try:
+            img_cell = Image.open(io.BytesIO(content)).convert("RGB") if content else Image.open(DEFAULT_COVER).convert("RGB")
+        except Exception:
+            img_cell = Image.new("RGB", (img_size, img_size), (40, 40, 40))
+        img_cell.thumbnail((img_size, img_size))
+        w, h = img_cell.size
+        if max(w, h) < img_size:
+            img_cell = img_cell.resize((img_size, max(int(img_size * h / w), 1)) if w > h else (max(int(img_size * w / h), 1), img_size))
+            w, h = img_cell.size
+        img = Image.new('RGB', (img_size, img_size))
+        img.paste(img_cell, ((img_size - w) // 2, (img_size - h) // 2))
+        return img

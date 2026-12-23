@@ -6,24 +6,24 @@ import types
 
 from cogs.admin.fnc_inactivity import InactivityFunctions as fnc_ia
 from cogs.admin.utl_moderation import ModerationUtils     as utl_mod
-from cogs.music.fnc_scrobble_info import ScrobbleInfoFunctions as fnc_si
 from cogs.music.utl_caches     import CacheUtils          as utl_ca
+from cogs.music.utl_genre_data import GenreDataUtils      as utl_gd
 from cogs.music.utl_metallum   import MetallumUtils       as utl_ma
+from cogs.music.utl_music      import MusicUtils          as utl_m
+from cogs.music.utl_music      import LastfmKeyError, LastfmUnavailable
 from cogs.music.utl_music_info import MusicInfoUtils      as utl_mi
 from cogs.music.utl_music_info import ALBUM_TIMES, ARTIST_TIMES, MusicBrainzBusy
-from cogs.music.utl_music      import MusicUtils          as utl_m
 from cogs.music.utl_scrobbles  import ScrobbleUtils       as utl_sc
-from cogs.music.utl_music      import LastfmKeyError, LastfmUnavailable
 from cogs.roles.utl_roles      import RoleUtils           as utl_r
 from cogs.utils.utl_checks     import ComCheckUtils       as utl_c
 from cogs.utils.utl_discord    import DiscordUtils        as utl_d, MFA_EXPLANATION
 from cogs.utils.utl_general    import GeneralUtils        as utl_g
 from cogs.utils.utl_simple     import SimpleUtils         as utl_s
-from cogs.utils.utl_trans      import TransformationUtils as utl_t
 from cogs.utils.utl_time       import DAY
+from cogs.utils.utl_trans      import TransformationUtils as utl_t
 
 # REGULAR MAINTENANCE TASKS (called by the time loops)
-# every task returns a list of notifications (title, message, success, server_id or None for the bot-wide channel)
+# every task returns a list of notifications (title, message, success, server_id or None for the bot-wide channel), only unmuting sends them one by one
 
 UPDATE_ERROR_HOURS = [0] # hours (UTC) in which errors of the automatic scrobble update are reported (once a day instead of hourly)
 ROLE_CHECK_GRACE   = 10*60 # seconds after joining before a member without roles counts (the join event may still be giving the role)
@@ -405,7 +405,7 @@ class MaintenanceFunctions():
             signature = await asyncio.to_thread(utl_ca.genre_signature)
             if utl_ca.genre_index_due(signature):
                 start = time.time()
-                artist_tags = await asyncio.to_thread(fnc_si.all_artist_tags)
+                artist_tags = await asyncio.to_thread(utl_gd.all_artist_tags)
                 await asyncio.to_thread(utl_ca.set_genre_index, artist_tags, signature)
                 utl_s.debug(f"genre caches: built the genre tag index ({len(artist_tags)} artists, {time.time() - start:.1f}s)")
             GENRE_CACHE_ERRORS["genres"] = ""
@@ -637,3 +637,101 @@ class MaintenanceFunctions():
             if lines:
                 notifications.append(("Role check", '\n\n'.join(lines)[:4096], False, server_id))
         return notifications
+
+
+
+    #########################################################################################################
+    ##                                               unmuting                                              ##
+    #########################################################################################################
+
+
+    async def unmuting(bot, notify) -> None:
+        """ends the timeouts that are over, notify: function (title, message, success, server_id) for the results"""
+        now  = utl_s.utcnow()
+        conT = sqlite3.connect('databases/tracking.db')
+        curT = conT.cursor()
+        # indefinite timeouts have no timestamp (NULL) and are never selected
+        timeout_list = curT.execute("SELECT guild_id, user_id, role_id_list FROM users_excluded WHERE status = ? AND utc_timestamp <= ? ORDER BY utc_timestamp", ("timeout", now)).fetchall()
+        unmute_count = 0 # max 20 role changes per loop
+
+        for guild_id, user_id, role_id_list in timeout_list:
+            title = "Auto-Unmute"
+
+            # SERVER AND TIMEOUT ROLE
+
+            server = bot.get_guild(guild_id)
+            if server is None:
+                await notify(title, f"Could not find server with ID {guild_id}. Unmuting <@{user_id}> was cancelled.", False)
+                utl_mod.remove_timeout_entries(guild_id, user_id)
+                continue
+
+            timeout_role = utl_d.get_special_role(server, "timeout role")
+            if timeout_role is None:
+                # the saved roles are removed from the database, so they are listed for the manual unmute
+                role_ids    = utl_mod.pop_timeout_roles(server, user_id) or []
+                saved_roles = ', '.join(f"<@&{role_id}>" for role_id in role_ids) or "none"
+                await notify(title, f"Could not find Timeout role. Unmuting <@{user_id}> was cancelled. Please unmute manually.\nRoles before the timeout: {saved_roles}", False, guild_id)
+                continue
+
+            # MEMBER
+
+            member = server.get_member(user_id)
+            if member is None:
+                # not on the server (anymore) and the timeout is over: nothing to undo, a rejoin is handled by on_member_join
+                utl_mod.remove_timeout_entries(guild_id, user_id)
+                continue
+
+            if timeout_role not in member.roles:
+                # timeout role removed by hand (not via unmute, which removes the entry): the saved roles would be lost otherwise
+                role_ids = utl_mod.pop_timeout_roles(server, user_id) or []
+                missing  = [role for role in [server.get_role(role_id) for role_id in role_ids] if role is not None and role not in member.roles and not utl_mod.is_fixed_role(role)]
+                failed, mfa = [], ""
+                for role in missing:
+                    try:
+                        await member.add_roles(role, reason="timeout over")
+                    except Exception as e:
+                        failed.append(role.mention)
+                        if utl_d.is_mfa_error(e):
+                            mfa = utl_d.error_text(e)
+                text = f"The timeout role of <@{user_id}> was already removed by hand. {utl_g.emoji('think')}"
+                if missing:
+                    text += f"\nGave back their roles from before the timeout: {', '.join(role.mention for role in missing if role.mention not in failed) or 'none'}"
+                if failed:
+                    text += f"\nCould not give back: {', '.join(failed)}"
+                if mfa:
+                    text += f"\n{mfa}"
+                await notify(title, text, not failed, guild_id)
+                continue
+
+            unmute_count += 1
+            if unmute_count > 20:
+                return
+            await asyncio.sleep(1)
+
+            # RESTORE ROLES (keeping roles the bot can't remove, e.g. booster role)
+
+            role_ids = utl_mod.pop_timeout_roles(server, user_id) or []
+            error = await utl_mod.end_timeout(member, timeout_role, role_ids)
+            if error:
+                # the saved roles are already removed from the database, so they are listed for the manual unmute
+                saved_roles = ', '.join(f"<@&{role_id}>" for role_id in role_ids) or "none"
+                await notify(title, f"Error while trying to remove Timeout role from <@{user_id}>: {error}\nPlease unmute manually.\nRoles before the timeout: {saved_roles}", False, guild_id)
+                continue
+
+            await notify(f"{title}: Timeout ended", f"Unmuted <@{user_id}>. {utl_g.emoji('unleashed_mild')}", True, guild_id)
+
+
+
+    #########################################################################################################
+    ##                                          database clean up                                          ##
+    #########################################################################################################
+
+
+    def clear_databases() -> None:
+        """removes reaction embed data older than a year"""
+        threshold = utl_s.utcnow() - 365*DAY
+        conT = sqlite3.connect('databases/tracking.db')
+        curT = conT.cursor()
+        for table in ["reaction_embeds_singlepage", "reaction_embeds_multipage", "reaction_embeds_multipage_current"]:
+            curT.execute(f"DELETE FROM {table} WHERE utc_timestamp < ?", (threshold,))
+        conT.commit()

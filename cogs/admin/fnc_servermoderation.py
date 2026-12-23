@@ -1,11 +1,12 @@
 import discord
 
-from cogs.admin.utl_moderation import ModerationUtils      as utl_mod
-from cogs.roles.utl_roles      import RoleUtils            as utl_r
-from cogs.utils.utl_discord    import DiscordUtils         as utl_d
-from cogs.utils.utl_general    import GeneralUtils         as utl_g
-from cogs.utils.utl_simple     import SimpleUtils          as utl_s
-from cogs.utils.utl_trans      import TransformationUtils  as utl_t
+from cogs.admin.utl_moderation import ModerationUtils     as utl_mod
+from cogs.roles.utl_roles      import RoleUtils           as utl_r
+from cogs.utils.utl_discord    import DiscordUtils        as utl_d
+from cogs.utils.utl_general    import GeneralUtils        as utl_g
+from cogs.utils.utl_simple     import SimpleUtils         as utl_s
+from cogs.utils.utl_time       import DAY
+from cogs.utils.utl_trans      import TransformationUtils as utl_t
 
 
 
@@ -495,7 +496,7 @@ class ServerModerationFunctions():
         too_young   = []
         not_yeeted  = []
         for member in accesswall_role.members:
-            days = (now - member.joined_at).total_seconds() / (24*3600) if member.joined_at is not None else 0
+            days = (now - member.joined_at).total_seconds() / DAY if member.joined_at is not None else 0
             if days <= day_threshold:
                 too_young.append(member)
             elif verified_role in member.roles:

@@ -2,11 +2,11 @@ import asyncio
 import discord
 import sqlite3
 
-from cogs.admin.fnc_settings  import SettingsFunctions    as fnc_set
-from cogs.roles.utl_roles     import RoleUtils            as utl_r
-from cogs.utils.utl_discord   import DiscordUtils         as utl_d
-from cogs.utils.utl_general   import GeneralUtils         as utl_g
-from cogs.utils.utl_simple    import SimpleUtils          as utl_s
+from cogs.admin.fnc_settings import SettingsFunctions as fnc_set
+from cogs.roles.utl_roles    import RoleUtils         as utl_r
+from cogs.utils.utl_discord  import DiscordUtils      as utl_d
+from cogs.utils.utl_general  import GeneralUtils      as utl_g
+from cogs.utils.utl_simple   import SimpleUtils       as utl_s
 
 
 
@@ -59,12 +59,9 @@ class SetupFunctions():
 
     async def ask(ctx, title: str, text: str):
         """sends question, returns answer text, None for skip, raises SetupCancelled on cancel/timeout"""
-        def check(m):
-            return m.author == ctx.author and m.channel == ctx.channel
-
         await ctx.send(f"**{title}**\n{text}\n-# (respond with `skip` to skip this step or `cancel` to end the setup)"[:2000])
         try:
-            response = await ctx.bot.wait_for('message', check=check, timeout=TIMEOUT_SECONDS)
+            response = await ctx.bot.wait_for('message', check=utl_d.answer_check(ctx), timeout=TIMEOUT_SECONDS)
         except asyncio.TimeoutError:
             await ctx.send("Setup timed out.")
             raise SetupCancelled()

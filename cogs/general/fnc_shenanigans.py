@@ -135,7 +135,7 @@ class ShenaniganFunctions():
         for response in [response1, response2]:
             message = utl_g.custom_text_parse(str(response or ""), ctx.author.id) # NULL in e.g. transferred entries
             if message.strip() != "":
-                await ctx.send(message)
+                await ctx.send(message[:2000])
                 message_sent = True
 
         if not message_sent:

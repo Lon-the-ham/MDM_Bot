@@ -6,13 +6,13 @@ import pytz
 
 from collections import Counter
 
-from cogs.music.utl_music    import MusicUtils   as utl_m, LastfmAccountError, LastfmKeyError, LastfmUnavailable, LFM_KEY_ERRORS
-from cogs.utils.utl_discord  import DiscordUtils as utl_d
-from cogs.utils.utl_general  import GeneralUtils as utl_g
-from cogs.utils.utl_simple   import SimpleUtils  as utl_s
-from cogs.utils.utl_time     import DAY, TIMEFRAMES, TIMEFRAME_NAMES
-from cogs.utils.utl_time     import TimeUtils    as utl_tm
-from cogs.utils.utl_trans    import TransformationUtils as utl_t
+from cogs.music.utl_music   import MusicUtils          as utl_m, LastfmAccountError, LastfmKeyError, LastfmUnavailable
+from cogs.utils.utl_discord import DiscordUtils        as utl_d
+from cogs.utils.utl_general import GeneralUtils        as utl_g
+from cogs.utils.utl_simple  import SimpleUtils         as utl_s
+from cogs.utils.utl_time    import DAY, TIMEFRAMES, TIMEFRAME_NAMES
+from cogs.utils.utl_time    import TimeUtils           as utl_tm
+from cogs.utils.utl_trans   import TransformationUtils as utl_t
 
 # CORE OF THE SCROBBLE DATABASE (databases/music/fm.db, table scrobbles)
 # used by the update commands and the automatic update, rows are written exactly like in the v3->v4 transfer
@@ -25,7 +25,7 @@ MIN_VALID_TIME = 1000000000 # scrobbles with an earlier timestamp have no proper
 FIRST_YEAR     = datetime.datetime.fromtimestamp(MIN_VALID_TIME, datetime.timezone.utc).year # earliest year a command accepts as timeframe
 LFM_PERMANENT_ERRORS = [6, 17] # user not found, private profile (login required): not retried
 LOADINGBAR_LEN = 16
-RESYNC_WINDOW  = 24*60*60 # updates fetch this much before the newest saved scrobble again, for scrobbles that reach last.fm late
+RESYNC_WINDOW  = DAY # updates fetch this much before the newest saved scrobble again, for scrobbles that reach last.fm late
 REKEY_BATCH    = 100000 # scrobbles per batch when rekeying everyone
 REKEY_CACHE    = 200000 # distinct names whose keys are kept while rekeying
 ARTIST_TABLES  = ["info_artists", "info_releases", "info_tracks", "custom_images", "nsfw_releases"] # artist based tables with artist_full besides the scrobbles
@@ -656,8 +656,6 @@ class ScrobbleUtils():
         params = {'method': 'user.getRecentTracks', 'user': lfm_name, 'limit': str(PAGE_SIZE), 'page': str(page), 'api_key': api_key}
         rjson  = await utl_m.lfm_request(bot, params, "ScrobbleUpdate", 30)
         if 'recenttracks' not in rjson:
-            if isinstance(rjson, dict) and rjson.get('error') in LFM_KEY_ERRORS:
-                raise LastfmKeyError(f"last.fm refused the API key (error {rjson.get('error')}: {rjson.get('message', '')})")
             if isinstance(rjson, dict) and rjson.get('error') in LFM_PERMANENT_ERRORS:
                 raise LastfmAccountError(ScrobbleUtils.account_error_text(lfm_name, rjson.get('error')))
             raise ValueError(f"unexpected last.fm response: {str(rjson)[:500]}")
@@ -781,3 +779,22 @@ class ScrobbleUtils():
                 utl_s.log(f"removed {before - after} duplicate scrobbles of {lfm_name}")
         utl_s.log(f"loaded scrobble data of {lfm_name} ({count} entries)")
         return count
+
+
+
+    #########################################################################################################
+    ##                                          artists of a user                                          ##
+    #########################################################################################################
+
+
+    def user_artists(lfm_name: str, since, limit: int = 0, until=None, names: bool = True) -> list[tuple]:
+        """(artist_key, artist name, plays) sorted by plays
+        names False: name None (the spellings read a row of nearly every play, slow for heavy users: use named for the artists shown)"""
+        conFm = utl_m.fm_connection()
+        times, params = ScrobbleUtils.time_condition(since, until)
+        query = f"SELECT artist_key, COUNT(*) FROM scrobbles WHERE lfm_name = ? AND artist_key != ''{times} GROUP BY artist_key ORDER BY COUNT(*) DESC" + (f" LIMIT {int(limit)}" if limit > 0 else "")
+        rows  = conFm.cursor().execute(query, [lfm_name] + params).fetchall()
+        if not names:
+            return [(str(k), None, utl_s.force_integer(c)) for k, c in rows]
+        spellings = utl_m.artist_spellings([row[0] for row in rows], [lfm_name])
+        return [(str(k), spellings.get(k, str(k)), utl_s.force_integer(c)) for k, c in rows]

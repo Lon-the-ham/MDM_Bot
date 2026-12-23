@@ -1,8 +1,9 @@
 from   discord.ext                   import commands
-from   cogs.utils.utl_checks         import ComCheckUtils           as utl_c
-from   cogs.music.fnc_info           import InfoFunctions           as fnc_info
-from   cogs.music.fnc_membertimeline import MemberTimelineFunctions as fnc_mt
+from   cogs.music.fnc_membertimeline import MemberTimelineFunctions as fnc_mtl
+from   cogs.music.fnc_metal_archives import MetalArchivesFunctions  as fnc_ma
+from   cogs.music.fnc_rym            import RymFunctions            as fnc_rym
 from   cogs.music.fnc_scrobble_info  import ScrobbleInfoFunctions   as fnc_si
+from   cogs.utils.utl_checks         import ComCheckUtils           as utl_c
 
 # COG FOR MUSIC INFO FROM WEBSITES (METAL ARCHIVES, RATEYOURMUSIC, MUSICBRAINZ, WIKIPEDIA) AND ARTIST INFO AND ALBUM COVERS (LAST.FM AND THE SCROBBLE DATABASE)
 # both scrapers can be switched off by the host (see <prefix>hostsetting), the member timeline needs Pillow
@@ -22,25 +23,25 @@ class Music_Info(commands.Cog):
 
 
     @commands.command(name='metal', aliases = ['metallum', 'ma', 'metalarchives'])
-    @commands.check(fnc_info.check_enabled)
+    @commands.check(fnc_ma.check_enabled)
     async def _metallum(self, ctx, *, args: str = ""):
         """Metal Archives info
 
         `<prefix>ma <band>` (without: your current artist), `<prefix>ma <band>; 2` or `; <country>` if there are several.
         """
-        await fnc_info.metal_archives(ctx, args)
+        await fnc_ma.metal_archives(ctx, args)
 
 
 
     @commands.command(name='membertimeline', aliases = ['mtl', 'lineup', 'bandtimeline'])
-    @commands.check(fnc_mt.check_enabled)
+    @commands.check(fnc_mtl.check_enabled)
     async def _membertimeline(self, ctx, *, args: str = ""):
         """Band member timeline
 
         `<prefix>mtl <band>` (without: your current artist): the line-up over time as an image.
         `--live` adds live musicians, `<prefix>mtl <band>; 2` picks one of several bands.
         """
-        await fnc_mt.member_timeline(ctx, args)
+        await fnc_mtl.member_timeline(ctx, args)
 
 
 
@@ -51,7 +52,7 @@ class Music_Info(commands.Cog):
 
         `<prefix>rym <artist>`, `<prefix>rym <artist> - <album>` or `<prefix>rym genre: <genre>` (without: your current album)
         """
-        await fnc_info.rate_your_music(ctx, args)
+        await fnc_rym.rate_your_music(ctx, args)
 
 
 

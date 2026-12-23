@@ -1,10 +1,10 @@
 import discord
 
-from cogs.admin.utl_moderation import ModerationUtils   as utl_mod
-from cogs.utils.utl_discord    import DiscordUtils         as utl_d
-from cogs.utils.utl_general    import GeneralUtils         as utl_g
-from cogs.utils.utl_simple     import SimpleUtils          as utl_s
-from cogs.utils.utl_trans      import TransformationUtils  as utl_t
+from cogs.admin.utl_moderation import ModerationUtils     as utl_mod
+from cogs.utils.utl_discord    import DiscordUtils        as utl_d
+from cogs.utils.utl_general    import GeneralUtils        as utl_g
+from cogs.utils.utl_simple     import SimpleUtils         as utl_s
+from cogs.utils.utl_trans      import TransformationUtils as utl_t
 
 
 

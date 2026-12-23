@@ -4,19 +4,20 @@ import discord
 import math
 import random
 
-from cogs.music.fnc_crowns         import CrownFunctions      as fnc_cr
-from cogs.music.fnc_scrobble_info  import ScrobbleInfoFunctions as fnc_si
-from cogs.music.fnc_whoknows       import WhoKnowsFunctions   as fnc_wk
-from cogs.music.utl_genres         import GenreUtils          as utl_ge
-from cogs.music.utl_music          import MusicUtils          as utl_m
-from cogs.music.utl_scrobbles      import ScrobbleUtils       as utl_sc
-from cogs.music.utl_scrobbles      import MIN_VALID_TIME
-from cogs.utils.utl_discord        import DiscordUtils        as utl_d
-from cogs.utils.utl_general        import GeneralUtils        as utl_g
-from cogs.utils.utl_pages          import PageUtils           as utl_p
-from cogs.utils.utl_simple         import SimpleUtils         as utl_s
-from cogs.utils.utl_trans          import TransformationUtils as utl_t
-from cogs.utils.utl_time           import DAY, TIMEFRAMES, TIMEFRAME_NAMES
+from cogs.music.utl_crowns     import CrownUtils          as utl_cr
+from cogs.music.utl_genre_data import GenreDataUtils      as utl_gd
+from cogs.music.utl_genres     import GenreUtils          as utl_ge
+from cogs.music.utl_music      import MusicUtils          as utl_m
+from cogs.music.utl_music_info import MusicInfoUtils      as utl_mi
+from cogs.music.utl_scrobbles  import ScrobbleUtils       as utl_sc
+from cogs.music.utl_scrobbles  import MIN_VALID_TIME
+from cogs.music.utl_targets    import TargetUtils         as utl_tg
+from cogs.utils.utl_discord    import DiscordUtils        as utl_d
+from cogs.utils.utl_general    import GeneralUtils        as utl_g
+from cogs.utils.utl_pages      import PageUtils           as utl_p
+from cogs.utils.utl_simple     import SimpleUtils         as utl_s
+from cogs.utils.utl_time       import DAY, TIMEFRAMES, TIMEFRAME_NAMES
+from cogs.utils.utl_trans      import TransformationUtils as utl_t
 
 # PERSONAL SCROBBLE STATISTICS: stats, overview, milestones, pace, streaks, taste comparison
 
@@ -37,9 +38,6 @@ TASTE_GENRE_MIN_SHARE    = 0.005 # a shared genre needs at least 0.5% of both us
 TASTE_GENRE_MIN_COVERAGE = 0.3   # below 30% tagged plays the overlap % isn't shown
 # two separate scales: (minimum overlap in %, wording), first match from the top
 # genres: wording in the genre page's description; genres are broad, so even different tastes share a good part of them
-# listening time (`minutes` of the genre wheel and the listening clock, the overview's listening time)
-UNKNOWN_LENGTH = 180 # seconds a scrobble counts with `minutes` if its track length isn't known (3 minutes)
-MINUTE_WORDS   = ["minutes", "minute", "mins", "min", "duration", "length", "listeningtime"]
 GENRE_COMPATIBILITY      = [(80, "practically twins"), (60, "very similar"), (40, "similar"), (25, "some common ground"), (10, "different"), (0, "worlds apart")]
 # artists: footer of the artist page, for the play-weighted artist overlap, which stays far lower than the genre overlap
 # (artists are much finer than genres: a few shared favourites already make a high overlap; not yet checked on real users)
@@ -172,7 +170,7 @@ class UserStatsFunctions():
         if data["top"] is not None:
             text += f"\ntop artist: **{UserStatsFunctions.name(data['top'][0])}** ({data['top'][1]:,} plays)"
         if ctx.guild is not None:
-            crowns = sum(1 for c in await asyncio.to_thread(fnc_cr.server_crowns, ctx.guild.id) if c[2].lower() == lfm_name.lower())
+            crowns = sum(1 for c in await asyncio.to_thread(utl_cr.server_crowns, ctx.guild.id) if c[2].lower() == lfm_name.lower())
             text += f"\ncrowns on this server: {crowns} {utl_g.emoji('crown')}"
 
         embed = discord.Embed(description=text, color=member.colour)
@@ -187,39 +185,6 @@ class UserStatsFunctions():
 
 
 
-    def track_lengths(curFm, artist_keys: list[str]) -> tuple[dict, dict]:
-        """track lengths in seconds from info_tracks: ({(artist_key, album_key, track_key): seconds}, {(artist_key, track_key): seconds} of any album)
-        of each row the first length found of spotify, MusicBrainz, last.fm, rym"""
-        exact, loose = {}, {}
-        for i in range(0, len(artist_keys), 500):
-            chunk = artist_keys[i:i+500]
-            rows  = curFm.execute(f"""SELECT artist_key, album_key, track_key, spotify_duration_ms, mb_duration_sec, lfm_duration_sec, rym_duration_sec FROM info_tracks
-                                      WHERE track_key != '' AND artist_key IN ({','.join('?' for _ in chunk)})""", chunk).fetchall()
-            for artist_key, album_key, track_key, spotify_ms, mb, lfm, rym in rows:
-                seconds = next((s for s in [utl_s.force_integer(spotify_ms) / 1000, utl_s.force_integer(mb), utl_s.force_integer(lfm), utl_s.force_integer(rym)] if s > 0), 0)
-                if seconds:
-                    exact.setdefault((artist_key, album_key, track_key), seconds)
-                    loose.setdefault((artist_key, track_key), seconds)
-        return exact, loose
-
-
-
-    def length_of(lengths: tuple[dict, dict], artist_key, album_key, track_key):
-        """seconds of a track from track_lengths' (exact, loose): of its album, else of any album, 0 if not known"""
-        exact, loose = lengths
-        return exact.get((artist_key, album_key, track_key)) or loose.get((artist_key, track_key), 0)
-
-
-
-    def listening_text(minutes: float) -> str:
-        """listening time in minutes as '45 min', '6.5 h', '1,234 h'"""
-        if minutes < 60:
-            return f"{round(minutes)} min"
-        hours = minutes / 60
-        return f"{hours:.1f} h" if hours < 10 else f"{round(hours):,} h"
-
-
-
     def overview_fetch(lfm_name: str, start: int) -> dict:
         """UTC day start -> {"plays", "seconds", "estimated", "artist", "album", "track", "genres"} for each day since start with scrobbles
         seconds: listening time from the track lengths, plays without a known length count with the day's average length (estimated: how many),
@@ -228,13 +193,13 @@ class UserStatsFunctions():
         curFm = conFm.cursor()
         rows  = curFm.execute("""SELECT utc_time, artist_key, album_key, track_key, album_full, track_full FROM scrobbles
                                  WHERE lfm_name = ? AND utc_time >= ? AND artist_key != ''""", (lfm_name, start)).fetchall()
-        lengths = UserStatsFunctions.track_lengths(curFm, list({str(row[1]) for row in rows}))
+        lengths = utl_mi.track_lengths(curFm, list({str(row[1]) for row in rows}))
         days = {}
         for utc_time, artist_key, album_key, track_key, album_full, track_full in rows:
             utc_time = utl_s.force_integer(utc_time)
             day      = days.setdefault(start + (utc_time - start) // DAY * DAY, {"plays": 0, "known": 0, "seconds": 0, "artists": {}, "albums": {}, "tracks": {}})
             day["plays"] += 1
-            seconds = UserStatsFunctions.length_of(lengths, artist_key, album_key, track_key)
+            seconds = utl_mi.length_of(lengths, artist_key, album_key, track_key)
             if seconds:
                 day["known"]   += 1
                 day["seconds"] += seconds
@@ -246,7 +211,7 @@ class UserStatsFunctions():
 
         artist_keys = list({key for day in days.values() for key in day["artists"]})
         names = utl_m.artist_spellings(artist_keys, [lfm_name])
-        tags  = fnc_si.artist_genre_sources(artist_keys, names)
+        tags  = utl_gd.artist_genre_sources(artist_keys, names)
         result = {}
         for day_start, day in days.items():
             entry = {"plays": day["plays"], "estimated": day["plays"] - day["known"],
@@ -349,7 +314,7 @@ class UserStatsFunctions():
         async with ctx.typing():
             item = await asyncio.to_thread(UserStatsFunctions.nth_scrobble, lfm_name, index)
             artist, album, track, uts = [str(x or "") for x in item[:3]] + [utl_s.force_integer(item[3])]
-            cover, _ = await fnc_wk.album_cover(ctx, artist, album, track)
+            cover, _ = await utl_tg.album_cover(ctx, artist, album, track)
             cover = utl_m.thumbnail_cover(artist, album, cover)
 
         text = f"**{utl_t.clean_text_escape_markdown(track)}**\nby {utl_t.clean_text_escape_markdown(artist)}"
@@ -479,7 +444,7 @@ class UserStatsFunctions():
                 await UserStatsFunctions.no_scrobbles(ctx, member)
                 return
             artist, album, track, artist_count, album_count, track_count, start = result
-            cover, _ = await fnc_wk.album_cover(ctx, artist, album, track)
+            cover, _ = await utl_tg.album_cover(ctx, artist, album, track)
             cover = utl_m.thumbnail_cover(artist, album, cover)
 
         text = f"`Artist:` {UserStatsFunctions.name(artist)} - *{artist_count} play{'s' if artist_count != 1 else ''}*"
@@ -593,7 +558,7 @@ class UserStatsFunctions():
     def top_artists(lfm_name: str, number: int, since=None, until=None) -> dict:
         """artist_key -> (plays, None), optionally only of scrobbles after since and up to until
         (no spellings: they read a row of nearly every play, the comparison looks up only the names it shows)"""
-        return {key: (plays, name) for key, name, plays in fnc_si.user_artists(lfm_name, since, number, until, False)}
+        return {key: (plays, name) for key, name, plays in utl_sc.user_artists(lfm_name, since, number, until, False)}
 
 
 
@@ -608,7 +573,7 @@ class UserStatsFunctions():
     def taste_genres_fetch(top1: dict, top2: dict) -> tuple:
         """genre shares of both users (results of user_genre_shares) from the tags of their top artists
         (the same tag sources for both, like the genre command: rym, musicbrainz, spotify and last.fm, merged by trust)"""
-        tags = fnc_si.artist_genre_sources(list(dict.fromkeys(list(top1) + list(top2))))
+        tags = utl_gd.artist_genre_sources(list(dict.fromkeys(list(top1) + list(top2))))
         return tuple(utl_ge.user_genre_shares({key: plays for key, (plays, _) in top.items()}, tags) for top in (top1, top2))
 
 
@@ -706,7 +671,7 @@ class UserStatsFunctions():
                     genre_mode = True
                     continue
                 if option not in TASTE_ARGS and (arg[2:].lower() in TIMEFRAMES or (len(option) == 4 and option.isdecimal())): # --y, --month, --2024 (but --h, --q, --a are the means)
-                    found = fnc_si.parse_genre_args([arg])
+                    found = utl_gd.parse_genre_args([arg])
                     if found[2]:
                         since, until, time_text = found[:3]
                         continue
@@ -795,7 +760,7 @@ class UserStatsFunctions():
         # (top1 and top2 hold at most TASTE_MAX_ARTISTS artists each; the share in common is of the longer list)
         compared = f"{len(top1)}/{len(top2)}" if len(top1) != len(top2) else str(len(top1))
         matching = UserStatsFunctions.percent_down(len(overlap) / max(len(top1), len(top2), 1))
-        weighted = UserStatsFunctions.percent_down(utl_ge.genre_overlap(shares1, shares2)) # (weighted_artist_overlap with the shares already at hand)
+        weighted = UserStatsFunctions.percent_down(utl_ge.genre_overlap(shares1, shares2)) # (sum of the smaller share per shared artist)
         text = (f"**{utl_t.clean_text_escape_markdown(name1)}** and **{utl_t.clean_text_escape_markdown(name2)}**\nhave a {weighted}% overlap of their artist plays "
                 f"({matching}% of their Top {compared} artists in common).\n")
 
@@ -828,13 +793,6 @@ class UserStatsFunctions():
         """artist_key -> share of the user's plays of these (top) artists, adding up to 1 (empty without plays)"""
         total = sum(plays for plays, _ in top.values())
         return {key: plays / total for key, (plays, _) in top.items()} if total else {}
-
-
-
-    def weighted_artist_overlap(top1: dict, top2: dict) -> float:
-        """sum of the smaller share per shared artist (artist_shares): 1 for the same artists with the same play shares, 0 for no artist in common
-        (the same math as the genre overlap: utl_genres.genre_overlap)"""
-        return utl_ge.genre_overlap(UserStatsFunctions.artist_shares(top1), UserStatsFunctions.artist_shares(top2))
 
 
 

@@ -66,6 +66,7 @@ SPOTIFY           = {}      # the spotify client, created on first use
 FM_DB             = 'databases/music/fm.db'
 INFO_CHANGES      = {"artist tags": 0} # counts saves of artist tags or names in info_artists since start (the genre tag index is rebuilt when it changes)
 FM_TIMEOUT        = 30      # seconds a connection to fm.db waits for another write (in WAL mode, set on start, reading doesn't block writing)
+NAME_CHUNK        = 500     # last.fm names or artist keys per query (sqlite variable limit)
 
 
 
@@ -472,9 +473,8 @@ class MusicUtils():
         conFm = MusicUtils.fm_connection()
         curFm = conFm.cursor()
         best  = {}
-        for i in range(0, len(keys), 500):
-            chunk = keys[i:i+500]
-            rows  = curFm.execute(f"SELECT artist_key, artist_full, COUNT(*) FROM scrobbles WHERE lfm_name IN ({','.join('?' for _ in names)}) AND artist_key IN ({','.join('?' for _ in chunk)}) GROUP BY artist_key, artist_full", names + chunk).fetchall()
+        for placeholders, chunk in MusicUtils.name_chunks(keys):
+            rows  = curFm.execute(f"SELECT artist_key, artist_full, COUNT(*) FROM scrobbles WHERE lfm_name IN ({','.join('?' for _ in names)}) AND artist_key IN ({placeholders}) GROUP BY artist_key, artist_full", names + chunk).fetchall()
             for key, full, count in rows:
                 if key not in best or count > best[key][1]:
                     best[key] = (str(full or ""), count)
@@ -837,3 +837,28 @@ class MusicUtils():
         if "client" not in SPOTIFY:
             SPOTIFY["client"] = spotipy.Spotify(auth_manager=SpotifyClientCredentials(client_id=client_id, client_secret=client_secret))
         return SPOTIFY["client"]
+
+
+
+    #########################################################################################################
+    ##                                 artists and last.fm names in queries                                ##
+    #########################################################################################################
+
+
+    def stored_artist_names(artist_keys: list[str]) -> dict:
+        """artist_key -> name stored in info_artists (artists without a stored name left out)"""
+        curFm  = MusicUtils.fm_connection().cursor()
+        result = {}
+        for placeholders, chunk in MusicUtils.name_chunks(artist_keys):
+            for key, name in curFm.execute(f"SELECT artist_key, artist_full FROM info_artists WHERE artist_key IN ({placeholders}) ORDER BY ambiguity_id", chunk).fetchall():
+                if name and str(name).strip():
+                    result.setdefault(str(key), str(name))
+        return result
+
+
+
+    def name_chunks(names: list[str]):
+        """(placeholders, names) in chunks of NAME_CHUNK names (last.fm names or artist keys), for queries with all of them as variables (sqlite variable limit)"""
+        for i in range(0, len(names), NAME_CHUNK):
+            chunk = list(names[i:i+NAME_CHUNK])
+            yield ','.join('?' for _ in chunk), chunk

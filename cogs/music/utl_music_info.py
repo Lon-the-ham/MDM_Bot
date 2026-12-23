@@ -2,11 +2,11 @@ import asyncio
 import json
 import os
 
-from cogs.music.utl_genres  import GenreUtils   as utl_ge
+from cogs.music.utl_genres   import GenreUtils    as utl_ge
 from cogs.music.utl_metallum import MetallumUtils as utl_ma
-from cogs.music.utl_music   import MusicUtils   as utl_m
-from cogs.utils.utl_general import GeneralUtils as utl_g
-from cogs.utils.utl_simple  import SimpleUtils  as utl_s
+from cogs.music.utl_music    import MusicUtils    as utl_m
+from cogs.utils.utl_general  import GeneralUtils  as utl_g
+from cogs.utils.utl_simple   import SimpleUtils   as utl_s
 
 # ARTIST AND ALBUM INFO BY NAME (last.fm, MusicBrainz, Spotify): used by np, whoknows, the charts, the scrobble info and the automatic music info fetch
 # every completed lookup saves its update times, also if nothing was found (then it counts as tried), the values only if something was found (earlier ones stay),
@@ -32,6 +32,10 @@ ALBUM_TIMES  = {"lastfm": ["lfm_cover_updated", "lfm_tags_updated"], "musicbrain
 # track lengths in info_tracks, saved with the track lists of the album lookups (column, factor from seconds)
 TRACK_LENGTH_COLUMNS = {"lastfm": ("lfm_duration_sec", 1), "musicbrainz": ("mb_duration_sec", 1), "spotify": ("spotify_duration_ms", 1000)}
 TRACK_LENGTH_MAX     = 3 * 60 * 60 # longer 'tracks' (whole concerts, mixes, errors) aren't saved
+
+# listening time (`minutes` of the genre wheel and the listening clock, the overview's listening time)
+UNKNOWN_LENGTH = 180 # seconds a scrobble counts with `minutes` if its track length isn't known (3 minutes)
+MINUTE_WORDS   = ["minutes", "minute", "mins", "min", "duration", "length", "listeningtime"]
 
 
 
@@ -65,6 +69,14 @@ class MusicInfoUtils():
 
 
 
+    def add_track_row(curFm, keys: tuple, names: tuple) -> None:
+        """creates the info_tracks row of (artist key, album key, track key) with the names (artist, album, track) if there is none
+        (one statement: two saves at the same time can't both create the row)"""
+        curFm.execute("""INSERT INTO info_tracks (artist_key, album_key, track_key, ambiguity_id, album_extra, track_extra, artist_full, album_full, track_full)
+                         SELECT ?, ?, ?, 0, '', '', ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM info_tracks WHERE artist_key = ? AND album_key = ? AND track_key = ?)""", keys + names + keys)
+
+
+
     def save_track_lengths(artist_full: str, album_full: str, tracks: list[tuple], service: str, artist_key: str = None, album_key: str = None) -> None:
         """saves the lengths of an album's tracks [(track name, seconds)] found by a service in info_tracks (one row per album and track),
         and the album's marker row (track_key ''), which shows that its track list was looked up (also if nothing was found)"""
@@ -80,10 +92,7 @@ class MusicInfoUtils():
                 track_key = utl_m.track_key(track_full) if track_full else ""
                 if track_full and (not track_key or not 0 < seconds <= TRACK_LENGTH_MAX):
                     continue
-                # (one statement: two saves at the same time can't both create the row)
-                curFm.execute("""INSERT INTO info_tracks (artist_key, album_key, track_key, ambiguity_id, album_extra, track_extra, artist_full, album_full, track_full)
-                                 SELECT ?, ?, ?, 0, '', '', ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM info_tracks WHERE artist_key = ? AND album_key = ? AND track_key = ?)""",
-                              (artist_key, album_key, track_key, artist_full, album_full, track_full, artist_key, album_key, track_key))
+                MusicInfoUtils.add_track_row(curFm, (artist_key, album_key, track_key), (artist_full, album_full, track_full))
                 if track_key:
                     curFm.execute(f"UPDATE info_tracks SET {column} = ? WHERE artist_key = ? AND album_key = ? AND track_key = ?", (round(seconds * factor), artist_key, album_key, track_key))
             conFm.commit()
@@ -114,9 +123,7 @@ class MusicInfoUtils():
             if row is not None and row[0] == value:
                 return False
             if row is None:
-                curFm.execute("""INSERT INTO info_tracks (artist_key, album_key, track_key, ambiguity_id, album_extra, track_extra, artist_full, album_full, track_full)
-                                 SELECT ?, ?, ?, 0, '', '', ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM info_tracks WHERE artist_key = ? AND album_key = ? AND track_key = ?)""",
-                              (artist_key, album_key, track_key, utl_m.first_artist(artist_full), album_full or "", track_full, artist_key, album_key, track_key))
+                MusicInfoUtils.add_track_row(curFm, (artist_key, album_key, track_key), (utl_m.first_artist(artist_full), album_full or "", track_full))
             curFm.execute(f"UPDATE info_tracks SET {column} = ? WHERE artist_key = ? AND album_key = ? AND track_key = ?", (value, artist_key, album_key, track_key))
             conFm.commit()
             return True
@@ -489,3 +496,40 @@ class MusicInfoUtils():
                 return match # (no marker: tried again later)
         MusicInfoUtils.save_track_lengths(artist_full, album_full, tracks, "spotify", artist_key, album_key)
         return match or None
+
+
+
+    #########################################################################################################
+    ##                                    track lengths, listening time                                    ##
+    #########################################################################################################
+
+
+    def track_lengths(curFm, artist_keys: list[str]) -> tuple[dict, dict]:
+        """track lengths in seconds from info_tracks: ({(artist_key, album_key, track_key): seconds}, {(artist_key, track_key): seconds} of any album)
+        of each row the first length found of spotify, MusicBrainz, last.fm, rym"""
+        exact, loose = {}, {}
+        for placeholders, chunk in utl_m.name_chunks(artist_keys):
+            rows  = curFm.execute(f"""SELECT artist_key, album_key, track_key, spotify_duration_ms, mb_duration_sec, lfm_duration_sec, rym_duration_sec FROM info_tracks
+                                      WHERE track_key != '' AND artist_key IN ({placeholders})""", chunk).fetchall()
+            for artist_key, album_key, track_key, spotify_ms, mb, lfm, rym in rows:
+                seconds = next((s for s in [utl_s.force_integer(spotify_ms) / 1000, utl_s.force_integer(mb), utl_s.force_integer(lfm), utl_s.force_integer(rym)] if s > 0), 0)
+                if seconds:
+                    exact.setdefault((artist_key, album_key, track_key), seconds)
+                    loose.setdefault((artist_key, track_key), seconds)
+        return exact, loose
+
+
+
+    def length_of(lengths: tuple[dict, dict], artist_key, album_key, track_key):
+        """seconds of a track from track_lengths' (exact, loose): of its album, else of any album, 0 if not known"""
+        exact, loose = lengths
+        return exact.get((artist_key, album_key, track_key)) or loose.get((artist_key, track_key), 0)
+
+
+
+    def listening_text(minutes: float) -> str:
+        """listening time in minutes as '45 min', '6.5 h', '1,234 h'"""
+        if minutes < 60:
+            return f"{round(minutes)} min"
+        hours = minutes / 60
+        return f"{hours:.1f} h" if hours < 10 else f"{round(hours):,} h"

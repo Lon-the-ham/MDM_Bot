@@ -2,16 +2,16 @@ import asyncio
 import datetime
 import discord
 
-from cogs.music.fnc_genrewheel     import GenreWheelFunctions   as fnc_gw
-from cogs.music.fnc_noodles        import NoodleFunctions       as fnc_nd
-from cogs.music.fnc_scrobble_stats import StatsFunctions        as fnc_st
+from cogs.music.fnc_genrewheel     import GenreWheelFunctions as fnc_gw
+from cogs.music.fnc_scrobble_stats import StatsFunctions      as fnc_st
+from cogs.music.utl_genre_data     import GenreDataUtils      as utl_gd
 from cogs.music.utl_genres         import DEFAULT_ENTITY_MODE
-from cogs.music.utl_music          import MusicUtils            as utl_m
-from cogs.music.utl_scrobbles      import ScrobbleUtils         as utl_sc
-from cogs.utils.utl_general        import GeneralUtils          as utl_g
-from cogs.utils.utl_pages          import PageUtils             as utl_p
-from cogs.utils.utl_simple         import SimpleUtils           as utl_s
-from cogs.utils.utl_trans          import TransformationUtils   as utl_t
+from cogs.music.utl_music          import MusicUtils          as utl_m
+from cogs.music.utl_scrobbles      import ScrobbleUtils       as utl_sc
+from cogs.utils.utl_general        import GeneralUtils        as utl_g
+from cogs.utils.utl_pages          import PageUtils           as utl_p
+from cogs.utils.utl_simple         import SimpleUtils         as utl_s
+from cogs.utils.utl_trans          import TransformationUtils as utl_t
 
 # YEAR IN REVIEW: a user's top genres, artists, albums and tracks of a calendar year, with rank arrows compared to the year before
 # page 1: genres and artists, page 2: albums and tracks, each page with the biggest rises and drops of its two lists
@@ -172,7 +172,7 @@ class YearReviewFunctions():
             await ctx.send(error)
             return
         async with ctx.typing():
-            sources = await asyncio.to_thread(fnc_nd.user_sources, member.id)
+            sources = await asyncio.to_thread(utl_gd.user_sources, member.id)
             data    = await asyncio.to_thread(YearReviewFunctions.review_data, lfm_name, year, sources, now)
         if not data["scrobbles"][0]:
             await ctx.send(f"No scrobbles of {discord.utils.escape_markdown(member.display_name)} in {year}. {utl_g.emoji('disappointed')}")

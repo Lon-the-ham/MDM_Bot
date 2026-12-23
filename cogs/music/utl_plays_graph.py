@@ -2,6 +2,7 @@ import calendar
 import io
 import time
 
+from cogs.music.utl_visuals import SURFACE, TEXT, TEXT_2
 from cogs.utils.utl_fonts import FontStack
 from cogs.utils.utl_time  import DAY, WEEKDAYS
 from cogs.utils.utl_time  import TimeUtils as utl_tm
@@ -210,9 +211,6 @@ PLOT_H     = 300
 MAX_BAR    = 24
 SEGMENT_GAP = 2
 
-SURFACE    = (0x19, 0x19, 0x19)
-TEXT       = (0xef, 0xef, 0xef)
-TEXT_2     = (0x9c, 0x9c, 0x9c)
 GRID       = (0x30, 0x30, 0x30)
 BASELINE   = (0x47, 0x47, 0x47)
 OTHERS     = (0x6e, 0x6e, 0x6e)

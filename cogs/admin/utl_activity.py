@@ -2,7 +2,9 @@ import discord
 import sqlite3
 
 from pathlib import Path
-from cogs.utils.utl_simple import SimpleUtils as utl_s
+from cogs.utils.utl_discord import DiscordUtils as utl_d
+from cogs.utils.utl_general import GeneralUtils as utl_g
+from cogs.utils.utl_simple  import SimpleUtils  as utl_s
 
 # WHICH INSTANCE IS ACTIVE: activation markers in the activity thread
 # the instance that becomes active (switch) posts "`ACTIVE INSTANCE` <n>", switch off posts "`ACTIVE INSTANCE` none"
@@ -91,16 +93,10 @@ class ActivityUtils():
     #########################################################################################################
 
 
-    async def bot_channel(bot):
-        """the bot channel (bot_channel_id in .env), fetched if it isn't cached"""
-        return bot.get_channel(bot.bot_channel_id) or await bot.fetch_channel(bot.bot_channel_id)
-
-
-
     async def get_thread(bot, create: bool = True):
         """the activity thread: the bot channel itself if it is a thread, otherwise the thread in it (created if necessary and create is True)
         several matching threads (e.g. created by two instances at once): the oldest one, so all instances use the same"""
-        channel = await ActivityUtils.bot_channel(bot)
+        channel = await utl_d.bot_channel(bot)
         if isinstance(channel, discord.Thread):
             ActivityUtils.store_thread_id(channel.id)
             return channel
@@ -207,8 +203,6 @@ class ActivityUtils():
         """gives (or removes) this instance the bot display role on every moderated server with the bot display switch on
         when assigning, the role is also removed from the other instances (an instance that is offline during a switch can't remove it itself)
         errors are reported per server (botspam channel), not raised"""
-        from cogs.utils.utl_discord import DiscordUtils as utl_d # here, so the reboot messenger doesn't need them
-        from cogs.utils.utl_general import GeneralUtils as utl_g
         other_ids = [i for i in await ActivityUtils.known_instance_ids(bot) if i != bot.user.id] if assign else []
         for server in bot.guilds:
             if not bot.is_moderated_server(server.id) or not utl_g.functionality_enabled(server.id, "bot display"):
@@ -251,11 +245,10 @@ class ActivityUtils():
             thread = await ActivityUtils.get_thread(bot, create=False)
             if thread is None or not await ActivityUtils.superseded(thread, bot.user.id):
                 return False
-            from cogs.utils.prc_bootload import BootLoadFunctions as blf # here, as prc_bootload imports this module
             ActivityUtils.set_activity(bot, False)
             await ActivityUtils.set_botrole(bot, False)
-            await blf.set_discord_status(bot)
-            channel = await ActivityUtils.bot_channel(bot)
+            await utl_d.set_discord_status(bot)
+            channel = await utl_d.bot_channel(bot)
             await channel.send("(set inactive: another instance was activated while this one was offline, its changes since then were not synchronised)")
             utl_s.debug("> set inactive: another instance is active")
             return True
@@ -280,8 +273,6 @@ class ActivityUtils():
         except Exception as e:
             utl_s.debug(f"> error while checking activation marker: {e}")
 
-        from cogs.utils.utl_discord import DiscordUtils as utl_d # here, so the reboot messenger doesn't need it
-        from cogs.utils.utl_general import GeneralUtils as utl_g
         try:
             if not utl_g.functionality_enabled(bot.main_guild_id, "bot display"):
                 return
@@ -294,7 +285,7 @@ class ActivityUtils():
                 return
             ActivityUtils.set_activity(bot, False)
             try:
-                channel = await ActivityUtils.bot_channel(bot)
+                channel = await utl_d.bot_channel(bot)
                 await channel.send('(set inactive)')
             except Exception as e:
                 utl_s.debug(f"> failed to send inactivity setting message: {e}")

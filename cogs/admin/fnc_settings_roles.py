@@ -2,11 +2,12 @@ import asyncio
 import discord
 import sqlite3
 
-from cogs.roles.utl_roles     import RoleUtils            as utl_r
-from cogs.utils.utl_discord   import DiscordUtils         as utl_d
-from cogs.utils.utl_general   import GeneralUtils         as utl_g
-from cogs.utils.utl_simple    import SimpleUtils          as utl_s
-from cogs.utils.utl_trans     import TransformationUtils  as utl_t
+from cogs.admin.utl_moderation import PROTECTION_ACTIONS
+from cogs.roles.utl_roles      import RoleUtils           as utl_r
+from cogs.utils.utl_discord    import DiscordUtils        as utl_d
+from cogs.utils.utl_general    import GeneralUtils        as utl_g
+from cogs.utils.utl_simple     import SimpleUtils         as utl_s
+from cogs.utils.utl_trans      import TransformationUtils as utl_t
 
 
 
@@ -71,14 +72,11 @@ class SettingsRoleFunctions():
 
     async def ask_buttontype(ctx, category: str):
         """asks user whether new reaction role category is free or radiobutton, None if cancelled"""
-        def check(m):
-            return m.author == ctx.author and m.channel == ctx.channel
-
         info = "\n\nFree categories allow users to select as many roles from the category as they want.\nRadiobutton categories allow only a maximum of 1 role of that category, i.e. recommended for name colour roles."
         await ctx.send(f"A category called `{category}` is not yet in the reaction role settings.\nTo configure it as `free` type `F`, to configure it as `radiobutton` type `R`. To leave and cancel this setting type anything else.{info}")
         try:
             async with ctx.typing():
-                response = await ctx.bot.wait_for('message', check=check, timeout=30.0)
+                response = await ctx.bot.wait_for('message', check=utl_d.answer_check(ctx), timeout=30.0)
         except asyncio.TimeoutError:
             await ctx.send("Action timed out.")
             return None
@@ -462,7 +460,7 @@ class SettingsRoleFunctions():
             await ctx.send(f"No valid user or role argument.\nUse `{ctx.bot.prfx}help set protection` to get more info.")
             return
 
-        actions = [action for action in ["ban", "kick", "mute"] if action in options] or ["ban", "kick", "mute"]
+        actions = [action for action in PROTECTION_ACTIONS if action in options] or PROTECTION_ACTIONS
         level   = 2
         for option in options:
             if option == "soft":
@@ -477,7 +475,7 @@ class SettingsRoleFunctions():
 
         for id_type, obj in targets:
             found = curS.execute("SELECT ban, kick, mute FROM protections WHERE id_type = ? AND obj_id = ?", (id_type, obj.id)).fetchone()
-            current = {"ban": 0, "kick": 0, "mute": 0} if found is None else {"ban": utl_s.force_integer(found[0]), "kick": utl_s.force_integer(found[1]), "mute": utl_s.force_integer(found[2])}
+            current = {action: utl_s.force_integer(value) for action, value in zip(PROTECTION_ACTIONS, found or (0, 0, 0))}
             for action in actions:
                 current[action] = level
 
@@ -487,7 +485,7 @@ class SettingsRoleFunctions():
                 continue
             curS.execute("INSERT INTO protections VALUES (?, ?, ?, ?, ?, ?)", (id_type, str(obj.name), obj.id, current["ban"], current["kick"], current["mute"]))
 
-            parts = [(f"`{PROTECTION_LEVELS[current[action]]}` {action} protection" if current[action] > 0 else f"no {action} protection") for action in ["ban", "kick", "mute"]]
+            parts = [(f"`{PROTECTION_LEVELS[current[action]]}` {action} protection" if current[action] > 0 else f"no {action} protection") for action in PROTECTION_ACTIONS]
             messages.append(f"{obj.mention} now has {', '.join(parts)}.")
 
         conS.commit()

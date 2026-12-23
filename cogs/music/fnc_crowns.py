@@ -1,15 +1,15 @@
 import asyncio
 import discord
-import os
 import sqlite3
 
-from cogs.music.fnc_whoknows   import CROWN_MIN_PLAYS
-from cogs.music.utl_music      import MusicUtils          as utl_m
-from cogs.music.utl_scrobbles  import ScrobbleUtils       as utl_sc
-from cogs.utils.utl_discord    import DiscordUtils        as utl_d
-from cogs.utils.utl_general    import GeneralUtils        as utl_g
-from cogs.utils.utl_simple     import SimpleUtils         as utl_s
-from cogs.utils.utl_trans      import TransformationUtils as utl_t
+from cogs.music.utl_crowns    import CrownUtils          as utl_cr
+from cogs.music.utl_crowns    import CROWN_MIN_PLAYS
+from cogs.music.utl_music     import MusicUtils          as utl_m
+from cogs.music.utl_scrobbles import ScrobbleUtils       as utl_sc
+from cogs.utils.utl_discord   import DiscordUtils        as utl_d
+from cogs.utils.utl_general   import GeneralUtils        as utl_g
+from cogs.utils.utl_simple    import SimpleUtils         as utl_s
+from cogs.utils.utl_trans     import TransformationUtils as utl_t
 
 # CROWN LISTS AND MODERATION
 # crowns are per server, user statuses (crown/wk/scrobble bans) are bot-wide in userdata.db -> lastfm.details
@@ -30,89 +30,9 @@ class CrownFunctions():
     #########################################################################################################
 
 
-    def server_ids_with_crowns() -> list[int]:
-        """IDs of all server folders with a community database"""
-        result = []
-        for name in os.listdir("databases"):
-            if name.isdigit() and os.path.isfile(f"databases/{name}/community.db"):
-                result.append(int(name))
-        return result
-
-
-
     def eligible_members(server) -> dict:
         """lfm_name -> member of server members who can hold crowns"""
         return utl_m.server_lfm_members(server, ["wk_banned", "crown_banned"])
-
-
-
-    def server_crowns(server_id: int) -> list[tuple]:
-        """(artist_full, artist_key, holder, discord name, playcount) of all crowns of a server"""
-        conC = sqlite3.connect(f'databases/{server_id}/community.db')
-        curC = conC.cursor()
-        return [(str(a or ""), str(k or ""), str(h or ""), str(d or ""), utl_s.force_integer(p)) for a, k, h, d, p in curC.execute("SELECT artist_full, artist_key, crown_holder, discord_name, playcount FROM scrobble_crowns").fetchall()]
-
-
-
-    def remove_crowns_of(lfm_name: str) -> int:
-        """removes the crowns of a last.fm user on all servers, returns number of removed crowns"""
-        removed = 0
-        for server_id in CrownFunctions.server_ids_with_crowns():
-            try:
-                conC = sqlite3.connect(f'databases/{server_id}/community.db')
-                curC = conC.cursor()
-                curC.execute("DELETE FROM scrobble_crowns WHERE UPPER(crown_holder) = ?", (lfm_name.upper(),))
-                conC.commit()
-                if curC.rowcount > 0:
-                    removed += curC.rowcount
-            except Exception as e:
-                utl_s.debug(f"Error while removing crowns of {lfm_name} on server {server_id}: {e}")
-        return removed
-
-
-
-    def move_crowns(old_name: str, new_name: str) -> int:
-        """gives the crowns of a last.fm user on all servers to another last.fm name (e.g. a renamed account), returns number of moved crowns"""
-        moved = 0
-        for server_id in CrownFunctions.server_ids_with_crowns():
-            try:
-                conC = sqlite3.connect(f'databases/{server_id}/community.db')
-                curC = conC.cursor()
-                curC.execute("UPDATE scrobble_crowns SET crown_holder = ? WHERE UPPER(crown_holder) = ?", (new_name, old_name.upper()))
-                conC.commit()
-                moved += max(curC.rowcount, 0)
-            except Exception as e:
-                utl_s.debug(f"Error while moving crowns of {old_name} to {new_name} on server {server_id}: {e}")
-        return moved
-
-
-
-    def clean_up_crowns() -> int:
-        """recalculates the artist keys of all crowns (e.g. after alias changes) and keeps only the highest crown per artist, returns number of changed rows"""
-        aliases = utl_sc.artist_alias_dict()
-        changed = 0
-        for server_id in CrownFunctions.server_ids_with_crowns():
-            try:
-                crowns  = CrownFunctions.server_crowns(server_id)
-                best    = {}
-                rekeyed = 0
-                for artist_full, artist_key, holder, discord_name, playcount in crowns:
-                    key = utl_m.compact_name(artist_full, "artist") if artist_full else artist_key
-                    key = aliases.get(key, key)
-                    rekeyed += key != artist_key
-                    if key not in best or playcount > best[key][4]:
-                        best[key] = (artist_full, key, holder, discord_name, playcount)
-                if rekeyed == 0 and len(best) == len(crowns):
-                    continue
-                conC = sqlite3.connect(f'databases/{server_id}/community.db')
-                curC = conC.cursor()
-                curC.execute("DELETE FROM scrobble_crowns")
-                curC.executemany("INSERT INTO scrobble_crowns VALUES (?,?,?,?,?,'')", list(best.values()))
-                conC.commit()
-                changed += rekeyed + len(crowns) - len(best)
-            except Exception as e:
-                utl_s.debug(f"Error while cleaning up crowns of server {server_id}: {e}")
-        return changed
 
 
 
@@ -146,7 +66,7 @@ class CrownFunctions():
             return
         lfm_name = account[0]
 
-        crowns = [c for c in await asyncio.to_thread(CrownFunctions.server_crowns, ctx.guild.id) if c[2].lower() == lfm_name.lower()]
+        crowns = [c for c in await asyncio.to_thread(utl_cr.server_crowns, ctx.guild.id) if c[2].lower() == lfm_name.lower()]
         crowns.sort(key=lambda c: c[4], reverse=True)
         lines  = [f"`{i}.` {utl_t.clean_text_escape_markdown(c[0].strip()[:100])} - **{c[4]}** plays" for i, c in enumerate(crowns, start=1)]
         if not lines:
@@ -160,7 +80,7 @@ class CrownFunctions():
         members = CrownFunctions.eligible_members(ctx.guild)
         lower   = {name.lower(): name for name in members}
         counts  = {}
-        for _, _, holder, _, _ in await asyncio.to_thread(CrownFunctions.server_crowns, ctx.guild.id):
+        for _, _, holder, _, _ in await asyncio.to_thread(utl_cr.server_crowns, ctx.guild.id):
             name = lower.get(holder.lower())
             if name is not None:
                 counts[name] = counts.get(name, 0) + 1
@@ -200,7 +120,7 @@ class CrownFunctions():
         async with ctx.typing():
             members = utl_m.server_lfm_members(ctx.guild, ["wk_banned"])
             artists = await asyncio.to_thread(CrownFunctions.top_artists, list(members), top)
-            crowns  = {c[1]: c for c in await asyncio.to_thread(CrownFunctions.server_crowns, ctx.guild.id)}
+            crowns  = {c[1]: c for c in await asyncio.to_thread(utl_cr.server_crowns, ctx.guild.id)}
             lower   = {name.lower(): name for name in members}
 
         lines = []
@@ -271,7 +191,7 @@ class CrownFunctions():
                 return
             keys   = await asyncio.to_thread(CrownFunctions.own_artists, lfm_name, CROWN_MIN_PLAYS)
             best   = await asyncio.to_thread(CrownFunctions.best_listeners, list(members), CROWN_MIN_PLAYS, keys)
-            crowns = {c[1]: c for c in await asyncio.to_thread(CrownFunctions.server_crowns, ctx.guild.id)}
+            crowns = {c[1]: c for c in await asyncio.to_thread(utl_cr.server_crowns, ctx.guild.id)}
 
         lines = []
         for key, (holder, plays, artist_full) in sorted(best.items(), key=lambda x: x[1][1], reverse=True):
@@ -301,7 +221,7 @@ class CrownFunctions():
         returns (number of new/changed crowns, number of removed crowns)"""
         members = CrownFunctions.eligible_members(server)
         best    = CrownFunctions.best_listeners(list(members), CROWN_MIN_PLAYS)
-        crowns  = {c[1]: c for c in CrownFunctions.server_crowns(server.id)}
+        crowns  = {c[1]: c for c in utl_cr.server_crowns(server.id)}
         lower   = {name.lower() for name in members}
 
         new_rows = []
@@ -360,7 +280,7 @@ class CrownFunctions():
             if not await utl_d.confirmation_check(ctx, "Are you sure you want to remove **all crowns on all servers**? Respond with `yes` or click ✅ to continue."):
                 return
             servers = []
-            for server_id in CrownFunctions.server_ids_with_crowns():
+            for server_id in utl_cr.server_ids_with_crowns():
                 try:
                     conC = sqlite3.connect(f'databases/{server_id}/community.db')
                     curC = conC.cursor()
@@ -380,7 +300,7 @@ class CrownFunctions():
         for arg in args:
             account = utl_m.find_lfm_account(arg.replace("\\", ""))
             lfm_name = account[1] if account is not None else arg.replace("\\", "") # crowns of removed accounts can be removed by last.fm name
-            removed = await asyncio.to_thread(CrownFunctions.remove_crowns_of, lfm_name)
+            removed = await asyncio.to_thread(utl_cr.remove_crowns_of, lfm_name)
             await ctx.send(f"Removed {removed} crowns of `{lfm_name}`.")
 
 
@@ -418,7 +338,7 @@ class CrownFunctions():
                 # the previous status is kept behind the ban, so lifting this ban restores it (statuses are checked with startswith)
                 CrownFunctions.set_status(user_id, f"{ban};{status}" if status else ban)
                 if ban in ["wk_banned", "scrobble_banned"]:
-                    removed = await asyncio.to_thread(CrownFunctions.remove_crowns_of, lfm_name)
+                    removed = await asyncio.to_thread(utl_cr.remove_crowns_of, lfm_name)
                     extra += f"\nRemoved {removed} crowns." if removed else ""
                 elif ban == "crown_banned":
                     extra += f"\nUse `{ctx.bot.prfx}crownremove {lfm_name}` to also remove their existing crowns."

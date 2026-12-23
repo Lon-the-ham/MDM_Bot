@@ -1,23 +1,18 @@
 import asyncio
 import discord
-import io
 import re
 import sqlite3
 
-from cogs.general.fnc_websearch import WebSearchFunctions
-from cogs.music.fnc_crowns     import CrownFunctions      as fnc_cr
-from cogs.music.fnc_nowplaying import NowPlayingFunctions as fnc_np
-from cogs.music.utl_genres     import GenreUtils          as utl_ge
-from cogs.music.utl_genres     import GENRE_ALIASES
-from cogs.music.utl_music      import MusicUtils          as utl_m
-from cogs.music.utl_music_info import MusicInfoUtils      as utl_mi
-from cogs.music.utl_music      import TAG_SETTINGS, USER_DEFAULT_SETTINGS, LFM_UNREACHABLE, LastfmKeyError, LastfmUnavailable
-from cogs.music.utl_scrobbles  import ScrobbleUtils       as utl_sc
-from cogs.utils.utl_discord    import DiscordUtils        as utl_d
-from cogs.utils.utl_general    import GeneralUtils        as utl_g
-from cogs.utils.utl_simple     import SimpleUtils         as utl_s
-from cogs.utils.utl_simple     import is_emoji
-from cogs.utils.utl_trans      import TransformationUtils as utl_t
+from cogs.music.utl_crowns        import CrownUtils          as utl_cr
+from cogs.music.utl_current_track import CurrentTrackUtils   as utl_ct
+from cogs.music.utl_music         import MusicUtils          as utl_m
+from cogs.music.utl_music         import LFM_UNREACHABLE, LastfmKeyError, LastfmUnavailable
+from cogs.music.utl_scrobbles     import ScrobbleUtils       as utl_sc
+from cogs.utils.utl_discord       import DiscordUtils        as utl_d
+from cogs.utils.utl_general       import GeneralUtils        as utl_g
+from cogs.utils.utl_simple        import SimpleUtils         as utl_s
+from cogs.utils.utl_simple        import is_emoji
+from cogs.utils.utl_trans         import TransformationUtils as utl_t
 
 
 
@@ -28,166 +23,11 @@ SERVICE_STYLES = {
     "applemusic": ("Apple Music",      0xFE647B, "https://i.imgur.com/4Ims0Ed.png"),
     "lastfm":     ("LastFM",           0xFFFFFF, "https://i.imgur.com/tpowQld.jpeg"),
 }
-TAG_VALUE_NAMES = {1: "on", 0: "standard", -1: "off", 2: "substitute", 3: "callable"}
-TAG_VALUE_ARGS  = {"on": 1, "always": 1, "standard": 0, "std": 0, "default": 0, "off": -1, "never": -1, "substitute": 2, "sub": 2, "callable": 3, "call": 3, "called": 3}
-STAT_SETTINGS   = ["artist_scrobbles", "album_scrobbles", "track_scrobbles", "server_rank", "server_crown", "server_artistplays", "redundancy_filter"]
-RYM_SETTINGS    = ["rym_genretags", "rym_area", "rym_date", "rym_releasetype", "rym_average_rating", "rym_individual_rating"]
-GENRE_SETTINGS  = ["spotify_genretags", "lastfm_tags", "musicbrainz_tags", "metallum_tags"]
 ORPHANS_PAGE_LENGTH = 15 # (lines per page of the scrobbles without account)
 
 
 
 class FmFunctions():
-
-    #########################################################################################################
-    ##                                         fake now playing                                            ##
-    #########################################################################################################
-
-
-    async def fake_now_playing(ctx, text: str, show_tags: bool, custom: bool) -> None:
-        text = text.strip()
-        if " - " in text:
-            artist, _, song = text.partition(" - ")
-        elif "-" in text:
-            artist, _, song = text.partition("-")
-        else:
-            await ctx.send(f"Error: Could not parse artist and track. Please use a hyphen as separator, i.e. `{ctx.bot.prfx}fnp artist name - track name`.")
-            return
-
-        artist, song = artist.strip(), song.strip()
-        colour = ctx.author.colour.value if isinstance(ctx.author, discord.Member) else 0xFFFFFF
-        author = f"{ctx.author.display_name}'s fakenowplaying"
-        async with ctx.typing():
-            try:
-                rjson = await utl_m.lfm_get(ctx, {'method': 'track.getInfo', 'track': song, 'artist': artist})
-                info  = rjson['track']
-                album = info.get('album', {}) or {}
-                cover = (album.get('image') or [{}])[-1].get('#text', "")
-                data  = fnc_np.track("lastfm", info['artist']['name'], album.get('title', ""), info['name'],
-                            url=info['url'], cover=cover, colour=colour, author=author, mbid=info['artist'].get('mbid', ""), length=utl_s.force_integer(info.get('duration')) / 1000)
-            except Exception as e:
-                if str(e) == "rate limit":
-                    return
-                # last.fm doesn't know the track or can't be asked (no key, refused, not reachable): the other sources
-                utl_s.debug(f"last.fm track.getInfo failed for fake now playing ({e}), trying other sources")
-                data = await FmFunctions.fake_track_elsewhere(ctx, artist, song, colour=colour, author=author)
-
-            # nobody knows the track: as written, with the first image of a google search as cover
-            no_info = data is None
-            if no_info:
-                cover = await WebSearchFunctions.google_image(ctx, f"{artist} {song} cover")
-                data  = fnc_np.track("lastfm", artist, "", song, url=fnc_np.lfm_link(artist, song), cover=cover, colour=colour, author=author)
-
-        embed = await fnc_np.build_embed(ctx, ctx.author, data, show_tags, custom, []) # tries database cover if last.fm has none
-        if embed.thumbnail is None or not embed.thumbnail.url:
-            embed.set_thumbnail(url="https://i.imgur.com/0Djj7I6.jpeg")
-        if no_info:
-            footer = getattr(embed.footer, "text", None) or ""
-            embed.set_footer(text=utl_s.shorten('\n'.join(x for x in ["no info found", footer] if x), 2048))
-        message = await ctx.send(embed=embed)
-        await fnc_np.add_np_reactions(ctx, message, ctx.author)
-
-
-
-    async def fake_track_elsewhere(ctx, artist: str, song: str, **extra) -> dict:
-        """track data for fake now playing when last.fm can't give it: the bot's scrobbles, MusicBrainz, Spotify (in this order),
-        None if none of them knows the track (extra: colour and author of the embed)"""
-        stored = await asyncio.to_thread(utl_m.stored_track, artist, song)
-        if stored is not None:
-            artist_full, album, song_full = stored
-            cover = await asyncio.to_thread(utl_m.database_cover, artist_full, album, True) if album else ""
-            return fnc_np.track("lastfm", artist_full, album, song_full, url=fnc_np.lfm_link(artist_full, song_full), cover=cover, **extra)
-
-        for service, lookup in [("musicbrainz", FmFunctions.fake_track_musicbrainz), ("spotify", FmFunctions.fake_track_spotify)]:
-            if not await utl_d.cooldown_check(ctx, service, notify=False):
-                utl_s.debug(f"fake now playing: {service} skipped (cooldown)")
-                continue
-            try:
-                data = await lookup(ctx, artist, song, **extra)
-            except Exception as e:
-                utl_s.debug(f"Error while looking up {artist} - {song} on {service}: {e}")
-                continue
-            if data is not None:
-                return data
-        return None
-
-
-
-    def same_track(found_title: str, found_credits: list[str], artist: str, song: str) -> str:
-        """the credited artist name matching the given artist if the found track is the given one, otherwise None"""
-        if utl_m.track_key(found_title) != utl_m.track_key(song):
-            return None
-        return next((name for name in found_credits if utl_mi.same_name(name, artist)), None)
-
-
-
-    async def fake_track_musicbrainz(ctx, artist: str, song: str, **extra) -> dict:
-        """recording search (only one with this title by this artist counts), album: an official album release where possible, cover from the Cover Art Archive"""
-        plain = utl_mi.musicbrainz_query_text
-        rjson = await utl_mi.musicbrainz_get(ctx.bot, "recording", {"query": f'recording:"{plain(song)}" AND artist:"{plain(artist)}"', "limit": 10})
-        for recording in rjson.get("recordings") or []:
-            credits = [(c.get("name") or (c.get("artist") or {}).get("name", ""), (c.get("artist") or {}).get("id", "")) for c in recording.get("artist-credit") or []]
-            artist_full = FmFunctions.same_track(recording.get("title", ""), [name for name, _ in credits], artist, song)
-            if artist_full is None:
-                continue
-            mbid    = next(artist_id for name, artist_id in credits if name == artist_full)
-            release = FmFunctions.musicbrainz_main_release(recording.get("releases") or [])
-            album   = str(release.get("title") or "") if release else ""
-            group   = ((release or {}).get("release-group") or {}).get("id", "")
-            cover   = await FmFunctions.coverart(ctx.bot, group) if group else ""
-            if not cover and album:
-                cover = await asyncio.to_thread(utl_m.database_cover, artist_full, album, True)
-            return fnc_np.track("musicbrainz", artist_full, album, recording.get("title") or song, url=f"https://musicbrainz.org/recording/{recording['id']}",
-                                cover=cover, mbid=mbid, length=utl_s.force_integer(recording.get("length")) / 1000, **extra)
-        return None
-
-
-
-    def musicbrainz_main_release(releases: list[dict]) -> dict:
-        """official before others, albums before other types, without secondary types (live, compilation...) first, then the oldest"""
-        def rank(release: dict) -> tuple:
-            group = release.get("release-group") or {}
-            return (release.get("status") != "Official", group.get("primary-type") != "Album", bool(group.get("secondary-types")), release.get("date") or "9999")
-        return min(releases, key=rank) if releases else None
-
-
-
-    async def coverart(bot, group_id: str) -> str:
-        """front cover of a MusicBrainz release group from the Cover Art Archive, empty string if there is none"""
-        try:
-            response = await utl_m.web_get(f"https://coverartarchive.org/release-group/{group_id}", utl_mi.musicbrainz_headers(bot))
-            if response.status_code != 200: # (404: no cover)
-                return ""
-            images = response.json().get("images") or []
-            image  = next((i for i in images if i.get("front")), images[0] if images else None)
-            if image is None:
-                return ""
-            thumbnails = image.get("thumbnails") or {}
-            url = str(thumbnails.get("500") or thumbnails.get("large") or image.get("image") or "")
-            return url.replace("http://", "https://", 1)
-        except Exception as e:
-            utl_s.debug(f"Error while fetching a cover from the Cover Art Archive: {e}")
-            return ""
-
-
-
-    async def fake_track_spotify(ctx, artist: str, song: str, **extra) -> dict:
-        """track search (only one with this title by this artist counts)"""
-        def search():
-            sp = utl_m.spotify_client()
-            if sp is None:
-                return None
-            for item in sp.search(q=f"artist:{artist} track:{song}", type="track", limit=10)['tracks']['items']:
-                artist_full = FmFunctions.same_track(item['name'], [a['name'] for a in item['artists']], artist, song)
-                if artist_full is None:
-                    continue
-                images = item['album'].get('images') or []
-                return fnc_np.track("spotify", artist_full, item['album']['name'], item['name'], url=(item.get('external_urls') or {}).get('spotify', ""),
-                                    cover=images[0]['url'] if images else "", spotify_id=item['id'], length=utl_s.force_integer(item.get('duration_ms')) / 1000, **extra)
-            return None
-        return await asyncio.to_thread(search)
-
-
 
     #########################################################################################################
     ##                                         server playing                                              ##
@@ -221,11 +61,11 @@ class FmFunctions():
         listeners = {"spotify": [], "musicbee": [], "applemusic": [], "lastfm": []}
         with_presence = set()
         lfm_note = "" # (last.fm not reachable: its users are left out, which is said)
-        members =[m for m in server.members if not m.bot and (include_inactive or not FmFunctions.is_excluded(server, m))]
+        members = [m for m in server.members if not m.bot and (include_inactive or not FmFunctions.is_excluded(server, m))]
 
         if not lfm_only:
             for member in members:
-                for name, reader in [("spotify", fnc_np.spotify_track), ("musicbee", fnc_np.musicbee_track), ("applemusic", fnc_np.applemusic_track)]:
+                for name, reader in [("spotify", utl_ct.spotify_track), ("musicbee", utl_ct.musicbee_track), ("applemusic", utl_ct.applemusic_track)]:
                     data = reader(member)
                     if data is not None and data["service"] != "unspecified":
                         listeners[name].append((member, data))
@@ -242,7 +82,7 @@ class FmFunctions():
                         tjson = utl_m.latest_track(rjson)
                         if str(tjson.get('@attr', {}).get('nowplaying', "")) != "true":
                             continue
-                        listeners["lastfm"].append((member, fnc_np.track("lastfm", tjson['artist']['#text'], tjson['album']['#text'], tjson['name'], url=tjson['url'])))
+                        listeners["lastfm"].append((member, utl_ct.track("lastfm", tjson['artist']['#text'], tjson['album']['#text'], tjson['name'], url=tjson['url'])))
                     except (LastfmKeyError, LastfmUnavailable) as e:
                         utl_s.debug(f"Stopped fetching now playing from last.fm: {e}") # (the same for every other user, each would wait for the timeout)
                         lfm_note = f"{LFM_UNREACHABLE}, so last.fm users without Discord status couldn't be checked."
@@ -380,7 +220,7 @@ class FmFunctions():
         try:
             async with ctx.typing():
                 moved  = await asyncio.to_thread(utl_sc.move_scrobbles, old_name, new_name)
-                crowns = await asyncio.to_thread(fnc_cr.move_crowns, old_name, new_name)
+                crowns = await asyncio.to_thread(utl_cr.move_crowns, old_name, new_name)
         except Exception as e:
             utl_s.debug(f"Error while moving the scrobbles of {old_name} to {new_name}: {e}")
             await ctx.send(f"Error while moving the scrobbles: {e}\n{retry}")
@@ -427,7 +267,7 @@ class FmFunctions():
                     conU.cursor().execute("DELETE FROM lastfm WHERE user_id = ? AND lfm_name = ?", (user_id, lfm_name))
                     conU.commit()
                 # the crowns would belong to an account without scrobbles (as with a scrobble ban)
-                crowns = await asyncio.to_thread(fnc_cr.remove_crowns_of, lfm_name)
+                crowns = await asyncio.to_thread(utl_cr.remove_crowns_of, lfm_name)
         finally:
             utl_sc.unblock_update()
         removed = f"Removed lastfm account `{lfm_name}` and its scrobble data" if user_id is not None else f"Removed the orphaned scrobble data of `{lfm_name}`"
@@ -516,334 +356,3 @@ class FmFunctions():
         if invalid:
             text += "\n\nDid not understand the following emojis:\n" + ' '.join(invalid) + "\n(Make sure that there are spaces between the emoji.)"
         await ctx.send(embed=discord.Embed(description=text[:4096], color=user.colour.value if isinstance(user, discord.Member) else 0))
-
-
-
-    #########################################################################################################
-    ##                                           tag bans                                                  ##
-    #########################################################################################################
-
-
-    def remove_ban_entries(entries: list[tuple[str, str]]) -> None:
-        """entries: (string, compare_type)"""
-        conB = sqlite3.connect('databases/botsettings.db')
-        conB.cursor().executemany("DELETE FROM unwanted_tags WHERE string = ? AND compare_type = ?", entries)
-        conB.commit()
-
-
-
-    def matching_bans(texts: list[str]) -> list[tuple[str, str]]:
-        """(string, compare_type) of the exact/included bans matching one of the texts alphanumerically"""
-        keys = {utl_s.alphanum(text) for text in texts}
-        return [(s, t) for s, t in utl_m.unwanted_tags() if t != "regex" and utl_s.alphanum(s) in keys]
-
-
-
-    def ban_entry(string: str, compare_type: str) -> None:
-        """adds ban or changes its compare type (exact <-> included) if it exists"""
-        if compare_type != "regex":
-            FmFunctions.remove_ban_entries(FmFunctions.matching_bans([string]))
-        conB = sqlite3.connect('databases/botsettings.db')
-        conB.cursor().execute("INSERT INTO unwanted_tags VALUES (?, ?, ?)", (string, compare_type, f"added {utl_s.utcnow_string()}"))
-        conB.commit()
-
-
-
-    async def tag_ban(ctx, args: list[str]) -> None:
-        if len(args) == 0:
-            await ctx.send("Command needs arguments.")
-            return
-        phrase = args[0].lower() in ["p", "phrase"]
-        items  = [x.strip() for x in ' '.join(args[1:] if phrase else args).split(";") if x.strip()]
-        if not items:
-            await ctx.send("Command needs a tag or phrase argument.")
-            return
-
-        compare_type = "included" if phrase else "exact"
-        existing = {(utl_s.alphanum(s), t) for s, t in utl_m.unwanted_tags()}
-        messages = []
-        for item in items:
-            if (utl_s.alphanum(item), compare_type) in existing:
-                messages.append(f"{'Phrase' if phrase else 'Tag'} `{item}` is already banned.")
-                continue
-            changed = (utl_s.alphanum(item), "exact" if phrase else "included") in existing
-            FmFunctions.ban_entry(item.lower(), compare_type)
-            existing.add((utl_s.alphanum(item), compare_type))
-            if changed:
-                messages.append(f"Changed ban of `{item}` to {'entire phrase' if phrase else 'tag as is'}.")
-            else:
-                messages.append(f"Banned {'entire phrase' if phrase else 'tag'} `{item}`.")
-        await ctx.send('\n'.join(messages)[:2000])
-
-
-
-    async def tag_unban(ctx, text: str) -> None:
-        items = [x for x in text.split(";") if x.strip()]
-        if not items:
-            await ctx.send("Command needs arguments.")
-            return
-        entries = FmFunctions.matching_bans(items)
-        FmFunctions.remove_ban_entries(entries)
-        await ctx.send(f"Removed {len(entries)} tag(s) from unwanted tags database.")
-
-
-
-    async def tag_ban_regex(ctx, expression: str, ban: bool) -> None:
-        expression = expression.strip()
-        if expression == "":
-            await ctx.send("Command needs a regular expression as argument.")
-            return
-        regexes = [s for s, t in utl_m.unwanted_tags() if t == "regex"]
-        if ban:
-            try:
-                re.compile(expression)
-            except re.error as e:
-                await ctx.send(f"Error: This is not a valid regular expression: `{e}`")
-                return
-            if expression in regexes:
-                await ctx.send("This regular expression is already in the database!")
-                return
-            FmFunctions.ban_entry(expression, "regex")
-            await ctx.send(f"Banned regular expression.```{expression}```")
-        else:
-            if expression not in regexes:
-                await ctx.send("This regular expression was not in the database!")
-                return
-            FmFunctions.remove_ban_entries([(expression, "regex")])
-            await ctx.send(f"This regular expression was removed from the database!```{expression}```")
-
-
-
-    async def test_tags(ctx, text: str) -> None:
-        tags = [x.strip() for x in text.split(";") if x.strip()]
-        if not tags:
-            await ctx.send("Command needs arguments.")
-            return
-        bans = utl_m.tag_bans()
-        kept = utl_m.filter_genre_tags(tags, bans)
-        if not kept and not any(utl_m.is_unwanted(t, bans) for t in tags):
-            await ctx.send(f"{'None of the tags are' if len(tags) > 1 else 'Tag not'} blocked, but {'they are' if len(tags) > 1 else 'it is'} too short or only digits, which is never shown as genre.")
-        elif not kept:
-            await ctx.send("All tags are blocked." if len(tags) > 1 else "Tag is blocked.")
-        elif len(kept) == len(tags):
-            await ctx.send(f"{'None of the tags are' if len(tags) > 1 else 'Tag not'} blocked.\n\nOutput:```{', '.join(kept)[:1900]}```")
-        else:
-            await ctx.send(f"Some of the tags were filtered out.\n\nOutput:```{', '.join(kept)[:1900]}```")
-
-
-
-    async def tag_ban_import(ctx, compare_type: str) -> None:
-        """compare_type: 'exact', 'included' or 'regex'"""
-        if not ctx.message.attachments or not ctx.message.attachments[0].filename.lower().endswith(".txt"):
-            await ctx.send("No .txt attachment found. Needs a .txt file with one entry per line.")
-            return
-        lines = [line.strip() for line in (await ctx.message.attachments[0].read()).decode("utf-8", errors="replace").splitlines() if line.strip()]
-        if len(lines) > 10000:
-            await ctx.send("Error: File is too large for the tagban functionality.")
-            return
-
-        existing = {(utl_s.alphanum(s) if t != "regex" else s, t) for s, t in utl_m.unwanted_tags()}
-        conB = sqlite3.connect('databases/botsettings.db')
-        curB = conB.cursor()
-        added, invalid = 0, 0
-        for line in lines:
-            entry = line if compare_type == "regex" else line.lower()
-            key   = (entry if compare_type == "regex" else utl_s.alphanum(entry), compare_type)
-            if key in existing:
-                continue
-            if compare_type == "regex":
-                try:
-                    re.compile(entry)
-                except re.error:
-                    invalid += 1
-                    continue
-            curB.execute("INSERT INTO unwanted_tags VALUES (?, ?, ?)", (entry, compare_type, f"import {utl_s.utcnow_string()}"))
-            existing.add(key)
-            added += 1
-        conB.commit()
-        await ctx.send(f"Added {added} items to the tagban database ({compare_type})." + (f"\n{invalid} invalid regular expressions skipped." if invalid else ""))
-
-
-
-    async def tag_ban_export(ctx) -> None:
-        rows  = utl_m.unwanted_tags()
-        files = []
-        for compare_type, filename in [("exact", "tagban_norm.txt"), ("included", "tagban_phrases.txt"), ("regex", "tagban_regex.txt")]:
-            entries = sorted(s.strip() for s, t in rows if t == compare_type)
-            files.append(discord.File(io.BytesIO('\n'.join(entries).encode("utf-8")), filename=filename))
-        await ctx.send("Here are the full lists of banned tags, banned phrases and regex match exclusions (left out of now playing and the genre stats).", files=files)
-
-
-
-    #########################################################################################################
-    ##                                          genre aliases                                              ##
-    #########################################################################################################
-
-
-    def split_alias(text: str):
-        """(spelling, genre) of 'spelling > genre' (also '=', ';' or ' to '), None without a separator"""
-        for separator in [">", "=", ";", " to "]:
-            if separator in text:
-                alias, canonical = [x.strip() for x in text.split(separator, 1)]
-                return (alias, canonical) if alias and canonical else None
-        return None
-
-
-
-    def genre_alias_works(alias: str, canonical: str) -> bool:
-        """whether the alias would make the spelling count as the genre (False if it would make a loop with the other aliases), changes nothing"""
-        key   = utl_ge.normalise_tag(alias, False)
-        pairs = [p for p in utl_m.genre_aliases() if utl_ge.normalise_tag(p[0], False) != key] + [(alias, canonical)]
-        return utl_ge.alias_works(pairs, alias, canonical) # (on a copy: the aliases in use stay untouched meanwhile)
-
-
-
-    def genre_alias_change(alias: str, canonical: str = None) -> int:
-        """adds the alias (replacing one of the same spelling) or removes it (canonical None), reloads the aliases, returns the number of rows removed"""
-        key  = utl_ge.normalise_tag(alias, False)
-        conB = sqlite3.connect('databases/botsettings.db')
-        curB = conB.cursor()
-        same = [a for a, _ in utl_m.genre_aliases() if utl_ge.normalise_tag(a, False) == key]
-        for spelling in same:
-            curB.execute("DELETE FROM genre_aliases WHERE alias = ?", (spelling,))
-        if canonical is not None:
-            curB.execute("INSERT INTO genre_aliases VALUES (?, ?, ?)", (alias.lower(), canonical.lower(), f"added {utl_s.utcnow_string()}"))
-        conB.commit()
-        utl_m.load_genre_aliases()
-        return len(same)
-
-
-
-    async def genre_alias(ctx, text: str) -> None:
-        words  = text.split(maxsplit=1)
-        action = utl_s.alphanum(words[0]) if words else "list"
-        rest   = words[1].strip() if len(words) > 1 else ""
-
-        if action in ["add", "set", "new"]:
-            pair = FmFunctions.split_alias(rest)
-            if pair is None:
-                await ctx.send(f"Use e.g. `{ctx.bot.prfx}genrealias add trve kvlt > black metal`.")
-                return
-            alias, canonical = pair
-            alias_key = utl_ge.normalise_tag(alias, False)
-            if len(alias_key) <= 2 or len(utl_ge.normalise_tag(canonical, False)) <= 2:
-                await ctx.send("Spelling and genre need more than 2 letters or digits.")
-                return
-            if utl_ge.normalise_tag(alias) == utl_ge.normalise_tag(canonical):
-                reverse = [a for a, c in utl_m.genre_aliases() if utl_ge.normalise_tag(a, False) == utl_ge.normalise_tag(canonical, False)]
-                hint = f" To turn an alias around, first remove `{utl_s.shorten(reverse[0], 50)}` with `{ctx.bot.prfx}genrealias remove {utl_s.shorten(reverse[0], 50)}`." if reverse else ""
-                await ctx.send(f"These already count as the same genre.{hint}")
-                return
-            if not await asyncio.to_thread(FmFunctions.genre_alias_works, alias, canonical):
-                await ctx.send(f"Error: `{utl_s.shorten(alias, 50)}` can't be an alias of `{utl_s.shorten(canonical, 50)}`, because this would make a loop with other aliases.")
-                return
-            replaced = await asyncio.to_thread(FmFunctions.genre_alias_change, alias, canonical)
-            verb = "Changed" if replaced else "Added"
-            await ctx.send(f"{verb} genre alias: `{utl_s.shorten(alias.lower(), 80)}` now counts as `{utl_s.shorten(canonical.lower(), 80)}`.")
-
-        elif action in ["remove", "delete", "del", "rm"]:
-            if not rest:
-                await ctx.send(f"Use e.g. `{ctx.bot.prfx}genrealias remove trve kvlt`.")
-                return
-            alias   = (FmFunctions.split_alias(rest) or (rest,))[0]
-            removed = await asyncio.to_thread(FmFunctions.genre_alias_change, alias)
-            await ctx.send(f"Removed genre alias `{utl_s.shorten(alias.lower(), 80)}`." if removed else f"There is no genre alias `{utl_s.shorten(alias.lower(), 80)}`. (Built-in aliases can't be removed.)")
-
-        elif action in ["list", "show", "all"]:
-            aliases = await asyncio.to_thread(utl_m.genre_aliases)
-            if not aliases:
-                await ctx.send(f"No genre aliases added yet (only the {len(GENRE_ALIASES)} built-in ones). Add one with `{ctx.bot.prfx}genrealias add <spelling> > <genre>`.")
-                return
-            lines = [f"{alias} > {canonical}" for alias, canonical in aliases]
-            text  = '\n'.join(lines)
-            if len(text) > 1850:
-                await ctx.send(f"{len(lines)} genre aliases (plus {len(GENRE_ALIASES)} built-in ones):", file=discord.File(io.BytesIO(text.encode("utf-8")), filename="genre_aliases.txt"))
-            else:
-                await ctx.send(f"{len(lines)} genre aliases (plus {len(GENRE_ALIASES)} built-in ones):```{text}```")
-        else:
-            await ctx.send("Use `add <spelling> > <genre>`, `remove <spelling>` or `list`.")
-
-
-
-    #########################################################################################################
-    ##                                          tag settings                                               ##
-    #########################################################################################################
-
-
-    def tag_settings_text(settings: dict) -> str:
-        def value(name: str) -> str:
-            v = settings[name]
-            if name in STAT_SETTINGS:
-                return {1: "on", 2: "only own"}.get(v, "off") if name == "server_crown" else ("on" if v == 1 else "off")
-            return TAG_VALUE_NAMES.get(v, str(v))
-
-        sections = [
-            ("Your stats", STAT_SETTINGS[:6]),
-            ("Spotify", ["spotify_genretags", "spotify_monthlylisteners"]),
-            ("LastFM", ["lastfm_tags", "lastfm_listeners", "lastfm_total_artistplays"]),
-            ("MusicBrainz", ["musicbrainz_tags", "musicbrainz_area", "musicbrainz_date"]),
-            ("Metal Archives", ["metallum_tags"]),
-            ("Other", ["redundancy_filter"]),
-        ]
-        text = ""
-        for title, names in sections:
-            text += f"**{title}**\n" + '\n'.join(f"`{name:<25}` {value(name)}" for name in names) + "\n\n"
-        return text
-
-
-
-    async def tag_settings(ctx, args: list[str]) -> None:
-        prefix   = ctx.bot.prfx
-        user     = ctx.author
-        settings = utl_m.get_tag_settings(user.id, True)
-
-        if len(args) == 0 or args[0].lower() in ["show", "list"]:
-            help_text  = f"Change with `{prefix}tagsettings <setting> <value>`, reset with `{prefix}tagsettings reset`.\n"
-            help_text += "Values for service tags: `on` (always), `standard` (only when you use that service, e.g. Spotify tags on -spx), `substitute` (standard + used when no other genre tags were found), `callable` (only with e.g. `-npx get: mb`), `off`.\n"
-            help_text += "Values for your stats: `on` or `off` (server_crown also `own`: only show your own crowns)."
-            embed = discord.Embed(title=f"Tag settings of {utl_t.clean_text(user.display_name)}", description=FmFunctions.tag_settings_text(settings), color=0x4A9FB1)
-            embed.add_field(name="How to change", value=help_text[:1024], inline=False)
-            embed.set_footer(text=f"These settings apply to {prefix}npx, {prefix}spx, {prefix}mbx, {prefix}apx, {prefix}fmx and {prefix}fnpx.")
-            await ctx.send(embed=embed)
-            return
-
-        if args[0].lower() in ["reset", "default"]:
-            utl_m.set_tag_settings(user, dict(USER_DEFAULT_SETTINGS))
-            await ctx.send("Reset your tag settings to default.")
-            return
-
-        if len(args) < 2:
-            await ctx.send(f"Use `{prefix}tagsettings <setting> <value>`, see `{prefix}tagsettings` for all settings.")
-            return
-
-        name = args[0].lower().replace("-", "_")
-        candidates = [s for s in TAG_SETTINGS if s not in RYM_SETTINGS and (s == name or s.replace("_", "") == name.replace("_", ""))]
-        if not candidates:
-            await ctx.send(f"Unknown setting `{utl_t.clean_text(args[0])}`. See `{prefix}tagsettings` for all settings." + (" (RYM tags are not available yet.)" if name.startswith("rym") else ""))
-            return
-        name = candidates[0]
-
-        arg = args[1].lower()
-        if name in STAT_SETTINGS:
-            if name == "server_crown" and arg in ["own", "onlyown", "only_own"]:
-                new = 2
-            elif arg in ["on", "always", "yes"]:
-                new = 1
-            elif arg in ["off", "never", "no"]:
-                new = -1
-            else:
-                await ctx.send("Value needs to be `on` or `off`" + (" (or `own`)." if name == "server_crown" else "."))
-                return
-        else:
-            if arg not in TAG_VALUE_ARGS:
-                await ctx.send("Value needs to be `on`, `standard`, `substitute`, `callable` or `off`.")
-                return
-            new = TAG_VALUE_ARGS[arg]
-            if new == 2 and name not in GENRE_SETTINGS:
-                await ctx.send("`substitute` only works for genre tag settings. Use `standard` instead.")
-                return
-
-        settings[name] = new
-        utl_m.set_tag_settings(user, settings)
-        shown = {1: "on", 2: "own", -1: "off"}[new] if name in STAT_SETTINGS else TAG_VALUE_NAMES.get(new)
-        await ctx.send(f"Set `{name}` to `{shown}`.")

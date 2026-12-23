@@ -2,24 +2,24 @@ import asyncio
 import discord
 import io
 import math
-import re
 
-from cogs.music.fnc_noodles        import NoodleFunctions       as fnc_nd
-from cogs.music.fnc_noodles        import SOURCE_WORDS, MODE_WORDS, TEXT_WORDS, LOW_COVERAGE
-from cogs.music.fnc_scrobble_user  import UserStatsFunctions    as fnc_us
-from cogs.music.fnc_scrobble_user  import MINUTE_WORDS, UNKNOWN_LENGTH
-from cogs.music.fnc_whoknows       import WhoKnowsFunctions     as fnc_wk
-from cogs.music.utl_genres         import GenreUtils            as utl_ge
-from cogs.music.utl_genres         import DEFAULT_ENTITY_MODE, SOURCE_TRUST
-from cogs.music.utl_music          import MusicUtils            as utl_m
-from cogs.music.utl_plays_graph    import SURFACE, TEXT, TEXT_2, OTHERS, SERIES
-from cogs.music.utl_scrobbles      import ScrobbleUtils         as utl_sc
-from cogs.music.utl_scrobbles      import MIN_VALID_TIME
-from cogs.utils.utl_discord        import DiscordUtils          as utl_d
-from cogs.utils.utl_fonts          import FontStack
-from cogs.utils.utl_general        import GeneralUtils          as utl_g
-from cogs.utils.utl_simple         import SimpleUtils           as utl_s
-from cogs.utils.utl_time           import TIMEFRAMES
+from cogs.music.utl_charts      import ChartUtils     as utl_ch
+from cogs.music.utl_genre_data  import GenreDataUtils as utl_gd
+from cogs.music.utl_genre_data  import LOW_COVERAGE
+from cogs.music.utl_genres      import GenreUtils     as utl_ge
+from cogs.music.utl_genres      import SOURCE_TRUST
+from cogs.music.utl_music       import MusicUtils     as utl_m
+from cogs.music.utl_music_info  import MusicInfoUtils as utl_mi
+from cogs.music.utl_music_info  import UNKNOWN_LENGTH, MINUTE_WORDS
+from cogs.music.utl_plays_graph import OTHERS, SERIES
+from cogs.music.utl_scrobbles   import ScrobbleUtils  as utl_sc
+from cogs.music.utl_scrobbles   import MIN_VALID_TIME
+from cogs.music.utl_visuals     import SURFACE, TEXT, TEXT_2
+from cogs.utils.utl_discord     import DiscordUtils   as utl_d
+from cogs.utils.utl_fonts       import FontStack
+from cogs.utils.utl_general     import GeneralUtils   as utl_g
+from cogs.utils.utl_simple      import SimpleUtils    as utl_s
+from cogs.utils.utl_time        import DAY, TIMEFRAMES
 
 try:
     from PIL import Image, ImageDraw
@@ -31,7 +31,7 @@ except ImportError:
 # the biggest genres get the colours of the plays graphs in their fixed order (validated for neighbouring slices), the rest is one grey 'other' slice,
 # and the list beside the wheel gives each slice's share and plays, so close slices can still be told apart
 
-DEFAULT_TIME = 7 * 24 * 3600   # past week
+DEFAULT_TIME = 7 * DAY         # past week
 PARENT_WORDS = ["parents", "parent", "parentgenres", "broad", "main", "maingenres"]
 DEFAULT_TOP  = 8               # genres with their own slice (one colour each, the rest is 'other')
 TOP_RANGE    = (3, len(SERIES))
@@ -58,56 +58,23 @@ class GenreWheelFunctions():
         """timeframe (`day`, `week`, ..., `all`, a year like `2023`, also with two hyphens), `top:8`, `src:rym,mb`, `release`/`artist`/`mix`, `text`,
         `minutes` (weighted by listening time), `parents` (parent genres),
         and (not for the server) a user mention/ID or last.fm name; raises ValueError with a message for the user"""
-        args = {"period": DEFAULT_TIME, "top": DEFAULT_TOP, "sources": None, "mode": DEFAULT_ENTITY_MODE, "text": False, "minutes": False, "parents": False,
-                "user_id": None, "name": None}
-        text   = re.sub(r"\s*([:=])\s*", ":", text.strip())
-        tokens = [t for t in re.split(r"[\s,;]+", text) if t]
-        in_sources = False
-        for raw in tokens:
-            name, colon, value = raw.partition(":")
-            key = utl_s.alphanum(name)
-            if in_sources and not colon and utl_s.alphanum(raw) in SOURCE_WORDS:
-                args["sources"] |= fnc_nd.parse_sources(raw)
-                continue
-            in_sources = False
-            if colon:
-                if key in ["src", "source", "sources", "tags"]:
-                    args["sources"] = fnc_nd.parse_sources(value)
-                    in_sources = True
-                elif key in ["top", "genres", "n", "slices"]:
-                    args["top"] = fnc_nd.number_in(value, *TOP_RANGE, "top")
-                elif key in ["time", "timeframe", "t"]:
-                    args["period"] = GenreWheelFunctions.period_of(value, raw)
-                elif not server and key in ["user", "u"] and utl_s.user_id(value) is not None:
-                    args["user_id"] = utl_s.user_id(value)
-                elif not server and key in ["user", "u", "fm", "lfm"] and value:
-                    args["name"] = value
-                else:
-                    raise ValueError(f"Unknown argument `{utl_s.shorten(raw, 40)}`.")
-                continue
-            word  = raw.lower().removeprefix("--")
-            lower = utl_s.alphanum(word)
-            if not lower:
-                continue
+        def named(key: str, value: str, raw: str):
+            if key in ["top", "genres", "n", "slices"]:
+                return {"top": utl_ch.number_in(value, *TOP_RANGE, "top")}
+            if key in ["time", "timeframe", "t"]:
+                return {"period": GenreWheelFunctions.period_of(value, raw)}
+
+        def word(word: str, raw: str):
             if word in TIMEFRAMES or utl_sc.calendar_year(word) is not None:
-                args["period"] = GenreWheelFunctions.period_of(word, raw)
-            elif lower in MODE_WORDS:
-                args["mode"] = MODE_WORDS[lower]
-            elif lower in TEXT_WORDS:
-                args["text"] = True
-            elif lower in MINUTE_WORDS:
-                args["minutes"] = True
-            elif lower in PARENT_WORDS:
-                args["parents"] = True
-            elif utl_sc.year_error(word): # (before the user name: last.fm names start with a letter)
+                return {"period": GenreWheelFunctions.period_of(word, raw)}
+            if utl_s.alphanum(word) in MINUTE_WORDS:
+                return {"minutes": True}
+            if utl_s.alphanum(word) in PARENT_WORDS:
+                return {"parents": True}
+            if utl_sc.year_error(word):
                 raise ValueError(utl_sc.year_error(word))
-            elif not server and utl_s.user_id(raw) is not None and args["user_id"] is None and args["name"] is None:
-                args["user_id"] = utl_s.user_id(raw)
-            elif not server and args["name"] is None and args["user_id"] is None and not raw.startswith("--"):
-                args["name"] = raw
-            else:
-                raise ValueError(f"Unknown argument `{utl_s.shorten(raw, 40)}`.")
-        return args
+
+        return utl_ch.parse_genre_args(text, server, {"period": DEFAULT_TIME, "top": DEFAULT_TOP, "minutes": False, "parents": False}, named, word)
 
 
 
@@ -139,22 +106,22 @@ class GenreWheelFunctions():
         bounds = f"utc_time >= {MIN_VALID_TIME}{times}"
         found, listeners = [], set()
         track = ", track_key" if minutes else ""
-        for placeholders, chunk in fnc_wk.name_chunks(lfm_names):
+        for placeholders, chunk in utl_m.name_chunks(lfm_names):
             for *row, names in curFm.execute(f"SELECT artist_key, album_key{track}, MAX(artist_full), COUNT(*), GROUP_CONCAT(DISTINCT lfm_name) FROM scrobbles "
                                              f"WHERE lfm_name IN ({placeholders}) AND {bounds} GROUP BY artist_key, album_key{track}", chunk + params).fetchall():
                 found.append(row)
                 listeners |= set(str(names or "").split(","))
         scrobbles, known = sum(row[-1] for row in found), 0
         if minutes: # (each row: the plays of a track, weighted with its length)
-            lengths = fnc_us.track_lengths(curFm, list({str(row[0] or "") for row in found}))
+            lengths = utl_mi.track_lengths(curFm, list({str(row[0] or "") for row in found}))
             rows = []
             for artist_key, album_key, track_key, artist_full, count in found:
-                seconds = fnc_us.length_of(lengths, artist_key, album_key, track_key)
+                seconds = utl_mi.length_of(lengths, artist_key, album_key, track_key)
                 known  += count if seconds else 0
                 rows.append((artist_key, album_key, artist_full, count * (seconds or UNKNOWN_LENGTH) / 60))
         else:
             rows = found
-        vectors, shown = fnc_nd.entity_vectors(rows, sources, mode)
+        vectors, shown = utl_gd.entity_vectors(rows, sources, mode)
         week  = utl_ge.weekly_genre_plays([(0, (str(a or ""), str(b or "")), amount) for a, b, _, amount in rows], vectors, 1)[0]
         plays = week["plays"]
         if parents:
@@ -176,7 +143,7 @@ class GenreWheelFunctions():
 
     def amount_text(amount: float, minutes: bool) -> str:
         """'1,234 plays', or with minutes '45 min', '6.5 h', '1,234 h'"""
-        return fnc_us.listening_text(amount) if minutes else f"{round(amount):,} plays"
+        return utl_mi.listening_text(amount) if minutes else f"{round(amount):,} plays"
 
 
 
@@ -333,12 +300,12 @@ class GenreWheelFunctions():
         except ValueError as e:
             await ctx.send(str(e))
             return
-        user_id, lfm_name, error = fnc_nd.find_account(ctx, args)
+        user_id, lfm_name, error = utl_ch.find_account(ctx, args)
         if error:
             await ctx.send(error)
             return
         async with ctx.typing():
-            sources = args["sources"] or await asyncio.to_thread(fnc_nd.user_sources, user_id)
+            sources = args["sources"] or await asyncio.to_thread(utl_gd.user_sources, user_id)
             await GenreWheelFunctions.send_wheel(ctx, lfm_name, args, [lfm_name], sources, False)
 
 

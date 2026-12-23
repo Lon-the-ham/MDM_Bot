@@ -1,12 +1,13 @@
-from   discord.ext               import commands
-from   cogs.utils.utl_checks     import ComCheckUtils       as utl_c
-from   cogs.music.fnc_racechart  import RaceChartFunctions  as fnc_rc
-from   cogs.music.fnc_chart      import ChartFunctions      as fnc_ch
-from   cogs.music.fnc_artistchart import ArtistChartFunctions as fnc_ac
+from   discord.ext                   import commands
+from   cogs.music.fnc_artistchart    import ArtistChartFunctions    as fnc_ac
+from   cogs.music.fnc_chart          import ChartFunctions          as fnc_ch
+from   cogs.music.fnc_genrewheel     import GenreWheelFunctions     as fnc_gw
 from   cogs.music.fnc_listeningclock import ListeningClockFunctions as fnc_lc
-from   cogs.music.fnc_noodles    import NoodleFunctions     as fnc_nd
-from   cogs.music.fnc_genrewheel import GenreWheelFunctions as fnc_gw
-from   cogs.music.fnc_scrobble_stats import StatsFunctions   as fnc_st
+from   cogs.music.fnc_noodles        import NoodleFunctions         as fnc_nd
+from   cogs.music.fnc_racechart      import RaceChartFunctions      as fnc_rc
+from   cogs.music.fnc_scrobble_stats import StatsFunctions          as fnc_st
+from   cogs.music.utl_charts         import ChartUtils              as utl_ch
+from   cogs.utils.utl_checks         import ComCheckUtils           as utl_c
 
 # COG FOR SCROBBLE VISUALISATIONS (RACE CHARTS, IMAGE CHARTS, LISTENING CLOCK, GENRE NOODLES, GENRE WHEEL, PLAYS GRAPHS)
 # the needed modules (pandas, bar_chart_race, Pillow) are optional, the commands are turned off without them
@@ -63,7 +64,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
 
 
     @commands.command(name='chart', aliases = ["c", "albumchart"])
-    @commands.check(fnc_ch.check_image_charts_enabled)
+    @commands.check(utl_ch.check_image_charts_enabled)
     async def _topalbumchart(self, ctx, *, args: str = ""):
         """Album cover chart of your recent music
 
@@ -74,7 +75,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
 
 
     @commands.command(name='top', aliases = ["topartistchart", "topchart", "artistchart"])
-    @commands.check(fnc_ch.check_image_charts_enabled)
+    @commands.check(utl_ch.check_image_charts_enabled)
     async def _topartistchart(self, ctx, *, args: str = ""):
         """Artist image chart of your recent music
 
@@ -93,7 +94,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
     @commands.command(name='serverartistchart', aliases = ["sac"])
     @commands.guild_only()
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
-    @commands.check(fnc_ch.check_image_charts_enabled)
+    @commands.check(utl_ch.check_image_charts_enabled)
     async def _serverartistchart(self, ctx, *, args: str = ""):
         """Chart of an artist's top albums on this server
 
@@ -105,7 +106,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
 
     @commands.command(name='userartistchart', aliases = ["uac", "myac", "myartistchart", "mac", "artistalbumchart", "aac"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
-    @commands.check(fnc_ch.check_image_charts_enabled)
+    @commands.check(utl_ch.check_image_charts_enabled)
     async def _userartistchart(self, ctx, *, args: str = ""):
         """Chart of an artist's top albums of you (or other users)
 
@@ -123,7 +124,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
 
     @commands.command(name='listeningclock', aliases = ["lc", "clock", "scrobbleclock"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
-    @commands.check(fnc_ch.check_image_charts_enabled)
+    @commands.check(utl_ch.check_image_charts_enabled)
     async def _listeningclock(self, ctx, *, args: str = ""):
         """Scrobbles per hour of the day as a clock
 
@@ -142,7 +143,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
 
     @commands.command(name='noodles', aliases = ["noodle", "genrenoodles", "noods"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
-    @commands.check(fnc_ch.check_image_charts_enabled)
+    @commands.check(utl_ch.check_image_charts_enabled)
     async def _noodles(self, ctx, *, args: str = ""):
         """Your top genres per week as lines
 
@@ -155,7 +156,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
     @commands.command(name='servernoodles', aliases = ["snoodles", "servernoodle", "servergenrenoodles", "snoodle", "servernoods"])
     @commands.guild_only()
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
-    @commands.check(fnc_ch.check_image_charts_enabled)
+    @commands.check(utl_ch.check_image_charts_enabled)
     async def _servernoodles(self, ctx, *, args: str = ""):
         """The server's top genres per week as lines
 
@@ -173,7 +174,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
 
     @commands.command(name='genrewheel', aliases = ["wheel", "genrepie", "genrespie", "gwheel"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
-    @commands.check(fnc_ch.check_image_charts_enabled)
+    @commands.check(utl_ch.check_image_charts_enabled)
     async def _genrewheel(self, ctx, *, args: str = ""):
         """Your genres of a timeframe as a wheel
 
@@ -186,7 +187,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
     @commands.command(name='servergenrewheel', aliases = ["swheel", "sgenrewheel", "servergenrepie", "sgwheel"])
     @commands.guild_only()
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
-    @commands.check(fnc_ch.check_image_charts_enabled)
+    @commands.check(utl_ch.check_image_charts_enabled)
     async def _servergenrewheel(self, ctx, *, args: str = ""):
         """The server's genres of a timeframe as a wheel
 

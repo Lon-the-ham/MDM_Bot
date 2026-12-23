@@ -6,15 +6,15 @@ import os
 import tempfile
 
 from discord.ext              import commands
-from cogs.music.fnc_chart     import ChartFunctions      as fnc_ch
+from cogs.music.utl_charts    import ChartUtils          as utl_ch
 from cogs.music.utl_music     import MusicUtils          as utl_m
 from cogs.music.utl_scrobbles import MIN_VALID_TIME
 from cogs.music.utl_visuals   import VisualsUtils        as utl_v
 from cogs.utils.utl_discord   import DiscordUtils        as utl_d
 from cogs.utils.utl_general   import GeneralUtils        as utl_g
 from cogs.utils.utl_simple    import SimpleUtils         as utl_s
-from cogs.utils.utl_trans     import TransformationUtils as utl_t
 from cogs.utils.utl_time      import DAY
+from cogs.utils.utl_trans     import TransformationUtils as utl_t
 
 try:
     import pandas as pd
@@ -82,13 +82,13 @@ class RaceChartFunctions():
                     break
             else:
                 if arg.startswith(("scope", "user")) and "scope" not in args:
-                    fnc_ch.parse_scope(arg, args)
+                    utl_ch.parse_scope(arg, args)
                 elif arg.startswith(("time", "from")) and len(arg) > 4 and "timecut" not in args:
-                    fnc_ch.parse_time(raw, arg[4:], now, args, timestamps=True)
-                elif "timecut" not in args and fnc_ch.timeframe_start(now, arg) is not None:
-                    args["timecut"] = fnc_ch.timeframe_start(now, arg)
+                    utl_ch.parse_time(raw, arg[4:], now, args, timestamps=True)
+                elif "timecut" not in args and utl_ch.timeframe_start(now, arg) is not None:
+                    args["timecut"] = utl_ch.timeframe_start(now, arg)
                 elif "timecut" not in args and len(arg) == 4 and arg.isdecimal():
-                    fnc_ch.parse_time(raw, arg, now, args) # a year without argument name
+                    utl_ch.parse_time(raw, arg, now, args) # a year without argument name
 
         args.setdefault("scope", "user")
         args.setdefault("top", DEFAULT_BARS)
@@ -112,7 +112,7 @@ class RaceChartFunctions():
 
     def resolve_scope(ctx, args: dict):
         """(lfm_names, output name), raises ValueError with a message for the user"""
-        lfm_names, name = fnc_ch.resolve_scope(ctx, args)
+        lfm_names, name = utl_ch.resolve_scope(ctx, args)
         if args["scope"] == "server":
             # only scrobbles since the server exists
             args["timecut"] = max(args["timecut"], int(ctx.guild.created_at.timestamp()))
