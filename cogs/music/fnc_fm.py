@@ -105,7 +105,7 @@ class FmFunctions():
             description, unmentioned = "", 0
             for member, data in entries:
                 if data["song"] or data["artist"]:
-                    song = f"[{data['song']}]({data['url']})" if data["url"] else data["song"]
+                    song = f"[{utl_t.escape_link_text(data['song'])}]({data['url']})" if data["url"] else utl_t.clean_text_escape_markdown(data["song"])
                     line = f"{member.mention}: {song} by **{data['artist']}**\n"
                 else:
                     line = f"{member.mention}: _error_\n"

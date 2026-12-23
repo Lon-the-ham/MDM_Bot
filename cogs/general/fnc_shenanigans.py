@@ -86,7 +86,7 @@ class ShenaniganFunctions():
 
         if author.strip() != "":
             if is_url:
-                text += f"-[{author.strip()}]({link.strip()})"
+                text += f"-[{utl_t.escape_link_text(author.strip())}]({link.strip()})"
             else:
                 text += f"-{author.strip()}"
         elif is_url:

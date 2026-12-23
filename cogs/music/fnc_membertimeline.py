@@ -326,7 +326,7 @@ class MemberTimelineFunctions():
                 years = f"{str(span['begin'])[:4]}–" + (str(span.get("end") or "?")[:4] if span.get("ended") else "")
             details = ' '.join(x for x in [utl_geo.flag(artist.get("country") or "") or "", f"`{artist.get('type') or '?'}`", years] if x)
             extra   = f" ({utl_t.clean_text(artist['disambiguation'])})" if artist.get("disambiguation") else ""
-            lines.append(f"{i}. [{utl_t.clean_text(artist.get('name', '?'))}]({MB_SITE}/artist/{artist.get('id')}){extra} {details}")
+            lines.append(f"{i}. [{utl_t.escape_link_text(artist.get('name', '?'))}]({MB_SITE}/artist/{artist.get('id')}){extra} {details}")
         footer = f"use {ctx.bot.prfx}mtl {search}; <index or country> to pick one"
         pages  = [discord.Embed(title=f"MusicBrainz search: {utl_t.clean_text(search)}"[:256], description=text, color=MB_COLOUR).set_footer(text=footer[:2048])
                   for text in utl_d.chunk_text(lines, 2000)]

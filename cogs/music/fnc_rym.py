@@ -237,7 +237,7 @@ class RymFunctions():
             release = div.find("a", class_="release", href=True)
             artist  = div.find("a", class_="artist")
             if release is not None and artist is not None and release.get_text(strip=True) and artist.get_text(strip=True):
-                top_releases.append(f"`{len(top_releases)+1}.` {artist.get_text(strip=True)} - [{release.get_text(strip=True)}]({RYM_URL}{release['href']})")
+                top_releases.append(f"`{len(top_releases)+1}.` {artist.get_text(strip=True)} - [{utl_t.escape_link_text(release.get_text(strip=True))}]({RYM_URL}{release['href']})")
 
         if not top_releases and not detail_text:
             await ctx.send(f"Error: could not find genre. {utl_g.emoji('disappointed')}")

@@ -303,7 +303,7 @@ class MetalArchivesFunctions():
         lines = []
         for i, band in enumerate(bands, start=1):
             aka = f" (a.k.a. {', '.join(band['akas'])})" if band["akas"] else ""
-            lines.append(f"{i}. [{band['name']}]({band['link']}){aka} {MetalArchivesFunctions.country_display(band['country'])} `{band['genre']}`")
+            lines.append(f"{i}. [{utl_t.escape_link_text(band['name'])}]({band['link']}){aka} {MetalArchivesFunctions.country_display(band['country'])} `{band['genre']}`")
         footer = f"{total} search results on MA - use {ctx.bot.prfx}ma {search}; <index or country> to pick one"
         title  = f"Search results: {utl_t.clean_text(search)}"[:256]
         pages  = [discord.Embed(title=title, description=text, color=MA_COLOUR).set_footer(text=footer[:1900]) for text in utl_d.chunk_text(lines, PAGE_TEXT_LIMIT)]
@@ -342,7 +342,7 @@ class MetalArchivesFunctions():
         for release in releases:
             kind = release["type"].lower()
             key  = kind if kind in groups else "other"
-            name = f"[{release['name']}]({release['link']})" if release["link"] else release["name"]
+            name = f"[{utl_t.escape_link_text(release['name'])}]({release['link']})" if release["link"] else utl_t.clean_text_escape_markdown(release["name"])
             line = f"{name} ({release['year']})" if key != "other" else f"{name} {release['type']} ({release['year']})"
             groups[key].append(line)
 
@@ -408,7 +408,7 @@ class MetalArchivesFunctions():
         elif len(similar) == 0:
             text = "No similar artists mentioned on the Metal Archives."
         else:
-            text = "**Similar Artists:**\n" + '\n'.join(f"[{s['name']}]({s['link']}) - {MetalArchivesFunctions.country_display(s['country'])}\n{s['genre']} `({s['score']})`" for s in similar[:MA_SIMILAR_MAX])
+            text = "**Similar Artists:**\n" + '\n'.join(f"[{utl_t.escape_link_text(s['name'])}]({s['link']}) - {MetalArchivesFunctions.country_display(s['country'])}\n{s['genre']} `({s['score']})`" for s in similar[:MA_SIMILAR_MAX])
         embed = discord.Embed(title=info["name"], description=text[:4096], url=band["link"], color=MA_COLOUR)
         embed.set_thumbnail(url=info["picture"])
         return embed

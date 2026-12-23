@@ -97,9 +97,13 @@ class TransformationUtils():
 
 
     def escape_link_text(s) -> str:
-        """clean_text_escape_markdown for the text of a masked link [text](url), where Discord shows the backslashes: only brackets are escaped,
-        unless the text has a complete pair of markdown signs (LINK_FORMATTING). Only for link texts: Discord parses them on their own,
-        elsewhere a sign left as it is could pair with one in the text around it (e.g. a URL or an emoji name after it)"""
-        if LINK_FORMATTING.search(str(s)):
-            return TransformationUtils.clean_text_escape_markdown(s)
-        return re.sub(r"([\[\]])", r"\\\1", TransformationUtils.clean_text(s))
+        """clean_text_escape_markdown for the text of a masked link [text](url), where Discord shows the backslashes: only what would break is escaped,
+        markdown signs if there is a complete pair (LINK_FORMATTING), brackets if they aren't balanced ('Song [Live]' stays as it is).
+        Only for link texts: Discord parses them on their own, elsewhere a sign left as it is could pair with one in the text around it
+        (e.g. a URL or an emoji name after it)"""
+        text = TransformationUtils.clean_text(s)
+        if LINK_FORMATTING.search(text):
+            text = re.sub(r"([*_~|])", r"\\\1", text)
+        if re.search(r"[\[\]]", re.sub(r"\[[^\[\]]*\]", "", text)):
+            text = re.sub(r"([\[\]])", r"\\\1", text)
+        return text

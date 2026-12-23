@@ -13,6 +13,7 @@ from cogs.utils.utl_general       import GeneralUtils      as utl_g
 from cogs.utils.utl_geo           import GeoUtils          as utl_geo
 from cogs.utils.utl_simple        import SimpleUtils       as utl_s
 from cogs.utils.utl_simple        import is_emoji
+from cogs.utils.utl_trans         import TransformationUtils as utl_t
 
 try:
     from bs4 import BeautifulSoup
@@ -406,7 +407,7 @@ class NowPlayingFunctions():
 
     async def build_embed(ctx, member, data: dict, show_tags: bool, custom: bool, called: list[str]):
         await utl_ct.save_length(data)
-        description = f"[{data['song']}]({data['url']})" if data["url"] and data["song"] else (data["song"] or "")
+        description = f"[{utl_t.escape_link_text(data['song'])}]({data['url']})" if data["url"] and data["song"] else utl_t.clean_text_escape_markdown(data["song"] or "")
         description += f"\nby **{data['artist']}**" + (f" | {data['album']}" if data["album"] else "")
         embed = discord.Embed(description=description.strip()[:4096], color=data["colour"])
         embed.set_author(name=data["author"][:256], icon_url=member.display_avatar.url)
