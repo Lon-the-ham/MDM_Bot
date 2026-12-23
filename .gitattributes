@@ -1,0 +1,2 @@
+# shell scripts run on the Pi: bash can't run them with Windows line endings, also not after a checkout on Windows
+*.sh text eol=lf
