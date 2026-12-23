@@ -14,7 +14,6 @@ from pathlib import Path
 
 from cogs.admin.utl_activity import ActivityUtils as utl_act
 from cogs.admin.utl_activity import DATABASE_DIR, ROOT_DIR
-from cogs.music.utl_caches import CacheUtils as utl_ca
 from cogs.utils.utl_defaults import FM_INDEXES
 from cogs.utils.utl_general  import GeneralUtils  as utl_g
 from cogs.utils.utl_simple   import SimpleUtils   as utl_s
@@ -339,6 +338,7 @@ class BackupUtils():
     def prepare_upload(source: Path, work_dir: Path) -> Path:
         """compressed copy of fm.db without indexes (they are rebuilt after a download), returns the path of the .gz file
         secure_delete zeroes the pages of the dropped indexes, so they compress to almost nothing (no VACUUM needed, which would need even more space)"""
+        from cogs.music.utl_caches import CacheUtils as utl_ca # here, so the backup to discord (reboot messenger) works without the music utilities
         copy = work_dir / "fm.db"
         BackupUtils.snapshot(source, copy)
         con = sqlite3.connect(copy)

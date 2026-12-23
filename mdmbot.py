@@ -45,6 +45,7 @@ class MDMBot(commands.Bot):
         self.cooldown_settings          = {}
         self.modtier_settings           = {}
         self.moderated_server_ids       = []
+        self.failed_extensions          = [] # main cogs that could not be loaded (reported in the bot channel after login)
         self.setup_done                 = False # on_ready setup only once (on_ready can fire again after reconnects)
 
 
@@ -84,11 +85,25 @@ class MDMBot(commands.Bot):
 
 
     async def setup_hook(self):
+        # before the cogs are loaded: the time loops already read and write settings when they are created (new instances have no databases yet)
+        try:
+            blf.create_necessary_databases(self)
+        except Exception as e:
+            utl_s.error(f"> error while creating databases: {e}")
+            utl_s.error(traceback.format_exc())
+
+        # a cog that can't be loaded doesn't stop the others
         for ext, setting in self.main_extension_dict.items():
-            if MDMBot.extension_enabled(setting):
-                await self.load_extension(ext)
-            else:
+            if not MDMBot.extension_enabled(setting):
                 utl_s.debug(f"> cog {ext} disabled")
+                continue
+            try:
+                await self.load_extension(ext)
+            except commands.ExtensionError as e:
+                original = getattr(e, "original", e) # ExtensionFailed wraps the actual exception
+                self.failed_extensions.append(ext)
+                utl_s.error(f"> error: cog {ext} could not be loaded: {original}")
+                utl_s.error(''.join(traceback.format_exception(type(original), original, original.__traceback__)))
 
         # optional cogs are not part of the repository: silently skipped if they don't exist
         for ext, setting in self.optional_extension_dict.items():
@@ -111,8 +126,7 @@ class MDMBot(commands.Bot):
             await utl_act.enforce_single_activity(self)
             return
         try:
-            # setup/load meta information
-            blf.create_necessary_databases(self)
+            # setup/load meta information (the databases are created in setup_hook)
             blf.setup_botsettings_defaults()
             blf.setup_genre_aliases()
             blf.setup_moderated_servers(self)
@@ -136,7 +150,10 @@ class MDMBot(commands.Bot):
             channel = await utl_act.bot_channel(self)
             emoji   = utl_g.emoji("login")
             await channel.send(f'`I have logged in` {emoji}')
-                        
+            if self.failed_extensions:
+                names = ', '.join(f"`{ext.split('.')[-1]}`" for ext in self.failed_extensions)
+                await channel.send(f"⚠️ Could not load: {names}. Their features don't work until this is fixed and the bot restarted, see the console output for details."[:2000])
+
         except Exception as e:
             utl_s.error(f"> error in executing on_ready: {e}")
             utl_s.error(traceback.format_exc())
