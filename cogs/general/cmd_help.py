@@ -22,9 +22,9 @@ class Help(commands.Cog):
     async def _help(self, ctx, *, args: str = ""):
         """shows command info
 
-        `<prefix>help` lists all categories with their commands.
-        `<prefix>help <number>` (or `<prefix>help cog <number/name>`) shows a category, `<prefix>help <command>` a command.
-        Mods can add `simple` or `mod` to hide or only show mod commands, e.g. `<prefix>help mod 2`."""
+        `<prefix>help` lists all categories, `<prefix>help <number>` shows a category, `<prefix>help <command>` a command.
+        🔒 Add `simple` or `mod` to hide or only show mod commands, e.g. `<prefix>help mod 2`.
+        """
         async with ctx.typing():
             await fnc_hlp.help(ctx, args.split())
 

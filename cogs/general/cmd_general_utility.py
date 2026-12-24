@@ -61,10 +61,8 @@ class General_Utility(commands.Cog):
     async def _qp(self, ctx: commands.Context, *, args: str = ""):
         """Quickpoll
 
-        Default adds 2 reacts: yes/no.
-        With `<prefix>qp <question> options: <list of things separated by commas>` you can create an embed with up to 20 options.
-
-        (🔒 By making the 1st argument a #channel mention you can send it over to that channel.)
+        `<prefix>qp <question>` for yes/no, `<prefix>qp <question> options: <option>, <option>` for up to 20 options.
+        🔒 With a #channel as 1st argument it is sent to that channel.
         """
         await fnc_msg.quickpoll(ctx, args.split())
 
@@ -83,9 +81,7 @@ class General_Utility(commands.Cog):
         `<prefix>roll 20`: random number from 1 to 20 (without argument 1 to 6)
         `<prefix>roll pizza; sushi; tacos`: picks one option
         `<prefix>roll bl`: random item from your backlog
-        `<prefix>roll 2D6+3`: dice rolls, e.g. `4D6k3` keeps the 3 highest, `1D20+5 Initiative` adds a label
-
-        Many more dice modifiers (exploding, rerolls, successes, Fate dice, ...) are in the command reference.
+        `<prefix>roll 2D6+3`: dice rolls (more in the command reference)
         """
         await fnc_rll.roll(ctx, args.split())
 
@@ -187,11 +183,9 @@ class General_Utility(commands.Cog):
     async def _remind(self, ctx, *, args: str = ""):
         """Sets a reminder
 
-        `<prefix>remind in 5 hours <text>` or `<prefix>remind 1.5h <text>`
-        `<prefix>remind at <UNIX timestamp> <text>`
-
+        `<prefix>remind in 5 hours <text>`, `<prefix>remind 1.5h <text>` or `<prefix>remind at <UNIX timestamp> <text>`
         `<prefix>reminders` shows and removes your reminders.
-        With manage server permission `<prefix>remind <@user> in 5 hours <text>` reminds someone else.
+        🔒 `<prefix>remind <@user> in 5 hours <text>` reminds someone else (needs manage server permission).
         """
         await fnc_rem.remind(ctx, args)
 
@@ -277,9 +271,8 @@ class General_Utility(commands.Cog):
     async def _threadsinfo(self, ctx: commands.Context, *, args: str = ""):
         """Shows the open threads for each publicly readable channel of a server.
 
-        Provide channel id, name or mention as argument to get a list of all threads of that channel.
-        Provide argument `a` to get an alphabetical list of all open threads of public channels.
-        🔒 Provide argument `mod` to get all open threads for non-publicly readable channels (needs manage server permission).
+        `<prefix>threads <#channel>` shows all threads of that channel, `<prefix>threads a` an alphabetical list.
+        🔒 `<prefix>threads mod` shows the threads of non-public channels (needs manage server permission).
         """
         await fnc_srv.threads(ctx, args.split())
 
@@ -295,10 +288,8 @@ class General_Utility(commands.Cog):
     async def _timezone_by_location(self, ctx, *, args: str = ""):
         """Show time of given location
 
-        Give argument `<city>` or `<city>, <country>` or `<city>, <state>, <country>`.
-        You can also use `<zip code>, <country>`
-
-        You can also set your location with `<prefix>tz set <location>` and remove it with `<prefix>tz remove`.
+        `<prefix>tz <city>, <country>` (country optional) or `<prefix>tz <zip code>, <country>`
+        `<prefix>tz set <location>` saves your location.
         """
         await fnc_loc.timezone(ctx, args)
 
@@ -308,10 +299,8 @@ class General_Utility(commands.Cog):
     async def _weather_by_location(self, ctx, *, args: str = ""):
         """Show weather of given location
 
-        Give argument `<city>` or `<city>, <country>` or `<city>, <state>, <country>`.
-        You can also use `<zip code>, <country>`
-
-        You can also set your location with `<prefix>we set <location>` and remove it with `<prefix>we remove`.
+        `<prefix>we <city>, <country>` (country optional) or `<prefix>we <zip code>, <country>`
+        `<prefix>we set <location>` saves your location.
         """
         await fnc_loc.weather(ctx, args, False)
 
@@ -321,10 +310,8 @@ class General_Utility(commands.Cog):
     async def _weatherforecast_by_location(self, ctx, *, args: str = ""):
         """Show weather forecast of given location
 
-        Give argument `<city>` or `<city>, <country>` or `<city>, <state>, <country>`.
-        You can also use `<zip code>, <country>`
-
-        You can also set your location with `<prefix>we set <location>` and remove it with `<prefix>we remove`.
+        `<prefix>wf <city>, <country>` (country optional) or `<prefix>wf <zip code>, <country>`
+        `<prefix>we set <location>` saves your location.
         """
         await fnc_loc.weather(ctx, args, True)
 
@@ -378,7 +365,7 @@ class General_Utility(commands.Cog):
     async def _calculate(self, ctx: commands.Context, *, args: str = ""):
         """Computation via WolframAlpha
 
-        This command can be used to make simple calculations, but also to query other things that WolframAlpha can handle such as "How far is Tokyo from Osaka".
+        Calculates or answers questions, e.g. `<prefix>calc How far is Tokyo from Osaka`
         """
         await fnc_web.calculate(ctx, args)
 
@@ -389,8 +376,7 @@ class General_Utility(commands.Cog):
     async def _gpt_query(self, ctx: commands.Context, *, args: str = ""):
         """Query Chat GPT
 
-        Note that this command makes an OpenAI query without any information about the user that the bot otherwise has.
-        Previous conversation is only included if the bot master turned context on (then your GPT queries and answers of the past day in this channel, and a message you reply to).
+        `<prefix>gpt <question>`
         """
         await fnc_gpt.gpt(ctx, args)
 
@@ -416,7 +402,7 @@ class General_Utility(commands.Cog):
     async def _wikipedia(self, ctx: commands.Context, *, args: str = ""):
         """Queries wikipedia for information
 
-        Shows the beginning of the Wikipedia article with that title (English Wikipedia, Japanese for Japanese queries).
+        Shows the beginning of the Wikipedia article with that title.
         """
         await fnc_web.wikipedia(ctx, args)
 

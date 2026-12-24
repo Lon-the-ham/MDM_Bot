@@ -2712,7 +2712,7 @@ Set X with [`-set inactivityfilter days <number>`](#%EF%B8%8F-set-inactivityfilt
 
 aliases: `day`, `time`, `triggertime`
 
-🔒 Sets the amount of days people can be inactive without being put into inactivity/slumber channel (if the user inactivity filter is enabled)
+🔒 Set after how many days members count as inactive
 
 `-set inactivityfilter days <number>`, at least 7
 

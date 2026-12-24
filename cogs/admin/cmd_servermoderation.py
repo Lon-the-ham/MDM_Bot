@@ -134,7 +134,7 @@ class Administration_of_Server(commands.Cog):
     async def _userinfo(self, ctx: commands.Context, *, args: str = ""):
         """🔒 Show info about user
 
-        `<prefix>userinfo <user>` (members of the server only)
+        `<prefix>userinfo <user>`
         """
         await fnc_mod.userinfo(ctx, args.split())
 

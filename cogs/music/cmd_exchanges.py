@@ -42,7 +42,7 @@ class Music_Exchange(commands.Cog):
     async def _pairs(self, ctx, *, args: str = ""):
         """Pairings
 
-        `<prefix>pairs 6` or `<prefix>pairs anna; ben; chris` (with an odd number the first is paired twice)
+        `<prefix>pairs 6` or `<prefix>pairs anna; ben; chris`
         """
         await fnc_ex.pairs(ctx, args)
 

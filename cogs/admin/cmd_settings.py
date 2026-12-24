@@ -82,7 +82,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_botspam(self, ctx, *, args: str = ""):
         """🔒 Set the botspam/notifications channel
 
-        Use `<prefix>set botspam <#channel>` (or channel ID/name, `none` to remove).
+        Use `<prefix>set botspam <#channel>`.
         This channel will be used for all kinds of notifications from this bot.
         """
         await fnc_set.set_channel(ctx, args.split(), "botspam channel")
@@ -94,7 +94,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_general(self, ctx, *, args: str = ""):
         """🔒 Set the general channel
 
-        Use `<prefix>set general <#channel>` (or channel ID/name, `none` to remove).
+        Use `<prefix>set general <#channel>`.
         This channel is where welcome messages will appear.
         """
         await fnc_set.set_channel(ctx, args.split(), "general channel")
@@ -106,7 +106,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_rolechannel(self, ctx, *, args: str = ""):
         """🔒 Set the roles channel
 
-        Use `<prefix>set rolechannel <#channel>` (or channel ID/name, `none` to remove).
+        Use `<prefix>set rolechannel <#channel>`.
         This channel is where users can assign/unassign roles to themselves by placing reacts.
         """
         await fnc_set.set_channel(ctx, args.split(), "role channel")
@@ -180,7 +180,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_accesswallrole(self, ctx, *, args: str = ""):
         """🔒 Set the access wall role.
 
-        Use role mention, ID or name. Or use argument `none` to remove.
+        `<role>`, or `none` to remove
         """
         await fnc_set.set_special_role(ctx, args.split(), "access wall role")
 
@@ -191,7 +191,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_botdisplayrole(self, ctx, *, args: str = ""):
         """🔒 Set the bot display role.
 
-        Use role mention, ID or name. Or use argument `none` to remove.
+        `<role>`, or `none` to remove
         """
         await fnc_set.set_special_role(ctx, args.split(), "bot display role")
 
@@ -202,7 +202,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_communityrole(self, ctx, *, args: str = ""):
         """🔒 Set the community role.
 
-        Use role mention, ID or name. Or use argument `none` to remove.
+        `<role>`, or `none` to remove
         """
         await fnc_set.set_special_role(ctx, args.split(), "community role")
 
@@ -213,7 +213,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_inactivityrole(self, ctx, *, args: str = ""):
         """🔒 Set the inactivity role.
 
-        Use role mention, ID or name. Or use argument `none` to remove.
+        `<role>`, or `none` to remove
         """
         await fnc_set.set_special_role(ctx, args.split(), "inactivity role")
 
@@ -224,7 +224,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_timeoutrole(self, ctx, *, args: str = ""):
         """🔒 Set the timeout role.
 
-        Use role mention, ID or name. Or use argument `none` to remove.
+        `<role>`, or `none` to remove
         """
         await fnc_set.set_special_role(ctx, args.split(), "timeout role")
 
@@ -235,7 +235,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_verifiedrole(self, ctx, *, args: str = ""):
         """🔒 Set the verified role.
 
-        Use role mention, ID or name. Or use argument `none` to remove.
+        `<role>`, or `none` to remove
         """
         await fnc_set.set_special_role(ctx, args.split(), "verified role")
 
@@ -319,7 +319,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_genretagreminder(self, ctx, *, args: str = ""):
         """🔒 Enable/disable genre tag reminder
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         Set the channels where it's active with `<prefix>set genretagchannel`.
         """
         await fnc_set.switch_functionality(ctx, args.split(), "genre tag reminder")
@@ -331,7 +331,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_memo(self, ctx, *, args: str = ""):
         """🔒 Enable/disable memo/backlog commands
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_functionality(ctx, args.split(), "backlog functionality")
 
@@ -342,7 +342,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_pingterest(self, ctx, *, args: str = ""):
         """🔒 Enable/disable pingable interests
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_functionality(ctx, args.split(), "pingable interests functionality")
 
@@ -353,7 +353,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_reactionroles(self, ctx, *, args: str = ""):
         """🔒 Enable/disable reaction roles
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_functionality(ctx, args.split(), "reaction roles")
 
@@ -364,7 +364,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_reminders(self, ctx, *, args: str = ""):
         """🔒 Enable/disable reminders for non-mods
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         If turned off, only users with manage server permission can create new reminders.
         """
         await fnc_set.switch_functionality(ctx, args.split(), "reminder functionality")
@@ -376,7 +376,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_suppressbotspam(self, ctx, *, args: str = ""):
         """🔒 Enable/disable suppression of edit/delete notifications in the botspam channel
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_functionality(ctx, args.split(), "suppress botspam edit/delete")
 
@@ -387,7 +387,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_timeout(self, ctx, *, args: str = ""):
         """🔒 Enable/disable timeout system
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         Muted members get the `<prefix>set timeoutrole` role instead of their other roles.
         """
         await fnc_set.switch_functionality(ctx, args.split(), "timeout system")
@@ -412,7 +412,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_turingaction(self, ctx, *, args: str = ""):
         """🔒 Set whether the turing test kicks or bans
 
-        1st arg needs to be `kick` (default) or `ban`.
+        `kick` (default) or `ban`
         Kicked users can rejoin and try again, banned users can't.
         """
         await fnc_set.set_turing_action(ctx, args.split())
@@ -424,7 +424,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_turingbanmsg(self, ctx, *, args: str = ""):
         """🔒 Enable/disable the DM to users kicked/banned by the turing test
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         Set the text via `<prefix>set turingbantext <text>`.
         """
         await fnc_set.switch_functionality(ctx, args.split(), "turing ban message")
@@ -447,7 +447,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_welcome(self, ctx, *, args: str = ""):
         """🔒 Enable/disable welcome messages
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         Sent to the general channel on join (with access wall: on verification).
         """
         await fnc_set.switch_functionality(ctx, args.split(), "welcome message")
@@ -468,7 +468,7 @@ class Administration_of_Settings(commands.Cog):
     @_set_inactivityfilter.command(name="days", aliases = ["day", "time", "triggertime"])
     @commands.check(SERVER)
     async def _set_inactivityfilter_days(self, ctx, *, args: str = ""):
-        """🔒 Sets the amount of days people can be inactive without being put into inactivity/slumber channel (if the user inactivity filter is enabled)
+        """🔒 Set after how many days members count as inactive
 
         `<prefix>set inactivityfilter days <number>` (at least 7)
         """
@@ -487,8 +487,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_penaltynotifier(self, ctx, *, args: str = ""):
         """🔒 Enable/disable DM notifications to users who get banned/kicked/muted
 
-        1st arg needs to be `on` or `off`.
-        Only full members (with verified/community role, depending on settings) get notified.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "user mute/ban/kick")
 
@@ -499,7 +498,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_detailederrornotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable detailed error reports in the botspam channel
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "detailed error reporting")
 
@@ -510,7 +509,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_channelnotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for created/deleted channels
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "create/delete channel")
 
@@ -521,7 +520,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_threadnotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for created/deleted threads
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "create/delete thread")
 
@@ -532,7 +531,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_rolenotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for created/deleted roles
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "create/delete role")
 
@@ -543,7 +542,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_assignnotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for assigned/unassigned roles
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "assign role")
 
@@ -554,7 +553,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_vcnotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for users joining/leaving voice chats
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "join/leave voicechat")
 
@@ -565,7 +564,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_joinleavenotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for users joining/leaving the server
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "join/leave server")
 
@@ -576,7 +575,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_editnotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for edited and deleted messages
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "edit message")
 
@@ -587,7 +586,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_usernamenotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for users changing their server name
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "user name change")
 
@@ -598,7 +597,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_eventnotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for scheduled events
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "scheduled event")
 
@@ -609,7 +608,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_invitenotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for created invites
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "invite")
 
@@ -620,7 +619,7 @@ class Administration_of_Settings(commands.Cog):
     async def _set_modsmodsmodsnotification(self, ctx, *, args: str = ""):
         """🔒 Enable/disable notifications for when users write 'mods mods mods'
 
-        1st arg needs to be `on` or `off`.
+        `on` or `off`
         """
         await fnc_set.switch_notification(ctx, args.split(), "mods mods mods")
 

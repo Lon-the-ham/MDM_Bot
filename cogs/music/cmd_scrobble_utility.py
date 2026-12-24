@@ -75,7 +75,7 @@ class Music_Scrobbling(commands.Cog):
     async def _reload_scrobble_databases(self, ctx, *, args: str = ""):
         """🔒 Resync the scrobble data of everyone
 
-        Rematches all scrobbled names (also after new letter rules), `<prefix>reloaddbs full` also removes duplicates (takes a while).
+        Rematches all scrobbled names, `<prefix>reloaddbs full` also removes duplicates (takes a while).
         """
         await fnc_su.reload_scrobble_databases(ctx, args.split())
 
@@ -594,7 +594,7 @@ class Music_Scrobbling(commands.Cog):
     async def _fromcountry(self, ctx, *, args: str = ""):
         """Your artists from a given place
 
-        `<prefix>from <country or region>`, as far as the bot knows the artists' area.
+        `<prefix>from <country or region>`
         """
         await fnc_si.artists_from(ctx, args.split())
 
@@ -653,7 +653,7 @@ class Music_Scrobbling(commands.Cog):
         """🔒 Ban users from being displayed on who knows lists
 
         `<prefix>wkban <users>` (mentions, IDs or last.fm names)
-        Also removes their crowns, and they can't gain new ones. In global who knows they're shown as 'private user'.
+        Also removes their crowns, and they can't gain new ones.
         """
         await fnc_cr.set_ban(ctx, args.split(), "wk_banned", True)
 
@@ -680,7 +680,7 @@ class Music_Scrobbling(commands.Cog):
         """🔒 Ban users from having their scrobbles saved in this bot's database
 
         `<prefix>scban <users>` (mentions, IDs or last.fm names)
-        Deletes their scrobbles and crowns (after confirmation). Their now playing commands still work.
+        Deletes their scrobbles and crowns (after confirmation).
         """
         await fnc_cr.set_ban(ctx, args.split(), "scrobble_banned", True)
 

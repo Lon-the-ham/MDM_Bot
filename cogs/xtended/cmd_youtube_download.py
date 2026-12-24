@@ -34,7 +34,7 @@ class YouTube_Download(commands.Cog):
     async def _youtube_audioextract(self, ctx, *, args: str = ""):
         """㊙️ Extracts the audio of a YouTube video
 
-        `<prefix>ytmp3 <URL>` sends the audio as mp3 (or m4a without ffmpeg on the host).
+        `<prefix>ytmp3 <URL>` sends the audio as mp3.
         """
         await fnc_yt.youtube_download(ctx, args, True)
 

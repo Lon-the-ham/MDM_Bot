@@ -243,7 +243,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
         """Plays of an artist on this server
 
         `<prefix>sap <artist>` with top listeners and a graph over time, add e.g. `year` or `2023`.
-        With `--albums` (or `--releases`) the graph's bars are split by album instead of by listener, the same as `<prefix>sapa`.
+        `<prefix>sapa` splits the graph by album.
         """
         await fnc_st.server_plays(ctx, args.split(), "artist")
 
@@ -255,8 +255,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
     async def _serverartistplaysalbums(self, ctx, *, args: str = ""):
         """Plays of an artist on this server by album
 
-        `<prefix>sapa <artist>` like `<prefix>sap`, but the graph's bars are split by album instead of by listener (the 8 albums with most plays, the rest as others).
-        Add e.g. `year` or `2023`.
+        `<prefix>sapa <artist>`: like `<prefix>sap`, but the graph is split by album instead of by listener.
         """
         await fnc_st.server_plays(ctx, args.split(), "artist", True)
 

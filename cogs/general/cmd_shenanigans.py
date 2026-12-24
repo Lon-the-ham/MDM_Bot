@@ -62,8 +62,7 @@ class Shenanigans(commands.Cog):
         `inspire`: quote;; optional author;; optional link
         `mrec`: link;; optional filter name;; optional filter alias
         `sudo`: command name;; response;; optional second response
-        `customtext`: trigger text;; response text;; optional trigger type (`standard`, `strict` or `include`)
-        `customreact`: trigger text;; reaction emoji(s);; optional trigger type (`standard`, `strict` or `include`)
+        `customtext`/`customreact`: trigger text;; response text/emoji(s);; optional trigger type (`standard`, `strict` or `include`)
         """
         await fnc_sh.add(ctx, args)
 
@@ -75,7 +74,7 @@ class Shenanigans(commands.Cog):
     async def _edit_a_shenanigan(self, ctx: commands.Context, *, args: str = ""):
         """🔒 Replaces DB entry
 
-        `<prefix>editshenanigan <table> <id> <arg>;; <arg>`: replaces the entry with that ID by the new one (the ID stays), the arguments are the same as in `<prefix>addshenanigan`.
+        `<prefix>editshenanigan <table> <id> <arg>;; <arg>`, same arguments as in `<prefix>addshenanigan`.
         """
         await fnc_sh.edit(ctx, args)
 
