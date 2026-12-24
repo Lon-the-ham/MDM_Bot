@@ -58,7 +58,6 @@ class TimeUtils():
 
 
 
-
     def weekday_number(word: str):
         """0 (monday) to 6 (sunday) of a weekday name or its start of at least 2 letters ('fri', 'thurs', 'su'), None if it isn't one"""
         word = str(word).strip().lower().rstrip(".")
@@ -66,7 +65,6 @@ class TimeUtils():
             return None
         found = [i for i, day in enumerate(WEEKDAYS) if day.startswith(word)]
         return found[0] if len(found) == 1 else None
-
 
 
 
@@ -150,6 +148,7 @@ class TimeUtils():
                 return (day - today.day) * DAY
             return TimeUtils.months_to_seconds(amount, day_arg, from_timestamp)
 
+        # single words
         if words == ["daily"]:
             return DAY
         if words == ["weekly"]:
@@ -157,6 +156,7 @@ class TimeUtils():
         if words in [["fortnightly"], ["biweekly"]]:
             return 14*DAY
 
+        # 'monthly (on) <day>'
         if words[0] == "monthly":
             if len(words) == 1:
                 return TimeUtils.months_to_seconds(1, None, from_timestamp)
@@ -164,6 +164,7 @@ class TimeUtils():
             if len(day_words) == 1:
                 return months_on_day(1, day_words[0])
 
+        # 'yearly (on) <month> <day>'
         if words[0] == "yearly":
             if len(words) == 1:
                 return TimeUtils.years_to_seconds(1, None, None, from_timestamp)

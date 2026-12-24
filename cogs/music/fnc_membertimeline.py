@@ -165,13 +165,10 @@ class MemberTimelineFunctions():
 
 
 
-    def mb_timeline(page: dict, groups: list[dict], today: datetime.date, live: bool, eps: bool) -> Timeline:
-        """timeline of a MusicBrainz artist page (with artist-rels) and its release groups"""
-        mbid     = str(page.get("id", ""))
-        releases = MemberTimelineFunctions.mb_releases(groups, mbid, eps)
-
-        # member relations, the same person and period merged (MusicBrainz often has one relation per instrument)
-        people = {} # person id -> {"name", "stints": {(begin, end, ended, live): {"roles", "original"}}}
+    def mb_people(page: dict, live: bool) -> dict:
+        """person id -> {'name', 'stints': {(begin, end, ended, live): {'roles', 'original'}}} of the member relations,
+        the same person and period merged (MusicBrainz often has one relation per instrument)"""
+        people = {}
         for relation in page.get("relations", []):
             if relation.get("target-type") != "artist" or relation.get("direction") != "backward" or relation.get("type") not in MB_MEMBER_TYPES:
                 continue
@@ -182,38 +179,56 @@ class MemberTimelineFunctions():
             person = artist.get("id") or artist.get("name")
             if not person:
                 continue
-            name   = str(artist.get("name") or relation.get("target-credit") or "?") # (the main name: 'credited as' names are rarer and sometimes misspelt)
-            entry  = people.setdefault(person, {"name": name, "stints": {}})
-            key    = (relation.get("begin"), relation.get("end"), bool(relation.get("ended")), is_live)
-            stint  = entry["stints"].setdefault(key, {"roles": [], "original": False})
+            name              = str(artist.get("name") or relation.get("target-credit") or "?") # (the main name: 'credited as' names are rarer and sometimes misspelt)
+            entry             = people.setdefault(person, {"name": name, "stints": {}})
+            key               = (relation.get("begin"), relation.get("end"), bool(relation.get("ended")), is_live)
+            stint             = entry["stints"].setdefault(key, {"roles": [], "original": False})
             stint["roles"]    = sort_roles(stint["roles"] + MemberTimelineFunctions.mb_roles(relation))
             stint["original"] = stint["original"] or "original" in [str(a).lower() for a in relation.get("attributes", [])]
+        return people
 
-        # period of the band: its own dates, else the earliest/latest known date
-        # a member's start or a release only moves the band's start if it is clearly earlier ('1981' doesn't move 1981-10-28 to 1981-01-01, the member is clamped instead)
-        span       = page.get("life-span") or {}
-        dates      = [(MemberTimelineFunctions.mb_date(k[0], "start"), MemberTimelineFunctions.mb_date(k[0], "end")) for p in people.values() for k in p["stints"]]
-        dates     += [(MemberTimelineFunctions.mb_date(g.get("first-release-date"), "middle"), MemberTimelineFunctions.mb_date(g.get("first-release-date"), "end"))
-                      for g in groups if MemberTimelineFunctions.mb_release_kind(g, mbid, eps)]
-        band_start = MemberTimelineFunctions.mb_date(span.get("begin"), "start")
-        known      = [shown for shown, latest in dates if shown is not None and (band_start is None or latest < band_start)]
-        founded    = band_start # (members without start date are counted from here: original ones for sure, others marked as uncertain)
-        band_start = min([band_start] + known if band_start is not None else known, default=None)
-        ended      = bool(span.get("ended"))
-        band_end   = MemberTimelineFunctions.mb_date(span.get("end"), "end") if ended else None
-        if ended and band_end is None:
-            ends     = [MemberTimelineFunctions.mb_date(k[1], "end") for p in people.values() for k in p["stints"]] + [r.date for r in releases]
-            band_end = max([d for d in ends if d is not None], default=today)
+
+
+    def mb_period(span: dict, periods: list[tuple], release_dates: list[str], today: datetime.date) -> tuple:
+        """(founding date or None, start, end or None if active) of the band: its own dates (life-span), else the earliest/latest known date
+        periods: (begin, end) of the members, release_dates: of its albums, all as on MusicBrainz"""
+        date    = MemberTimelineFunctions.mb_date
+        founded = date(span.get("begin"), "start")
+        # a member's start or a release only moves the band's start if it is clearly earlier ('1981' doesn't move 1981-10-28, the member is clamped instead)
+        dates   = [(date(begin, "start"), date(begin, "end")) for begin, _ in periods] + [(date(text, "middle"), date(text, "end")) for text in release_dates]
+        known   = [shown for shown, latest in dates if shown is not None and (founded is None or latest < founded)]
+        start   = min(known + ([founded] if founded is not None else []), default=None)
+
+        end = None
+        if span.get("ended"):
+            end = date(span.get("end"), "end")
+            if end is None:
+                ends = [date(left, "end") for _, left in periods] + [date(text, "middle") for text in release_dates]
+                end  = max([d for d in ends if d is not None], default=today)
+        latest = min(end or today, today)
+        if start is None or start > latest:
+            start = min(known + [latest - datetime.timedelta(days=365)])
+        return founded, start, end
+
+
+
+    def mb_timeline(page: dict, groups: list[dict], today: datetime.date, live: bool, eps: bool) -> Timeline:
+        """timeline of a MusicBrainz artist page (with artist-rels) and its release groups"""
+        mbid     = str(page.get("id", ""))
+        releases = MemberTimelineFunctions.mb_releases(groups, mbid, eps)
+        people   = MemberTimelineFunctions.mb_people(page, live)
+
+        periods       = [(begin, end) for person in people.values() for begin, end, _, _ in person["stints"]]
+        release_dates = [group.get("first-release-date") for group in groups if MemberTimelineFunctions.mb_release_kind(group, mbid, eps)]
+        founded, band_start, band_end = MemberTimelineFunctions.mb_period(page.get("life-span") or {}, periods, release_dates, today)
         period_end = min(band_end or today, today)
-        if band_start is None or band_start > period_end:
-            band_start = min(known + [period_end - datetime.timedelta(days=365)])
 
         members = []
         for entry in people.values():
             stints = []
             for (begin, end, left, is_live), data in entry["stints"].items():
                 start           = MemberTimelineFunctions.mb_date(begin, "start")
-                uncertain_start = start is None and not data["original"]
+                uncertain_start = start is None and not data["original"] # (original members were there from the start)
                 start           = start or founded or band_start
                 if start > period_end:
                     continue # (joins later: an announced member)
@@ -277,42 +292,53 @@ class MemberTimelineFunctions():
     #########################################################################################################
 
 
+    def today() -> datetime.date:
+        return datetime.datetime.now(datetime.timezone.utc).date()
+
+
+
     def fresh(updated: int) -> bool:
         """whether something saved at this time is within the info max age (host setting 'music info days')"""
         return updated >= utl_s.utcnow() - utl_m.info_max_age()
 
 
 
-    async def mb_page(bot, mbid: str, saved) -> dict:
-        """the band's page: the saved one within the info max age, else fetched (and saved), else an older saved one; raises if there is none"""
-        if saved is not None and saved["page"] is not None and MemberTimelineFunctions.fresh(saved["page_updated"]):
-            return saved["page"]
+    async def saved_or_fetched(saved, key: str, fetch):
+        """saved data of a band ('page', 'releases' or 'wikipedia' of utl_mi.saved_band): within the info max age the saved one,
+        else what the async function fetch returns, if that fails an older saved one (raises if there is none)"""
+        old = (saved or {}).get(key)
+        if old is not None and MemberTimelineFunctions.fresh(saved.get(f"{key}_updated", 0)):
+            return old
         try:
+            return await fetch()
+        except Exception as e:
+            if old is None:
+                raise
+            utl_s.debug(f"Error while fetching the {key} of a band, using the saved data: {e}")
+            return old
+
+
+
+    async def mb_page(bot, mbid: str, saved) -> dict:
+        """the band's MusicBrainz page (see saved_or_fetched)"""
+        async def fetch():
             await asyncio.sleep(MB_PAUSE)
             rjson = await utl_mi.musicbrainz_get(bot, f"artist/{mbid}", {"inc": MB_PAGE_INC}, retry=True)
-        except Exception:
-            if saved is not None and saved["page"] is not None:
-                return saved["page"]
-            raise
-        page = utl_mi.band_page(rjson)
-        if page is None:
-            return rjson # (no band: not saved, the command says so)
-        await asyncio.to_thread(utl_mi.save_band, mbid, page=page)
-        return page
+            page  = utl_mi.band_page(rjson)
+            if page is None:
+                return rjson # (no band: not saved, the command says so)
+            await asyncio.to_thread(utl_mi.save_band, mbid, page=page)
+            return page
+        return await MemberTimelineFunctions.saved_or_fetched(saved, "page", fetch)
 
 
 
     async def mb_release_groups(bot, mbid: str, saved) -> list[dict]:
-        """the band's studio albums and EPs: the saved ones within the info max age, else fetched (and saved), else older saved ones; raises if there are none"""
-        if saved is not None and saved["releases"] is not None and MemberTimelineFunctions.fresh(saved["releases_updated"]):
-            return saved["releases"]
-        try:
+        """the band's studio albums and EPs on MusicBrainz (see saved_or_fetched)"""
+        async def fetch():
             await asyncio.sleep(MB_PAUSE)
-            return await utl_mi.musicbrainz_release_groups(bot, mbid, retry=True)
-        except Exception:
-            if saved is not None and saved["releases"] is not None:
-                return saved["releases"]
-            raise
+            return await utl_mi.musicbrainz_release_groups(bot, mbid, retry=True) # (saves them)
+        return await MemberTimelineFunctions.saved_or_fetched(saved, "releases", fetch)
 
 
 
@@ -451,7 +477,7 @@ class MemberTimelineFunctions():
 
     async def wp_fetch(bot, band: dict) -> dict:
         """{'title': article title (None: no article), 'timelines': [[markup, url of Wikipedia's image or None], ...]} of the band's Wikipedia article,
-        or of its 'List of … members' article if the article has none (what is saved in info_bands: read again with each command, as the drawing depends on its options and the date)"""
+        or of its 'List of … members' article if that has none (saved as markup: the drawing depends on the command's options and the date)"""
         title = await MemberTimelineFunctions.wp_title(bot, band["links"])
         if not title:
             return {"title": None, "timelines": []}
@@ -473,23 +499,15 @@ class MemberTimelineFunctions():
 
 
     async def wikipedia_data(ctx, band: dict, notify: bool):
-        """the band's Wikipedia timelines (see wp_fetch): the saved ones within the info max age, else fetched (with the 'wikipedia' cooldown) and saved,
-        else (Wikipedia not answering, cooldown) older saved ones; None on cooldown without saved ones, raises on an error without saved ones"""
-        saved = band.get("saved") or {}
-        old   = saved.get("wikipedia")
-        if old is not None and MemberTimelineFunctions.fresh(saved.get("wikipedia_updated", 0)):
-            return old
-        if not await utl_d.cooldown_check(ctx, "wikipedia", notify=notify and old is None):
-            return old
-        try:
-            data = await MemberTimelineFunctions.wp_fetch(ctx.bot, band)
-        except Exception as e:
-            if old is not None:
-                utl_s.debug(f"Error while fetching the Wikipedia timeline of {band['name']}, using the saved one: {e}")
+        """the band's Wikipedia timelines (see wp_fetch and saved_or_fetched), on cooldown older saved ones or None"""
+        old = (band.get("saved") or {}).get("wikipedia")
+        async def fetch():
+            if not await utl_d.cooldown_check(ctx, "wikipedia", notify=notify and old is None):
                 return old
-            raise
-        await asyncio.to_thread(utl_mi.save_band, band["mbid"], wikipedia=data)
-        return data
+            data = await MemberTimelineFunctions.wp_fetch(ctx.bot, band)
+            await asyncio.to_thread(utl_mi.save_band, band["mbid"], wikipedia=data)
+            return data
+        return await MemberTimelineFunctions.saved_or_fetched(band.get("saved"), "wikipedia", fetch)
 
 
 
@@ -501,7 +519,7 @@ class MemberTimelineFunctions():
         title, timelines  = data["title"], data.get("timelines") or []
         url               = MemberTimelineFunctions.wp_url(title)
         band["wikipedia"] = {"url": url, "timelines": len(timelines), "png": None}
-        today = datetime.datetime.now(datetime.timezone.utc).date()
+        today = MemberTimelineFunctions.today()
         span  = band["page"].get("life-span") or {}
         ended = MemberTimelineFunctions.mb_date(span.get("end"), "end") if span.get("ended") else None # (an end without date doesn't count: Slayer has one, despite the reunion of 2024)
         for markup, png in timelines:
@@ -548,6 +566,7 @@ class MemberTimelineFunctions():
         """timeline of a saved MA band (see utl_metallum.saved_band: the complete lineup of a scraped page, its releases), None without members with years
         members: one row per person (by MA artist ID, else name: also over the sections current/past/live), years from 1 January to 31 December, 'present' until today;
         album lines from the full-lengths (and EPs), drawn mid-year"""
+        # person -> name and stints (start year, end year or None, roles, live)
         people = {}
         for member in (saved.get("lineup") or {}).get("members", []):
             key   = member.get("id") or member.get("name")
@@ -564,16 +583,16 @@ class MemberTimelineFunctions():
         if not people:
             return None
 
-        status   = str(saved.get("status") or "").lower()
-        ongoing  = any(end is None for entry in people.values() for _, end, _, _ in entry["stints"])
-        active   = ongoing or status in ["active", "on hold"]
-        kinds    = {"full-length": "album", "ep": "ep"} if eps else {"full-length": "album"}
-        releases = [Release(MemberTimelineFunctions.ma_year_date(r["year"], "middle"), str(r.get("name") or ""), kinds[r.get("type")])
-                    for r in saved.get("releases") or [] if r.get("type") in kinds and r.get("year")]
-        years    = [y for entry in people.values() for start, end, _, _ in entry["stints"] for y in [start, end] if y]
-        band_end = today if active else min(today, MemberTimelineFunctions.ma_year_date(max(years + [r.date.year for r in releases]), "end"))
-        starts   = [MemberTimelineFunctions.ma_year_date(start, "start") for entry in people.values() for start, _, _, _ in entry["stints"]] + [r.date for r in releases]
-        band_start = min(starts)
+        all_stints = [stint for entry in people.values() for stint in entry["stints"]]
+        kinds      = {"full-length": "album", "ep": "ep"} if eps else {"full-length": "album"}
+        releases   = [Release(MemberTimelineFunctions.ma_year_date(r["year"], "middle"), str(r.get("name") or ""), kinds[r.get("type")])
+                      for r in saved.get("releases") or [] if r.get("type") in kinds and r.get("year")]
+
+        # period of the band: from the earliest to the latest year of a member or release, until today if it's active
+        active     = str(saved.get("status") or "").lower() in ["active", "on hold"] or any(end is None for _, end, _, _ in all_stints)
+        last_year  = max([year for start, end, _, _ in all_stints for year in [start, end] if year] + [r.date.year for r in releases])
+        band_end   = today if active else min(today, MemberTimelineFunctions.ma_year_date(last_year, "end"))
+        band_start = min([MemberTimelineFunctions.ma_year_date(start, "start") for start, _, _, _ in all_stints] + [r.date for r in releases])
 
         members = []
         for entry in people.values():
@@ -603,7 +622,7 @@ class MemberTimelineFunctions():
 
 
 
-    async def ma_scrape(ctx, ma_id: int, saved) -> dict:
+    async def ma_scrape(ctx, ma_id: int, saved):
         """the band page scraped and saved (with the complete lineup), returns the saved band again, None if it couldn't be fetched
         (host setting 'metallum scraping' off, cooldown, blocked by the site, error)"""
         if not ctx.bot.webinfo_import.get("ma") or not await utl_d.cooldown_check(ctx, "metallum", notify=False):
@@ -626,8 +645,8 @@ class MemberTimelineFunctions():
 
 
     async def metallum_timeline(ctx, band: dict, options: dict):
-        """Metal Archives lineup of the band (found by the link on its MusicBrainz page): the saved complete lineup (saved by -ma or here), scraped if there is none
-        or it's older than 'music info days' and the site answers (then the older one is used); None without MA band, lineup or members with years
+        """timeline of the band's Metal Archives lineup (see ma_band_id): the saved one, scraped if there is none or it's older than 'music info days'
+        (an older one is still used if the site doesn't answer); None without MA band, lineup or members with years
         sets band['metallum'] = {'ma_id', 'link'} if the band has an MA page"""
         if not utl_ma.data_enabled():
             return None
@@ -644,7 +663,7 @@ class MemberTimelineFunctions():
                 band["metallum"]["link"] = saved.get("link") or band["metallum"]["link"]
         if not saved or not saved.get("lineup"):
             return None
-        today    = datetime.datetime.now(datetime.timezone.utc).date()
+        today    = MemberTimelineFunctions.today()
         timeline = MemberTimelineFunctions.ma_timeline(saved, today, options["live"], options["eps"])
         if timeline is not None and not MemberTimelineFunctions.fresh(utl_s.force_integer(saved.get("lineup_updated"))):
             timeline.notes.append(f"Line-up saved {datetime.datetime.fromtimestamp(utl_s.force_integer(saved.get('lineup_updated')), datetime.timezone.utc):%Y-%m-%d} (Metal Archives didn't answer)")
@@ -655,6 +674,122 @@ class MemberTimelineFunctions():
     #########################################################################################################
     ##                                             command                                                 ##
     #########################################################################################################
+
+
+    async def find_bands(ctx, search: str) -> tuple[list[dict], str]:
+        """(artists of the MusicBrainz search for this name, ''), the saved bands of this name and a note if it isn't answering (raises if there are none)"""
+        try:
+            # the name as a phrase (letters only would miss e.g. "Dawn Ray’d"), else the words in any field
+            phrase = ' '.join(search.replace("\\", " ").replace('"', " ").split())
+            rjson  = await utl_mi.musicbrainz_get(ctx.bot, "artist", {"query": f'artist:"{phrase}" OR alias:"{phrase}"', "limit": SEARCH_LIMIT}, retry=True) if phrase else {}
+            words  = utl_mi.musicbrainz_query_text(search)
+            if not rjson.get("artists") and words:
+                await asyncio.sleep(MB_PAUSE)
+                rjson = await utl_mi.musicbrainz_get(ctx.bot, "artist", {"query": words, "limit": SEARCH_LIMIT}, retry=True)
+            return MemberTimelineFunctions.mb_choices(rjson.get("artists", []), search), ""
+        except Exception:
+            choices = await asyncio.to_thread(utl_mi.saved_bands_named, search)
+            if not choices:
+                raise
+            return choices, "MusicBrainz search isn't answering, showing saved bands only."
+
+
+
+    async def musicbrainz_timeline(ctx, band: dict, options: dict) -> Timeline:
+        """timeline from MusicBrainz, without release lines if they can't be fetched"""
+        no_releases = False
+        try:
+            if band["groups"] is None:
+                band["groups"] = await MemberTimelineFunctions.mb_release_groups(ctx.bot, band["mbid"], band["saved"])
+        except Exception as e:
+            utl_s.debug(f"Error while fetching the releases of {band['name']} from MusicBrainz: {e}")
+            band["groups"], no_releases = [], True
+        timeline = MemberTimelineFunctions.mb_timeline(band["page"], band["groups"], MemberTimelineFunctions.today(), options["live"], options["eps"])
+        if no_releases:
+            timeline.notes.append(NO_RELEASES_NOTE.format("album and EP" if options["eps"] else "album"))
+        return timeline
+
+
+
+    async def source_timeline(ctx, band: dict, options: dict):
+        """timeline from Wikipedia, else Metal Archives, else MusicBrainz (maybe without members), or only from the asked source: None after sending why it has none"""
+        source, timeline = options["source"], None
+        if source in [None, "wp"]:
+            try:
+                data = await MemberTimelineFunctions.wikipedia_data(ctx, band, notify=source == "wp")
+            except Exception as e:
+                utl_s.debug(f"Error while fetching the Wikipedia timeline of {band['name']}: {e}")
+                if source == "wp":
+                    await ctx.send(f"Error while fetching the timeline from Wikipedia: {e}")
+                    return None
+                data = None
+            if data is not None:
+                timeline = MemberTimelineFunctions.wikipedia_timeline(band, options, data)
+            elif source == "wp":
+                return None # (cooldown: the message is sent)
+        if timeline is None and source in [None, "ma"]:
+            try:
+                timeline = await MemberTimelineFunctions.metallum_timeline(ctx, band, options)
+            except Exception as e:
+                utl_s.debug(f"Error with the Metal Archives timeline of {band['name']}: {e}")
+
+        if timeline is not None:
+            await MemberTimelineFunctions.add_mb_releases(ctx, band, timeline, options["eps"])
+            return timeline
+        if source == "wp":
+            await MemberTimelineFunctions.send_no_wikipedia(ctx, band)
+            return None
+        if source == "ma":
+            await MemberTimelineFunctions.send_no_metallum(ctx, band)
+            return None
+        return await MemberTimelineFunctions.musicbrainz_timeline(ctx, band, options)
+
+
+
+    async def send_no_wikipedia(ctx, band: dict) -> None:
+        """why there is no timeline from Wikipedia (Wikipedia's own image if the bot couldn't read it)"""
+        name, wikipedia = utl_t.clean_text(band["name"]), band.get("wikipedia") or {}
+        if wikipedia.get("png"):
+            await utl_d.safe_reply(ctx, f"Couldn't read the timeline of **{name}** on Wikipedia, here is Wikipedia's own image. {utl_g.emoji('shy')}\n"
+                                        f"Source: <{wikipedia['url']}>\n{wikipedia['png']}")
+        elif wikipedia.get("timelines"):
+            await ctx.send(f"Couldn't read the timeline in the Wikipedia article on **{name}**. {utl_g.emoji('shy')}\n<{wikipedia['url']}>")
+        elif wikipedia:
+            await ctx.send(f"The Wikipedia article on **{name}** has no member timeline. {utl_g.emoji('shy')}\n<{wikipedia['url']}>")
+        else:
+            await ctx.send(f"Found no Wikipedia article on **{name}** (looked up through its MusicBrainz page). {utl_g.emoji('shy')}\n<{band['link']}>")
+
+
+
+    async def send_no_metallum(ctx, band: dict) -> None:
+        """why there is no timeline from Metal Archives"""
+        name = utl_t.clean_text(band["name"])
+        if not utl_ma.data_enabled():
+            await ctx.send(f"Metal Archives data is switched off on this bot. {utl_g.emoji('shy')}")
+        elif band.get("metallum") is None:
+            await ctx.send(f"Found no Metal Archives page of **{name}** (looked up through its MusicBrainz page). {utl_g.emoji('shy')}\n<{band['link']}>")
+        else:
+            await ctx.send(f"No Metal Archives line-up of **{name}** is saved, and the site didn't answer (or members have no years). {utl_g.emoji('shy')}\n<{band['metallum']['link']}>")
+
+
+
+    async def send_no_members(ctx, band: dict, live: bool) -> None:
+        """why the MusicBrainz timeline has no members"""
+        name, link, page = utl_t.clean_text(band["name"]), band["link"], band["page"]
+        wikipedia = band.get("wikipedia") or {}
+        musicians = [r for r in page.get("relations", []) if r.get("direction") == "backward" and r.get("type") in MB_MEMBER_TYPES]
+        if page.get("type") == "Person":
+            await ctx.send(f"**{name}** is a person on MusicBrainz, not a band. {utl_g.emoji('think')}\n<{link}>")
+        elif wikipedia.get("png"):
+            # last resort: Wikipedia's own image of a timeline the bot couldn't read
+            await utl_d.safe_reply(ctx, f"Couldn't read the Wikipedia timeline of **{name}**, and MusicBrainz has no members. Here is Wikipedia's own image:\n"
+                                        f"Source: <{wikipedia['url']}>\n{wikipedia['png']}")
+        elif musicians and not live:
+            # (with members there would be a timeline: these are all live musicians)
+            await ctx.send(f"MusicBrainz only lists live musicians of **{name}**, use `--live` to see them. {utl_g.emoji('shy')}\n<{link}>")
+        else:
+            await ctx.send(f"MusicBrainz has no members of **{name}** yet. {utl_g.emoji('disappointed')}\nThey can be added there: <{link}>")
+
 
 
     async def member_timeline(ctx, args: str) -> None:
@@ -674,23 +809,12 @@ class MemberTimelineFunctions():
             return
 
         async with ctx.typing():
+            # band on MusicBrainz
             try:
-                # the name as a phrase (letters only would miss e.g. "Dawn Ray’d"), else the words in any field
-                phrase = ' '.join(search.replace("\\", " ").replace('"', " ").split())
-                rjson  = await utl_mi.musicbrainz_get(ctx.bot, "artist", {"query": f'artist:"{phrase}" OR alias:"{phrase}"', "limit": SEARCH_LIMIT}, retry=True) if phrase else {}
-                words  = utl_mi.musicbrainz_query_text(search)
-                if not rjson.get("artists") and words:
-                    await asyncio.sleep(MB_PAUSE)
-                    rjson = await utl_mi.musicbrainz_get(ctx.bot, "artist", {"query": words, "limit": SEARCH_LIMIT}, retry=True)
-                choices = MemberTimelineFunctions.mb_choices(rjson.get("artists", []), search)
-                offline = ""
+                choices, offline = await MemberTimelineFunctions.find_bands(ctx, search)
             except Exception as e:
-                # search not answered: the saved bands of this name instead
-                choices = await asyncio.to_thread(utl_mi.saved_bands_named, search)
-                offline = "MusicBrainz search isn't answering, showing saved bands only."
-                if not choices:
-                    await ctx.send(f"Error while searching on MusicBrainz: {e}")
-                    return
+                await ctx.send(f"Error while searching on MusicBrainz: {e}")
+                return
             if not choices:
                 await ctx.send(f"Could not find a band with such a name ({utl_t.clean_text(search)}) on MusicBrainz. {utl_g.emoji('shy')}")
                 return
@@ -698,91 +822,23 @@ class MemberTimelineFunctions():
             if artist is None:
                 await MemberTimelineFunctions.send_bandlist(ctx, listed, search, ' '.join(x for x in [offline, message] if x))
                 return
-
             mbid  = artist["id"]
-            link  = f"{MB_SITE}/artist/{mbid}"
             saved = await asyncio.to_thread(utl_mi.saved_band, mbid)
             try:
                 page = await MemberTimelineFunctions.mb_page(ctx.bot, mbid, saved)
             except Exception as e:
                 await ctx.send(f"Error while fetching the band from MusicBrainz: {e}")
                 return
-            band = {"mbid": mbid, "name": page.get("name", artist.get("name", "")), "page": page, "groups": None, "saved": saved,
+            band = {"mbid": mbid, "name": page.get("name", artist.get("name", "")), "link": f"{MB_SITE}/artist/{mbid}", "page": page, "groups": None, "saved": saved,
                     "links": [str((r.get("url") or {}).get("resource", "")) for r in page.get("relations", []) if r.get("target-type") == "url"]}
-            name = utl_t.clean_text(band["name"])
 
-            # Wikipedia, else Metal Archives, else MusicBrainz
-            timeline = None
-            if options["source"] in [None, "wp"]:
-                try:
-                    data = await MemberTimelineFunctions.wikipedia_data(ctx, band, notify=options["source"] == "wp")
-                except Exception as e:
-                    utl_s.debug(f"Error while fetching the Wikipedia timeline of {band['name']}: {e}")
-                    if options["source"] == "wp":
-                        await ctx.send(f"Error while fetching the timeline from Wikipedia: {e}")
-                        return
-                    data = None
-                if data is not None:
-                    timeline = MemberTimelineFunctions.wikipedia_timeline(band, options, data)
-                elif options["source"] == "wp":
-                    return # (cooldown: the message is sent)
-            if timeline is None and options["source"] in [None, "ma"]:
-                try:
-                    timeline = await MemberTimelineFunctions.metallum_timeline(ctx, band, options)
-                except Exception as e:
-                    utl_s.debug(f"Error with the Metal Archives timeline of {band['name']}: {e}")
-                if timeline is None and options["source"] == "ma":
-                    metallum = band.get("metallum")
-                    if not utl_ma.data_enabled():
-                        await ctx.send(f"Metal Archives data is switched off on this bot. {utl_g.emoji('shy')}")
-                    elif metallum is None:
-                        await ctx.send(f"Found no Metal Archives page of **{name}** (looked up through its MusicBrainz page). {utl_g.emoji('shy')}\n<{link}>")
-                    else:
-                        await ctx.send(f"No Metal Archives line-up of **{name}** is saved, and the site didn't answer (or members have no years). {utl_g.emoji('shy')}\n<{metallum['link']}>")
-                    return
-
-            wikipedia = band.get("wikipedia") or {}
-            if timeline is not None:
-                link = band["metallum"]["link"] if timeline.source == "Metal Archives" else wikipedia.get("url", link)
-                await MemberTimelineFunctions.add_mb_releases(ctx, band, timeline, options["eps"])
-            elif options["source"] == "wp":
-                if wikipedia.get("png"):
-                    await utl_d.safe_reply(ctx, f"Couldn't read the timeline of **{name}** on Wikipedia, here is Wikipedia's own image. {utl_g.emoji('shy')}\n"
-                                                f"Source: <{wikipedia['url']}>\n{wikipedia['png']}")
-                elif wikipedia.get("timelines"):
-                    await ctx.send(f"Couldn't read the timeline in the Wikipedia article on **{name}**. {utl_g.emoji('shy')}\n<{wikipedia['url']}>")
-                elif wikipedia:
-                    await ctx.send(f"The Wikipedia article on **{name}** has no member timeline. {utl_g.emoji('shy')}\n<{wikipedia['url']}>")
-                else:
-                    await ctx.send(f"Found no Wikipedia article on **{name}** (looked up through its MusicBrainz page). {utl_g.emoji('shy')}\n<{link}>")
+            # timeline
+            timeline = await MemberTimelineFunctions.source_timeline(ctx, band, options)
+            if timeline is None:
                 return
-            else:
-                no_releases = False
-                try:
-                    if band["groups"] is None:
-                        band["groups"] = await MemberTimelineFunctions.mb_release_groups(ctx.bot, mbid, saved)
-                except Exception as e:
-                    utl_s.debug(f"Error while fetching the releases of {band['name']} from MusicBrainz: {e}")
-                    band["groups"], no_releases = [], True # (the timeline without album lines)
-                timeline = MemberTimelineFunctions.mb_timeline(page, band["groups"], datetime.datetime.now(datetime.timezone.utc).date(), options["live"], options["eps"])
-                if no_releases:
-                    timeline.notes.append(NO_RELEASES_NOTE.format("album and EP" if options["eps"] else "album"))
-
             if not timeline.members:
-                musicians = [r for r in page.get("relations", []) if r.get("direction") == "backward" and r.get("type") in MB_MEMBER_TYPES]
-                if page.get("type") == "Person":
-                    await ctx.send(f"**{name}** is a person on MusicBrainz, not a band. {utl_g.emoji('think')}\n<{link}>")
-                elif wikipedia.get("png"):
-                    # last resort: Wikipedia's own image of a timeline the bot couldn't read
-                    await utl_d.safe_reply(ctx, f"Couldn't read the Wikipedia timeline of **{name}**, and MusicBrainz has no members. Here is Wikipedia's own image:\n"
-                                                f"Source: <{wikipedia['url']}>\n{wikipedia['png']}")
-                elif musicians and not options["live"]:
-                    # (with members there would be a timeline: these are all live musicians)
-                    await ctx.send(f"MusicBrainz only lists live musicians of **{name}**, use `--live` to see them. {utl_g.emoji('shy')}\n<{link}>")
-                else:
-                    await ctx.send(f"MusicBrainz has no members of **{name}** yet. {utl_g.emoji('disappointed')}\nThey can be added there: <{link}>")
+                await MemberTimelineFunctions.send_no_members(ctx, band, options["live"])
                 return
-
             try:
                 picture = await asyncio.to_thread(utl_ti.render, timeline)
             except Exception as e:
@@ -790,5 +846,10 @@ class MemberTimelineFunctions():
                 await utl_d.safe_reply(ctx, f"Error while creating the timeline image: {e}")
                 return
 
+        link = band["link"]
+        if timeline.source == "Metal Archives":
+            link = band["metallum"]["link"]
+        elif timeline.source.startswith("Wikipedia"):
+            link = band["wikipedia"]["url"]
         filename = f"member_timeline_{utl_s.alphanum(band['name'])[:40] or 'band'}.png"
         await utl_d.safe_reply(ctx, f"Source: <{link}>", file=discord.File(io.BytesIO(picture), filename=filename))

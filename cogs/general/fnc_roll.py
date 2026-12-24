@@ -541,7 +541,7 @@ class RollFunctions():
         """options separated by semicolons (or else commas), None if there are no separators
         (separators in {groups} or [labels] don't count, in dice formulas also after a backslash,
         in other text brackets that aren't closed don't count, e.g. 'pizza :{, sushi')"""
-        cuts     = {",": [], ";": []}
+        cuts     = {",": [], ";": []} # positions of the separators
         depth    = 0
         in_label = False
         for i, char in enumerate(text):
@@ -557,7 +557,7 @@ class RollFunctions():
                 break
             elif char in cuts and depth == 0:
                 cuts[char].append(i)
-        if not formula and (depth > 0 or in_label):
+        if not formula and (depth > 0 or in_label): # (a bracket isn't closed: brackets don't count)
             cuts = {separator: [i for i, char in enumerate(text) if char == separator] for separator in cuts}
         positions = cuts[";"] or cuts[","]
         if len(positions) == 0:

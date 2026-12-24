@@ -209,8 +209,10 @@ class SimpleUtils():
         return int(time.time())
 
 
+
     def utcnow_deciseconds() -> int:
         return int(time.time() * 10)
+
 
 
     def utcnow_string() -> str:

@@ -23,6 +23,13 @@ class InactivityUtils():
 
 
 
+    def counting_start(server_id: int) -> int:
+        """when the filter started counting, 0 if unknown (e.g. after the transfer)"""
+        _, _, start = utl_g.get_functionality(server_id, "inactivity filter")
+        return max(utl_s.force_integer(start), 0) if utl_s.represents_integer(str(start).strip()) else 0
+
+
+
     def is_exempt(bot, member) -> bool:
         """bots, moderators and users in timeout are never put into inactivity"""
         return member.bot or utl_c.get_mod_tier(bot, member) > 0 or utl_mod.timeout_entry_exists(member.guild.id, member.id)

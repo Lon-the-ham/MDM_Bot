@@ -15,7 +15,7 @@ from cogs.utils.utl_general            import GeneralUtils              as utl_g
 from cogs.utils.utl_simple             import SimpleUtils               as utl_s
 
 # COG for tasks that run in regular time intervals
-# minutely: reminders, unmuting | hourly: role check, scrobble auto-update | daily (at the update time): exchange rates, emoji check, inactivity filter, clean up
+# minutely: reminders, unmuting | hourly: role check, scrobble auto-update | daily (at the update time): exchange rates, emoji check, inactivity filter, Metal Archives and RYM matching, clean up
 # every few minutes (host setting): automatic music info fetch (artists and albums)
 # every minute (host setting 'genre caches'): building, updating or removing the genre caches
 
@@ -114,7 +114,7 @@ class TimeLoops(commands.Cog):
         if await utl_act.enforce_single_activity(self.bot):
             return
 
-        # members without roles or with the timeout role besides other roles (before the scrobble update, which can take a while)
+        # members with inconsistent roles (before the scrobble update, which can take a while)
         try:
             await self.send_notifications(await fnc_mt.role_check(self.bot))
         except Exception as e:
@@ -141,7 +141,7 @@ class TimeLoops(commands.Cog):
         # another instance activated in the meantime (missed reconnect events)? then this one stops here (the minutely loop isn't checked: that would ask Discord every minute)
         if await utl_act.enforce_single_activity(self.bot):
             return
-        utl_s.log("event time loop: daily check (exchange rates, emoji check, inactivity filter, clean up)")
+        utl_s.log("event time loop: daily check (exchange rates, emoji check, inactivity filter, Metal Archives and RYM matching, clean up)")
 
         # update currency table
         try:

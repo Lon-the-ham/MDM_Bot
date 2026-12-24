@@ -2,9 +2,9 @@ import datetime
 import io
 import re
 
-from dataclasses           import dataclass, field
+from dataclasses            import dataclass, field
 from cogs.music.utl_visuals import SURFACE, TEXT, TEXT_2
-from cogs.utils.utl_fonts  import FontStack
+from cogs.utils.utl_fonts   import FontStack
 
 try:
     from PIL import Image, ImageDraw
@@ -173,6 +173,7 @@ LABEL_GAP    = 18
 FADE_PIXELS  = 36            # length of the fading part of an uncertain start/end
 MIN_BAR      = 4             # shortest bar in pixels (e.g. a member for a few weeks)
 MAX_ROWS     = 40
+SWATCH       = 26            # width of a legend entry's mark
 TICK_SPACING = 64            # min. pixels between year labels
 YEAR_STEPS   = [1, 2, 5, 10, 20, 25, 50, 100]
 
@@ -303,6 +304,53 @@ class TimelineImage():
 
 
 
+    def legend_layout(font, entries: list[tuple]) -> list[list]:
+        """legend entries wrapped into lines of (entry, width)"""
+        lines, line, line_width = [], [], 0
+        for entry in entries:
+            width = SWATCH + 8 + font.bbox(entry[2])[2] + 28
+            if line and line_width + width > WIDTH - 2 * PAD:
+                lines.append(line)
+                line, line_width = [], 0
+            line.append((entry, width))
+            line_width += width
+        return lines + [line] if line else lines
+
+
+
+    def draw_legend(draw, font, lines: list[list], top: int) -> None:
+        for k, line in enumerate(lines):
+            x, y = PAD, top + 28 * k
+            for (kind, colour, label), width in line:
+                cy = y + 11
+                if kind in ["bar", "live"]:
+                    draw.rounded_rectangle([x, cy - 6, x + SWATCH, cy + 6], radius=4, fill=colour)
+                elif kind in ["line", "thin"]:
+                    draw.line([x + SWATCH // 2, cy - 10, x + SWATCH // 2, cy + 10], fill=colour, width=2 if kind == "line" else 1)
+                elif kind == "minor":
+                    draw.rounded_rectangle([x, cy - MINOR_HEIGHT // 2, x + SWATCH, cy - MINOR_HEIGHT // 2 + MINOR_HEIGHT], radius=3, fill=colour)
+                elif kind == "fade":
+                    for dx in range(SWATCH + 1):
+                        draw.line([x + dx, cy - 6, x + dx, cy + 6], fill=TimelineImage.mix(colour, SURFACE, 0.85 * (1 - dx / SWATCH)))
+                font.draw(draw, (x + SWATCH + 8, y), label, TEXT)
+                x += width
+
+
+
+    def draw_member(image, draw, font: dict, member: Member, row_top: int, background: tuple, label_width: int, x_of) -> None:
+        """a row: name and roles on the left, bars on the right"""
+        name, _  = font["name"].fit(member.name, label_width)
+        roles, _ = font["role"].fit(TimelineImage.role_text(member), label_width)
+        font["name"].draw(draw, (PAD + 6, row_top + 4), name, TEXT)
+        font["role"].draw(draw, (PAD + 6, row_top + 26), roles, TEXT_2)
+        # stints without roles first, then longer before shorter: specific periods are drawn on top
+        for stint in sorted(member.stints, key=lambda s: (bool(s.roles), -(s.end - s.start).days)):
+            join_left  = any(other is not stint and other.end == stint.start for other in member.stints)
+            join_right = any(other is not stint and other.start == stint.end for other in member.stints)
+            TimelineImage.draw_bar(image, draw, x_of(stint.start), x_of(stint.end), row_top + ROW_HEIGHT // 2, stint, background, join_left, join_right)
+
+
+
     def render(timeline: Timeline) -> bytes:
         """PNG of the timeline"""
         font            = TimelineImage.fonts()
@@ -329,25 +377,12 @@ class TimelineImage():
             date = min(max(date, start), end)
             return plot_left + (date - start).days / total_days * (plot_right - plot_left)
 
-        # legend layout (wrapped lines) before the height is known
-        entries = TimelineImage.legend_entries(timeline, members)
-        swatch  = 26
-        lines, line, line_width = [], [], 0
-        for entry in entries:
-            width = swatch + 8 + font["legend"].bbox(entry[2])[2] + 28
-            if line and line_width + width > WIDTH - 2 * PAD:
-                lines.append(line)
-                line, line_width = [], 0
-            line.append((entry, width))
-            line_width += width
-        if line:
-            lines.append(line)
-
-        axis_bottom   = plot_bottom + 30
-        legend_top    = axis_bottom + 18
-        footer_top    = legend_top + 28 * len(lines) + 12
-        footer_lines  = [f"Source: {timeline.source}" + (f" · {timeline.source_url}" if timeline.source_url else "")] + notes
-        height        = footer_top + 20 * len(footer_lines) + PAD - 8
+        # legend and footer decide the height
+        legend       = TimelineImage.legend_layout(font["legend"], TimelineImage.legend_entries(timeline, members))
+        legend_top   = plot_bottom + 48
+        footer_top   = legend_top + 28 * len(legend) + 12
+        footer_lines = [f"Source: {timeline.source}" + (f" · {timeline.source_url}" if timeline.source_url else "")] + notes
+        height       = footer_top + 20 * len(footer_lines) + PAD - 8
 
         image = Image.new("RGB", (WIDTH, height), SURFACE)
         draw  = ImageDraw.Draw(image)
@@ -358,9 +393,8 @@ class TimelineImage():
         font["subtitle"].draw(draw, (PAD, PAD + 38), f"Member timeline · {years}", TEXT_2)
 
         # row shading, year grid and axis labels
-        for i in range(len(members)):
-            if i % 2 == 0:
-                draw.rectangle([PAD, plot_top + i * ROW_HEIGHT, plot_right, plot_top + (i + 1) * ROW_HEIGHT - 1], fill=ROW_SHADE)
+        for i in range(0, len(members), 2):
+            draw.rectangle([PAD, plot_top + i * ROW_HEIGHT, plot_right, plot_top + (i + 1) * ROW_HEIGHT - 1], fill=ROW_SHADE)
         step = TimelineImage.year_step(start, end, plot_right - plot_left)
         year = (start.year // step + (1 if datetime.date(start.year // step * step, 1, 1) < start else 0)) * step
         while datetime.date(year, 1, 1) <= end:
@@ -375,48 +409,13 @@ class TimelineImage():
 
         # release lines behind the bars (EPs first, so albums on the same day stay visible)
         for release in sorted(timeline.releases, key=lambda r: r.kind != "ep"):
-            x = round(x_of(release.date))
-            if release.kind == "ep":
-                draw.line([x, plot_top, x, plot_bottom], fill=EP_LINE, width=1)
-            else:
-                draw.line([x, plot_top, x, plot_bottom], fill=ALBUM_LINE, width=2)
+            x             = round(x_of(release.date))
+            colour, width = (EP_LINE, 1) if release.kind == "ep" else (ALBUM_LINE, 2)
+            draw.line([x, plot_top, x, plot_bottom], fill=colour, width=width)
 
-        # members: name and roles on the left, bars on the right
         for i, member in enumerate(members):
-            row_top    = plot_top + i * ROW_HEIGHT
-            background = ROW_SHADE if i % 2 == 0 else SURFACE
-            name, _    = font["name"].fit(member.name, label_width)
-            roles, _   = font["role"].fit(TimelineImage.role_text(member), label_width)
-            font["name"].draw(draw, (PAD + 6, row_top + 4), name, TEXT)
-            font["role"].draw(draw, (PAD + 6, row_top + 26), roles, TEXT_2)
-            # stints without roles first, then longer before shorter: specific periods are drawn on top
-            for stint in sorted(member.stints, key=lambda s: (bool(s.roles), -(s.end - s.start).days)):
-                join_left  = any(other is not stint and other.end == stint.start for other in member.stints)
-                join_right = any(other is not stint and other.start == stint.end for other in member.stints)
-                TimelineImage.draw_bar(image, draw, x_of(stint.start), x_of(stint.end), row_top + ROW_HEIGHT // 2, stint, background, join_left, join_right)
-
-        # legend
-        for k, line in enumerate(lines):
-            x, y = PAD, legend_top + 28 * k
-            for (kind, colour, label), width in line:
-                cy = y + 11
-                if kind == "bar":
-                    draw.rounded_rectangle([x, cy - 6, x + swatch, cy + 6], radius=4, fill=colour)
-                elif kind == "line":
-                    draw.line([x + swatch // 2, cy - 10, x + swatch // 2, cy + 10], fill=colour, width=2)
-                elif kind == "thin":
-                    draw.line([x + swatch // 2, cy - 10, x + swatch // 2, cy + 10], fill=colour, width=1)
-                elif kind == "live":
-                    draw.rounded_rectangle([x, cy - 6, x + swatch, cy + 6], radius=4, fill=colour)
-                elif kind == "minor":
-                    draw.rounded_rectangle([x, cy - MINOR_HEIGHT // 2, x + swatch, cy - MINOR_HEIGHT // 2 + MINOR_HEIGHT], radius=3, fill=colour)
-                elif kind == "fade":
-                    for dx in range(swatch + 1):
-                        draw.line([x + dx, cy - 6, x + dx, cy + 6], fill=TimelineImage.mix(colour, SURFACE, 0.85 * (1 - dx / swatch)))
-                font["legend"].draw(draw, (x + swatch + 8, y), label, TEXT)
-                x += width
-
-        # source and notes
+            TimelineImage.draw_member(image, draw, font, member, plot_top + i * ROW_HEIGHT, ROW_SHADE if i % 2 == 0 else SURFACE, label_width, x_of)
+        TimelineImage.draw_legend(draw, font["legend"], legend, legend_top)
         for k, text in enumerate(footer_lines):
             font["footer"].draw(draw, (PAD, footer_top + 20 * k), font["footer"].fit(text, WIDTH - 2 * PAD)[0], TEXT_2)
 

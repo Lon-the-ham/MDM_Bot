@@ -17,27 +17,22 @@ from cogs.utils.utl_trans   import TransformationUtils as utl_t
 # CORE OF THE SCROBBLE DATABASE (databases/music/fm.db, table scrobbles)
 # used by the update commands and the automatic update, rows are written exactly like in the v3->v4 transfer
 
-PAGE_SIZE      = 200
-RETRY_WAITS    = [5, 10, 15, 20] # seconds before each retry of a failed page request (no wait after the last attempt)
-MAX_COOLDOWN_WAITS = 120 # seconds a bot-side request waits at most for the bot-wide cooldown
-MIN_VALID_TIME = 1000000000 # scrobbles with an earlier timestamp have no proper date
-
-FIRST_YEAR     = datetime.datetime.fromtimestamp(MIN_VALID_TIME, datetime.timezone.utc).year # earliest year a command accepts as timeframe
+PAGE_SIZE            = 200
+RETRY_WAITS          = [5, 10, 15, 20] # seconds before each retry of a failed page request (no wait after the last attempt)
+MAX_COOLDOWN_WAITS   = 120 # seconds a bot-side request waits at most for the bot-wide cooldown
+MIN_VALID_TIME       = 1000000000 # scrobbles with an earlier timestamp have no proper date
+FIRST_YEAR           = datetime.datetime.fromtimestamp(MIN_VALID_TIME, datetime.timezone.utc).year # earliest year a command accepts as timeframe
 LFM_PERMANENT_ERRORS = [6, 17] # user not found, private profile (login required): not retried
-LOADINGBAR_LEN = 16
-RESYNC_WINDOW  = DAY # updates fetch this much before the newest saved scrobble again, for scrobbles that reach last.fm late
-REKEY_BATCH    = 100000 # scrobbles per batch when rekeying everyone
-REKEY_CACHE    = 200000 # distinct names whose keys are kept while rekeying
-ARTIST_TABLES  = ["info_artists", "info_releases", "info_tracks", "custom_images", "nsfw_releases"] # artist based tables with artist_full besides the scrobbles
-# no timeframe given (None is all time)
-NOT_GIVEN      = object()
+LOADINGBAR_LEN       = 16
+RESYNC_WINDOW        = DAY # updates fetch this much before the newest saved scrobble again, for scrobbles that reach last.fm late
+REKEY_BATCH          = 100000 # scrobbles per batch when rekeying everyone
+REKEY_CACHE          = 200000 # distinct names whose keys are kept while rekeying
+ARTIST_TABLES        = ["info_artists", "info_releases", "info_tracks", "custom_images", "nsfw_releases"] # artist based tables with artist_full besides the scrobbles
+NOT_GIVEN            = object() # no timeframe given (None is all time)
 # sorting rules of the server top lists: l(isteners), p(lays), c(ombined score)
 SORTING_RULES  = {"l": "l", "listen": "l", "listener": "l", "listeners": "l",
                   "p": "p", "play": "p", "plays": "p", "scrobble": "p", "scrobbles": "p",
                   "s": "c", "score": "c", "c": "c", "com": "c", "combi": "c", "combination": "c", "mix": "c", "mixed": "c"}
-
-
-
 # only one update/reload at a time (bot-wide), holder is a readable name like the user name or "auto-update"
 UPDATE_STATE = {"holder": None}
 
@@ -557,10 +552,9 @@ class ScrobbleUtils():
 
     def merge_rows(cur, table: str, key_columns: list[str]) -> int:
         """merges rows with the same keys into one, returns number of removed rows
-        a column with its own update time (e.g. lfm_tags and lfm_tags_updated): value and time of the row where it was looked up most recently and found,
-        other columns: the value of the most recently updated row that has one, other update times: the newest,
-        RYM columns of rows matched to different RYM releases/artists: all from the same row (the next RYM matching replaces them if it's the wrong one),
-        artist_full: the artist's own spelling (not an alias)"""
+        column with its own update time (lfm_tags, lfm_tags_updated): both from the row where a value was found most recently
+        other columns: the value of the most recently updated row that has one, artist_full: the artist's own spelling (not an alias)
+        RYM columns of rows matched to different RYM entries: all from the same row"""
         columns = [row[1] for row in cur.execute(f"PRAGMA table_info({table})").fetchall()]
         times   = [column for column in columns if column.endswith("_updated")]
         rym_id  = next((column for column in ["rym_album_id", "rym_id"] if column in columns), None)
@@ -584,14 +578,16 @@ class ScrobbleUtils():
                     by_time = sorted(rows, key=lambda row: when(row, paired[column]), reverse=True)
                     found   = next((row for row in by_time if row[column] not in (None, "")), None)
                     newest = max((utl_s.force_integer(row[paired[column]]) for row in rows if row[paired[column]] is not None), default=None)
-                    if found is not None: # (a value without time, e.g. of the v3 transfer: the newest time, as before)
-                        merged[column], merged[paired[column]] = found[column], found[paired[column]] if found[paired[column]] is not None else newest
+                    if found is not None:
+                        merged[column]         = found[column]
+                        merged[paired[column]] = found[paired[column]] if found[paired[column]] is not None else newest # (value without time: from the v3 transfer)
                     else:
                         merged[column], merged[paired[column]] = rows[0][column], newest
                 elif column in times:
                     merged[column] = max((utl_s.force_integer(row[column]) for row in rows if row[column] is not None), default=None)
                 else:
-                    merged[column] = next((row[column] for row in (own_name if column == "artist_full" else rows) if row[column] not in (None, "")), rows[0][column])
+                    ordered        = own_name if column == "artist_full" else rows
+                    merged[column] = next((row[column] for row in ordered if row[column] not in (None, "")), rows[0][column])
             matched = [row for row in rows if rym_id and row[rym_id]]
             if len({row[rym_id] for row in matched}) > 1:
                 merged.update({column: matched[0][column] for column in columns if column.startswith("rym_")})
@@ -748,6 +744,16 @@ class ScrobbleUtils():
 
 
 
+    async def clean_new_scrobbles(lfm_name: str, count: int) -> None:
+        """removes duplicates after an update of more than a page (last.fm's pages can shift while fetching)"""
+        if count < PAGE_SIZE:
+            return
+        before, after, _ = await asyncio.to_thread(ScrobbleUtils.remove_duplicates, lfm_name, 0)
+        if before != after:
+            utl_s.log(f"removed {before - after} duplicate scrobbles of {lfm_name}")
+
+
+
     async def update_user(bot, ctx, lfm_name: str, force_after: int = None, progress=None) -> int:
         """fetches and inserts the new scrobbles of a user, returns number of new scrobbles
         force_after: refetch everything after this time (-1 for everything) and replace the saved scrobbles of that range,
@@ -769,10 +775,7 @@ class ScrobbleUtils():
             scrobbles = [s for s in scrobbles if s[3] > force_after] + older
             deleted, count = await asyncio.to_thread(ScrobbleUtils.replace_scrobbles, lfm_name, force_after, scrobbles)
             utl_s.log(f"forced update of {lfm_name}: replaced {deleted} saved scrobbles by {count} fetched ones")
-            if count >= PAGE_SIZE:
-                before, after, _ = await asyncio.to_thread(ScrobbleUtils.remove_duplicates, lfm_name, 0)
-                if before != after:
-                    utl_s.log(f"removed {before - after} duplicate scrobbles of {lfm_name}")
+            await ScrobbleUtils.clean_new_scrobbles(lfm_name, count)
             return count
 
         previous_count, latest = await asyncio.to_thread(ScrobbleUtils.scrobble_stats, lfm_name)
@@ -786,10 +789,7 @@ class ScrobbleUtils():
             return 0
 
         count = await asyncio.to_thread(ScrobbleUtils.insert_scrobbles, lfm_name, scrobbles)
-        if count >= PAGE_SIZE:
-            before, after, _ = await asyncio.to_thread(ScrobbleUtils.remove_duplicates, lfm_name, 0)
-            if before != after:
-                utl_s.log(f"removed {before - after} duplicate scrobbles of {lfm_name}")
+        await ScrobbleUtils.clean_new_scrobbles(lfm_name, count)
         utl_s.log(f"loaded scrobble data of {lfm_name} ({count} entries)")
         return count
 

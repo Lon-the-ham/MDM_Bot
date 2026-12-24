@@ -9,6 +9,7 @@ from cogs.music.utl_music      import LFM_UNREACHABLE, LastfmKeyError, LastfmUna
 from cogs.music.utl_music_info import MusicInfoUtils      as utl_mi
 from cogs.utils.utl_simple     import SimpleUtils         as utl_s
 from cogs.utils.utl_trans      import TransformationUtils as utl_t
+
 try:
     from bs4 import BeautifulSoup
     bs4_enabled = True

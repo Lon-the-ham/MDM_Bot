@@ -22,18 +22,18 @@ from cogs.utils.utl_trans      import TransformationUtils as utl_t
 
 # PERSONAL SCROBBLE STATISTICS: stats, overview, milestones, pace, streaks, taste comparison
 
-TASTE_COLOUR        = 0xb06500
-STREAK_MIN          = {"artist": 25, "album": 25, "track": 10}
-STREAKS_PER_PAGE    = 5
-OVERVIEW_DAYS       = 28
-OVERVIEW_DAYS_MAX   = 100
-OVERVIEW_DAYS_PER_PAGE = 4
-OVERVIEW_ESTIMATE_SHARE = 0.1 # the listening time gets a '~' if more than 10% of the day's plays have no known track length
-TASTE_MAX_ARTISTS   = 1000
-TASTE_NAME_LENGTH   = 17
-PACE_DEFAULT        = 28*DAY
-TASTE_METHODS       = {"h": "harmonic mean", "g": "geometric mean", "a": "arithmetic mean", "q": "quadratic mean"}
-TASTE_ARGS          = {"h": "h", "harmonic": "h", "harm": "h", "g": "g", "geometric": "g", "geom": "g", "a": "a", "arithmetic": "a", "arith": "a", "q": "q", "quadratic": "q", "quad": "q"}
+TASTE_COLOUR             = 0xb06500
+STREAK_MIN               = {"artist": 25, "album": 25, "track": 10}
+STREAKS_PER_PAGE         = 5
+OVERVIEW_DAYS            = 28
+OVERVIEW_DAYS_MAX        = 100
+OVERVIEW_DAYS_PER_PAGE   = 4
+OVERVIEW_ESTIMATE_SHARE  = 0.1 # the listening time gets a '~' if more than 10% of the day's plays have no known track length
+TASTE_MAX_ARTISTS        = 1000
+TASTE_NAME_LENGTH        = 17
+PACE_DEFAULT             = 28*DAY
+TASTE_METHODS            = {"h": "harmonic mean", "g": "geometric mean", "a": "arithmetic mean", "q": "quadratic mean"}
+TASTE_ARGS               = {"h": "h", "harmonic": "h", "harm": "h", "g": "g", "geometric": "g", "geom": "g", "a": "a", "arithmetic": "a", "arith": "a", "q": "q", "quadratic": "q", "quad": "q"}
 TASTE_GENRES             = True  # genre page (🎼) next to the artist page (🎸) of the taste comparison
 TASTE_GENRE_MIN_SHARE    = 0.005 # a shared genre needs at least 0.5% of both users' tagged plays
 TASTE_GENRE_MIN_COVERAGE = 0.3   # below 30% tagged plays the overlap % isn't shown
@@ -110,7 +110,7 @@ class UserStatsFunctions():
     def period_stats_text(data: dict, period) -> str:
         """stats of a timeframe or year (see period_stats_fetch)"""
         within = utl_sc.timeframe_text(period)
-        text  = f"**{data['total']:,}** scrobbles {within}\n"
+        text   = f"**{data['total']:,}** scrobbles {within}\n"
         text += f"{data['artists']:,} artists - {data['albums']:,} albums - {data['tracks']:,} tracks\n"
         text += f"{data['new']:,} new artists (first scrobbled {within})\n\n"
         if data["first"] is not None:
@@ -212,8 +212,8 @@ class UserStatsFunctions():
                 plays, latest, shown = day[kind].get(key, (0, 0, ""))
                 day[kind][key] = (plays + 1, max(latest, utc_time), name if utc_time >= latest else shown) # (the spelling of the latest play)
 
-        names = {key: counts.most_common(1)[0][0] for key, counts in spellings.items()}
-        tags  = utl_gd.artist_genre_sources(list(names), names)
+        names  = {key: counts.most_common(1)[0][0] for key, counts in spellings.items()}
+        tags   = utl_gd.artist_genre_sources(list(names), names)
         result = {}
         for day_start, day in days.items():
             entry = {"plays": day["plays"], "estimated": day["plays"] - day["known"],
@@ -233,7 +233,7 @@ class UserStatsFunctions():
     def overview_day(day: int, entry: dict) -> str:
         """one day of the overview: header line, genres and the top artist, album and track"""
         plays_text = lambda n: f"{n:,} play{'' if n == 1 else 's'}"
-        date  = datetime.datetime.fromtimestamp(day, datetime.timezone.utc).strftime("%d %B %Y")
+        date       = datetime.datetime.fromtimestamp(day, datetime.timezone.utc).strftime("%d %B %Y")
         if not entry:
             return f"**`{date}` — {plays_text(0)}**"
         time_text = ""
@@ -345,8 +345,8 @@ class UserStatsFunctions():
         member, lfm_name, rest = await utl_m.user_and_lfm(ctx, args)
         if lfm_name is None:
             return
-        own  = member.id == ctx.author.id
-        goal = next((utl_s.force_integer(a) for a in rest if utl_s.represents_integer(a)), None)
+        own       = member.id == ctx.author.id
+        goal      = next((utl_s.force_integer(a) for a in rest if utl_s.represents_integer(a)), None)
         timeframe = next((TIMEFRAMES[a.lower()] for a in rest if a.lower() in TIMEFRAMES), PACE_DEFAULT)
         all_time  = timeframe is None
 
@@ -661,7 +661,7 @@ class UserStatsFunctions():
         method        = "h"
         normalisation = False
         genre_mode    = False
-        since = until = None
+        since         = until = None
         time_text     = ""
         user_args     = []
         for arg in args:

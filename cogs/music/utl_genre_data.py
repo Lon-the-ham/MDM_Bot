@@ -65,6 +65,7 @@ class GenreDataUtils():
 
 
     ARTIST_TAG_COLUMNS = "artist_key, artist_full, rym_tags, mb_tags, spotify_tags, lfm_tags, ma_tags"
+
     def artist_tags_of_rows(rows, fallback_names: dict = None) -> dict:
         """artist_key -> {source: cleaned tags} of info_artists rows (ARTIST_TAG_COLUMNS), several rows of one key (ambiguous artists) merged
         the last.fm own-name rule with the name stored in the row, else fallback_names (artist_key -> name, e.g. the scrobbled spelling)"""

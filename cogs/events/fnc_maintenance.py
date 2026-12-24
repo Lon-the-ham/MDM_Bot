@@ -132,12 +132,11 @@ class MaintenanceFunctions():
                 continue
 
             days = utl_ia.get_inactivity_days(server_id)
-            _, _, start = utl_g.get_functionality(server_id, "inactivity filter")
-            if not utl_s.represents_integer(str(start).strip()) or utl_s.force_integer(start) <= 0:
-                # no start of counting known (e.g. after transfer): start now instead of judging everyone without data as inactive
+            start = utl_ia.counting_start(server_id)
+            if start == 0:
+                # start now instead of judging everyone without data as inactive
                 utl_g.set_functionality(server_id, "inactivity filter", param_2=str(now))
                 continue
-            start     = utl_s.force_integer(start)
             threshold = now - days * DAY
             if start > threshold:
                 continue # not counting long enough yet
@@ -276,8 +275,7 @@ class MaintenanceFunctions():
             if timeout_role is None:
                 # the saved roles are removed from the database, so they are listed for the manual unmute
                 role_ids    = utl_mod.pop_timeout_roles(server, user_id) or []
-                saved_roles = ', '.join(f"<@&{role_id}>" for role_id in role_ids) or "none"
-                await notify(title, f"Could not find Timeout role. Unmuting <@{user_id}> was cancelled. Please unmute manually.\nRoles before the timeout: {saved_roles}", False, guild_id)
+                await notify(title, f"Could not find Timeout role. Unmuting <@{user_id}> was cancelled. Please unmute manually.\nRoles before the timeout: {utl_mod.role_list(role_ids)}", False, guild_id)
                 continue
 
             # MEMBER
@@ -321,8 +319,7 @@ class MaintenanceFunctions():
             error = await utl_mod.end_timeout(member, timeout_role, role_ids)
             if error:
                 # the saved roles are already removed from the database, so they are listed for the manual unmute
-                saved_roles = ', '.join(f"<@&{role_id}>" for role_id in role_ids) or "none"
-                await notify(title, f"Error while trying to remove Timeout role from <@{user_id}>: {error}\nPlease unmute manually.\nRoles before the timeout: {saved_roles}", False, guild_id)
+                await notify(title, f"Error while trying to remove Timeout role from <@{user_id}>: {error}\nPlease unmute manually.\nRoles before the timeout: {utl_mod.role_list(role_ids)}", False, guild_id)
                 continue
 
             await notify(f"{title}: Timeout ended", f"Unmuted <@{user_id}>. {utl_g.emoji('unleashed_mild')}", True, guild_id)

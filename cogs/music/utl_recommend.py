@@ -55,8 +55,7 @@ class RecommendUtils():
 
     def min_votes() -> int:
         """host setting 'rym min votes'"""
-        value = utl_s.force_integer(utl_g.get_host_setting("rym min votes", ""))
-        return value if value > 0 else RYM_DEFAULTS["rym min votes"]
+        return utl_g.get_host_number("rym min votes", RYM_DEFAULTS["rym min votes"])
 
 
 
@@ -157,16 +156,18 @@ class RecommendUtils():
 
 
     def profile(lfm_name: str, sources: set) -> dict:
-        """what a user has heard and likes: 'pairs' ((artist key, album key) of the scrobbles), 'artists' (their artist keys), 'album_ids' and 'artist_ids' (their RYM IDs),
-        'shares' (genre key -> share of the plays with genres), 'names' (genre key -> shown name), 'coverage' (share of the plays with genres),
-        'descriptors' (descriptor -> familiarity, None if too few plays have some),
-        'genre_pairs' ((genre key, genre key) in alphabetical order -> share of the plays on albums with both, from RYM's genres only, None if too few plays have some)"""
+        """what a user has heard and likes:
+        'pairs' ((artist key, album key)), 'artists' (artist keys), 'album_ids', 'artist_ids' (RYM IDs) of the scrobbles
+        'shares' (genre key -> share of the plays with genres), 'names' (genre key -> shown name), 'coverage' (share of the plays with genres)
+        'descriptors' (descriptor -> familiarity), 'genre_pairs' (two genre keys in alphabetical order -> share of the plays on albums with both),
+        these two from RYM only and None if too few plays have some"""
         conFm = utl_m.fm_connection()
         rows  = conFm.execute("SELECT artist_key, album_key, COUNT(*) FROM scrobbles WHERE lfm_name = ? AND artist_key != '' GROUP BY artist_key, album_key", (lfm_name,)).fetchall()
         plays = {(str(a), str(b or "")): count for a, b, count in rows}
         total = sum(plays.values())
         found = {"pairs": set(plays), "artists": {artist_key for artist_key, _ in plays}, "album_ids": set(), "artist_ids": set()}
 
+        # genres: the plays of each album divided among its genres
         vectors, found["names"] = utl_gd.entity_vectors([(*pair, "", count) for pair, count in plays.items()], sources, "release")
         genre_plays = {}
         for pair, vector in vectors.items():
@@ -176,12 +177,14 @@ class RecommendUtils():
         found["shares"]   = {key: count / tagged for key, count in genre_plays.items()}
         found["coverage"] = tagged / total if total else 0
 
-        album_descriptors, album_genres, keys = {}, {}, {}
+        # RYM data of the scrobbled albums and artists
+        album_descriptors, album_genres, keys = {}, {}, {} # (keys: genre name -> genre key, each computed once)
         for placeholders, chunk in utl_m.name_chunks(sorted(found["artists"])):
             for artist_key, album_key, rym_id, descriptors, *genres in conFm.execute(f"""SELECT artist_key, album_key, rym_album_id, rym_descriptors, rym_tags_1, rym_tags_2 FROM info_releases
                                                                                          WHERE artist_key IN ({placeholders}) AND (rym_album_id IS NOT NULL OR rym_descriptors != '' OR rym_tags_1 != '')""", chunk):
                 if (artist_key, album_key) in plays:
-                    found["album_ids"].add(rym_id)
+                    if rym_id is not None:
+                        found["album_ids"].add(rym_id)
                     if descriptors:
                         album_descriptors[(artist_key, album_key)] = utl_rym.tag_list(descriptors).split(";")[:DESCRIPTORS_USED]
                     names = [name for text in genres for name in utl_rym.tag_list(text).split(";") if name]
@@ -189,6 +192,8 @@ class RecommendUtils():
                         album_genres[(artist_key, album_key)] = sorted({keys.get(name) or keys.setdefault(name, utl_ge.normalise_tag(name)) for name in names})
             found["artist_ids"] |= {rym_id for (rym_id,) in conFm.execute(f"SELECT rym_id FROM info_artists WHERE artist_key IN ({placeholders}) AND rym_id IS NOT NULL", chunk)}
         conFm.close()
+
+        # descriptors: relative to the most played one
         counts = {}
         for pair, descriptors in album_descriptors.items():
             for descriptor in descriptors:
@@ -196,6 +201,7 @@ class RecommendUtils():
         enough = total and sum(plays[pair] for pair in album_descriptors) / total >= MIN_COVERAGE
         found["descriptors"] = {descriptor: count / max(counts.values()) for descriptor, count in counts.items()} if enough else None
 
+        # genre pairs
         pair_plays, with_genres = {}, sum(plays[pair] for pair in album_genres)
         for pair, genres in album_genres.items():
             for genre_pair in itertools.combinations(genres, 2):
@@ -279,7 +285,8 @@ class RecommendUtils():
 
         def score(first: int, other: int) -> float:
             (value, origin), (other_value, other_origin) = familiar[first], familiar[other]
-            if other_value > value or origin == other_origin or words[first] in words[other] or words[other] in words[first] or parents[first] == parents[other] or first in scenes or other in scenes:
+            related = origin == other_origin or words[first] in words[other] or words[other] in words[first] or parents[first] == parents[other]
+            if other_value > value or related or first in scenes or other in scenes:
                 return 0
             if other_value <= NEW:
                 return value * (1 - other_value)
@@ -323,8 +330,8 @@ class RecommendUtils():
     def ranking(data: dict, profile: dict, options: dict, familiar: list[tuple], unusual=None) -> list[tuple]:
         """[(sort value, votes, index)] of the albums the options allow and the user hasn't heard (by RYM ID, the names are checked later), best first
         familiar: result of familiarity, unusual: function of unusual_pairs (only for the mode 'curveball')
-        options: 'mode', 'sort' (value or None: the mode's score), 'min', 'max', 'types' (numbers), 'years' (from, to) or None, 'new', 'genres'/'genres_1'/'genres_2'/'descriptors' (sets of numbers, one of each needed),
-        'not_genres', 'not_descriptors' (one set, none allowed)"""
+        options: 'mode', 'sort' (value or None: the mode's score), 'min', 'max' (votes), 'types' (numbers), 'years' (from, to) or None, 'new' (only new artists),
+        'genres'/'genres_1'/'genres_2'/'descriptors' (sets of numbers, one of each needed), 'not_genres', 'not_descriptors' (one set, none allowed)"""
         ids, votes, ratings, years, types = (data[name] for name in ["ids", "votes", "ratings", "years", "types"])
         genres, g_start, g_middle = data["genres"], data["genres_start"], data["secondary_start"]
         descriptors, d_start      = data["descriptors"], data["descriptors_start"]
@@ -338,12 +345,15 @@ class RecommendUtils():
         asked = options["genres"] or options["genres_1"] or options["genres_2"] or options["descriptors"] # (then albums without a familiar genre count too, by their help score)
         result, all_votes = [], []
         for i, rym_id in enumerate(ids):
+            # filters, the quick ones first (this runs for every album)
             if not low <= votes[i] <= high or types[i] not in options["types"] or rym_id in profile["album_ids"] or (first is not None and not first <= years[i] <= last):
                 continue
             if by_genre:
                 primary, secondary = set(genres[g_start[i]:g_middle[i]]), set(genres[g_middle[i]:g_start[i + 1]])
-                if (any(primary.isdisjoint(wanted) and secondary.isdisjoint(wanted) for wanted in options["genres"]) or any(primary.isdisjoint(wanted) for wanted in options["genres_1"])
-                        or any(secondary.isdisjoint(wanted) for wanted in options["genres_2"]) or not options["not_genres"].isdisjoint(primary | secondary)):
+                both = primary | secondary
+                if any(both.isdisjoint(wanted) for wanted in options["genres"]) or not options["not_genres"].isdisjoint(both):
+                    continue
+                if any(primary.isdisjoint(wanted) for wanted in options["genres_1"]) or any(secondary.isdisjoint(wanted) for wanted in options["genres_2"]):
                     continue
             if by_descriptor:
                 found = set(descriptors[d_start[i]:d_start[i + 1]])
@@ -352,6 +362,8 @@ class RecommendUtils():
             if options["new"] and not profile["artist_ids"].isdisjoint(data["artists"][data["artists_start"][i]:data["artists_start"][i + 1]]):
                 continue
             all_votes.append(votes[i])
+
+            # sort value
             pair = unusual(i) if unusual else None
             if unusual and pair is None:
                 continue

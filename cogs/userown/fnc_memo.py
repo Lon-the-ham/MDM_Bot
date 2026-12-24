@@ -810,7 +810,8 @@ class MemoFunctions():
             MemoFunctions.delete_ids([entry[0] for entry in MemoFunctions.get_memo(ctx.author.id)])
             await ctx.send("Cleared old backlog...")
 
-        existing = {utl_s.alphanum(entry[1]) for entry in MemoFunctions.get_memo(ctx.author.id)}
+        compared = lambda item: utl_s.alphanum(item) or item # (items of only symbols or emojis as they are)
+        existing = {compared(entry[1]) for entry in MemoFunctions.get_memo(ctx.author.id)}
         entries  = []
         no_date  = 0
         for row in rows:
@@ -833,9 +834,9 @@ class MemoFunctions():
             if item.strip() == "":
                 continue # e.g. a category without item (separators are written as dashes)
             item = MemoFunctions.clean_item(item)
-            if utl_s.alphanum(item) in existing and not MemoFunctions.is_separator(item):
+            if compared(item) in existing and not MemoFunctions.is_separator(item):
                 continue # no duplicates
-            existing.add(utl_s.alphanum(item))
+            existing.add(compared(item))
             entries.append([item, category, timestamp])
             if options["date"] and timestamp is None:
                 no_date += 1 # only added items (not skipped duplicates)

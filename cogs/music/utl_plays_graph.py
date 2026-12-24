@@ -14,8 +14,8 @@ except ImportError:
     image_enabled = False # the plays commands send their text without graph
 
 # PLAYS GRAPH: plays of an artist/album/track/genre per hour/day/week/month/year (ap, abp, atp, gp and their server versions sap, sabp, satp, sgp)
-# the buckets are calendar units in UTC (hours, days, weeks from the day of the host setting 'week start' (monday by default), months, years), the first one cut at the start of the timeframe
-# and the last one ending now: so the bars add up to the plays of the timeframe. the first bucket is never cut: a rolling timeframe is extended back to the start of its first unit (e.g. 'week' from 00:00 of the day 7 days ago)
+# the buckets are calendar units in UTC (weeks start on the day of the host setting 'week start'), the last one ends now
+# a rolling timeframe is extended back to the start of its first unit (e.g. 'week' from 00:00 of the day 7 days ago)
 # one user: one bar per bucket, a server: stacked bars of the top listeners (fixed colour order) and 'others' in grey
 #
 # colours: dark steps of the dataviz reference palette (categorical order validated for adjacent pairs, as in a stack)
@@ -204,12 +204,13 @@ def stack_series(per_user: dict, names: dict, maximum: int = 8, noun: str = "use
 #########################################################################################################
 
 
-SCALE      = 2      # drawn at twice the size, then scaled down (smooth edges)
-WIDTH      = 1000
-PAD        = 32
-PLOT_H     = 300
-MAX_BAR    = 24
+SCALE       = 2      # drawn at twice the size, then scaled down (smooth edges)
+WIDTH       = 1000
+PAD         = 32
+PLOT_H      = 300
+MAX_BAR     = 24
 SEGMENT_GAP = 2
+SWATCH      = 14 * SCALE # colour square of a legend entry
 
 GRID       = (0x30, 0x30, 0x30)
 BASELINE   = (0x47, 0x47, 0x47)
@@ -240,6 +241,49 @@ def legend_text(font, name: str, plays: int, max_width: int) -> tuple[str, int]:
 
 
 
+def legend_layout(font, series: list[tuple], colours: list[tuple], max_width: int) -> list[list]:
+    """legend entries (colour, text, width) wrapped into lines"""
+    lines, line, line_width = [], [], 0
+    for (name, counts), colour in zip(series, colours):
+        text, w = legend_text(font, name, sum(counts), 300 * SCALE)
+        entry_w = SWATCH + 8 * SCALE + w + 26 * SCALE
+        if line and line_width + entry_w > max_width:
+            lines.append(line)
+            line, line_width = [], 0
+        line.append((colour, text, entry_w))
+        line_width += entry_w
+    return lines + [line] if line else lines
+
+
+
+def draw_legend(draw, font, lines: list[list], top: int) -> None:
+    for k, line in enumerate(lines):
+        x, y = PAD * SCALE, top + 28 * SCALE * k
+        for colour, text, entry_w in line:
+            cy = y + 11 * SCALE
+            draw.rounded_rectangle([x, cy - SWATCH // 2, x + SWATCH, cy + SWATCH // 2], radius=3 * SCALE, fill=colour)
+            font.draw(draw, (x + SWATCH + 8 * SCALE, y), text, TEXT)
+            x += entry_w
+
+
+
+def draw_bar(draw, x0: int, width: int, segments: list[tuple], y_of) -> None:
+    """one stacked bar: segments (value, colour) from the bottom, the top one rounded, a gap of the surface colour between them"""
+    x1, bottom = x0 + width - 1, 0
+    for k, (value, colour) in enumerate(segments):
+        y0, y1 = round(y_of(bottom + value)), round(y_of(bottom))
+        y0 = min(y0, y1 - SCALE) # at least one pixel
+        if k == len(segments) - 1:
+            # (Pillow fails on a radius of more than half the height)
+            top_rounded(draw, [x0, y0, x1, y1], min(4 * SCALE, width // 2, (y1 - y0) // 2), colour)
+        else:
+            draw.rectangle([x0, y0, x1, y1], fill=colour)
+        if k > 0 and y1 - y0 > SEGMENT_GAP * SCALE:
+            draw.rectangle([x0, y1 - SEGMENT_GAP * SCALE + 1, x1, y1], fill=SURFACE)
+        bottom += value
+
+
+
 def render(title: str, subtitle: str, plan: dict, series: list[tuple], others: bool = False) -> bytes:
     """PNG of the plays per bucket, series: (name, counts), one series without legend, several stacked
     others: the last series is the rest of the users (grey)"""
@@ -250,10 +294,9 @@ def render(title: str, subtitle: str, plan: dict, series: list[tuple], others: b
     starts  = plan["starts"]
     n       = len(starts)
     totals  = [sum(counts[i] for _, counts in series) for i in range(n)]
-    stacked = len(series) > 1
     colours = [OTHERS if others and k == len(series) - 1 else SERIES[k % len(SERIES)] for k in range(len(series))]
 
-    font = {"title": FontStack(26 * S), "subtitle": FontStack(16 * S), "axis": FontStack(13 * S), "value": FontStack(14 * S), "legend": FontStack(15 * S), "footer": FontStack(13 * S)}
+    font = {name: FontStack(size * S) for name, size in [("title", 26), ("subtitle", 16), ("axis", 13), ("value", 14), ("legend", 15), ("footer", 13)]}
 
     # y axis: nice steps, labels to the left
     step   = nice_step(max(totals, default=0))
@@ -271,25 +314,11 @@ def render(title: str, subtitle: str, plan: dict, series: list[tuple], others: b
     def y_of(value: float) -> float:
         return plot_bottom - value / top * (plot_bottom - plot_top)
 
-    # legend layout (wrapped lines) before the height is known
-    swatch = 14 * S
-    lines, line, line_width = [], [], 0
-    if stacked:
-        for (name, counts), colour in zip(series, colours):
-            text, w = legend_text(font["legend"], name, sum(counts), 300 * S)
-            entry_w = swatch + 8 * S + w + 26 * S
-            if line and line_width + entry_w > width - 2 * pad:
-                lines.append(line)
-                line, line_width = [], 0
-            line.append((colour, text, entry_w))
-            line_width += entry_w
-        if line:
-            lines.append(line)
-
-    notes = graph_notes(plan, totals)
-
+    # legend and notes decide the height
+    legend     = legend_layout(font["legend"], series, colours, width - 2 * pad) if len(series) > 1 else []
+    notes      = graph_notes(plan, totals)
     legend_top = plot_bottom + 36 * S
-    footer_top = legend_top + (28 * S * len(lines) + 8 * S if lines else 0)
+    footer_top = legend_top + (28 * S * len(legend) + 8 * S if legend else 0)
     height     = footer_top + 20 * S * len(notes) + pad - 6 * S
 
     image = Image.new("RGB", (width, height), SURFACE)
@@ -308,25 +337,10 @@ def render(title: str, subtitle: str, plan: dict, series: list[tuple], others: b
         box  = font["axis"].bbox(text)
         font["axis"].draw(draw, (plot_left - 10 * S - box[2], y - (box[1] + box[3]) / 2), text, TEXT_2)
 
-    # bars: segments from the bottom, the top one rounded, a gap of the surface colour between segments
+    # bars
     for i in range(n):
-        if totals[i] == 0:
-            continue
-        x0 = round(plot_left + slot * i + (slot - bar_w) / 2)
-        x1 = x0 + bar_w - 1
         segments = [(counts[i], colour) for (_, counts), colour in zip(series, colours) if counts[i] > 0]
-        bottom = 0
-        for k, (value, colour) in enumerate(segments):
-            y0, y1 = round(y_of(bottom + value)), round(y_of(bottom))
-            y0 = min(y0, y1 - S) # at least one pixel
-            if k == len(segments) - 1:
-                # (Pillow fails on a radius of more than half the height)
-                top_rounded(draw, [x0, y0, x1, y1], min(4 * S, bar_w // 2, (y1 - y0) // 2), colour)
-            else:
-                draw.rectangle([x0, y0, x1, y1], fill=colour)
-            if k > 0 and y1 - y0 > SEGMENT_GAP * S:
-                draw.rectangle([x0, y1 - SEGMENT_GAP * S + 1, x1, y1], fill=SURFACE)
-            bottom += value
+        draw_bar(draw, round(plot_left + slot * i + (slot - bar_w) / 2), bar_w, segments, y_of)
     draw.line([plot_left, plot_bottom, plot_right, plot_bottom], fill=BASELINE, width=S)
 
     # peak: its value above the bar (the latest of equal peaks)
@@ -351,15 +365,7 @@ def render(title: str, subtitle: str, plan: dict, series: list[tuple], others: b
         font["axis"].draw(draw, (x, plot_bottom + 8 * S), labels[i], TEXT_2)
         draw.line([round(cx), plot_bottom, round(cx), plot_bottom + 4 * S], fill=BASELINE, width=S)
 
-    # legend
-    for k, row in enumerate(lines):
-        x, y = pad, legend_top + 28 * S * k
-        for colour, text, entry_w in row:
-            cy = y + 11 * S
-            draw.rounded_rectangle([x, cy - swatch // 2, x + swatch, cy + swatch // 2], radius=3 * S, fill=colour)
-            font["legend"].draw(draw, (x + swatch + 8 * S, y), text, TEXT)
-            x += entry_w
-
+    draw_legend(draw, font["legend"], legend, legend_top)
     for k, text in enumerate(notes):
         font["footer"].draw(draw, (pad, footer_top + 20 * S * k), text, TEXT_2)
 

@@ -532,19 +532,11 @@ class ListeningClockFunctions():
         args    = ListeningClockFunctions.parse_args(text)
         user_id = args.get("user", ctx.author.id)
         account = utl_m.lfm_account(user_id)
-        if account is None:
-            if user_id == ctx.author.id:
-                await ctx.send(f"You need to set your lastfm username via `{ctx.bot.prfx}setfm` and import your scrobbles via `{ctx.bot.prfx}u` first.")
-            else:
-                await ctx.send(f"Could not find a lastfm account of user with ID `{user_id}`.")
-            return
-        if account[1].startswith("scrobble_banned"):
-            await ctx.send("This user is scrobble banned.")
+        error   = utl_m.account_error(ctx, account, user_id == ctx.author.id) or args.get("error")
+        if error:
+            await ctx.send(error)
             return
         lfm_name = account[0]
-        if "error" in args:
-            await ctx.send(args["error"])
-            return
 
         async with ctx.typing():
             try:

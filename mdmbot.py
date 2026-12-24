@@ -60,8 +60,10 @@ class MDMBot(commands.Bot):
         return (self.activity_status > 0)
 
 
+
     def is_moderated_server(self, server_id: int):
         return (server_id in self.moderated_server_ids)
+
 
 
     @staticmethod

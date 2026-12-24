@@ -236,6 +236,7 @@ class TagFunctions():
             if len(alias_key) <= 2 or len(utl_ge.normalise_tag(canonical, False)) <= 2:
                 await ctx.send("Spelling and genre need more than 2 letters or digits.")
                 return
+            # already the same genre, maybe through the opposite alias
             if utl_ge.normalise_tag(alias) == utl_ge.normalise_tag(canonical):
                 reverse = [a for a, c in utl_m.genre_aliases() if utl_ge.normalise_tag(a, False) == utl_ge.normalise_tag(canonical, False)]
                 hint = f" To turn an alias around, first remove `{utl_s.shorten(reverse[0], 50)}` with `{ctx.bot.prfx}genrealias remove {utl_s.shorten(reverse[0], 50)}`." if reverse else ""
@@ -326,6 +327,7 @@ class TagFunctions():
             await ctx.send(f"Use `{prefix}tagsettings <setting> <value>`, see `{prefix}tagsettings` for all settings.")
             return
 
+        # name of the setting, also without underscores
         name = args[0].lower().replace("-", "_")
         candidates = [s for s in TAG_SETTINGS if s not in RYM_SETTINGS and (s == name or s.replace("_", "") == name.replace("_", ""))]
         if not candidates:

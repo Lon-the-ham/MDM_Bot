@@ -231,6 +231,24 @@ class RecommendFunctions():
     #########################################################################################################
 
 
+    def footer(options: dict, ranked: list[tuple], profile: dict, last_update: int) -> str:
+        """mode and sorting, number of albums, date of the data, what was left out for lack of data"""
+        mode, sort = options["mode"], options["sort"]
+        chosen = mode
+        if mode == "niche" and ranked:
+            chosen += f" (up to {max(votes for _, votes, _ in ranked):,} ratings)"
+        if sort:
+            chosen += f", sorted by {sort}"
+        date  = f"{datetime.datetime.fromtimestamp(last_update, datetime.timezone.utc):%Y-%m-%d}" if last_update else "an unknown date"
+        parts = [chosen, f"{len(ranked):,} albums to choose from", f"RYM data of {date}", "score = rating − margin of error"]
+        if profile["descriptors"] is None and (sort == "match" or (not sort and mode != "curveball")):
+            parts.append("without descriptors (too few of the plays have some)")
+        if profile["genre_pairs"] is None and mode == "curveball":
+            parts.append("only new or rarely heard genres (too few of the plays have RYM genres for rare pairs)")
+        return " · ".join(parts)
+
+
+
     def fetch(user_id: int, lfm_name: str, options: dict) -> tuple:
         """(results, data, profile, footer, familiar, unusual), the arguments of pages; ValueError with a message for the user"""
         data, last_update = utl_rec.albums()
@@ -246,14 +264,7 @@ class RecommendFunctions():
         except (ValueError, sqlite3.Error) as e: # (the loaded albums have no names)
             utl_s.log(f"Error while reading the RYM albums: {e}")
             raise ValueError("The RateYourMusic data can't be read right now, please try again later.")
-        parts   = [options["mode"] + (f" (up to {max(ranked, key=lambda entry: entry[1])[1]:,} ratings)" if options["mode"] == "niche" and ranked else "")
-                   + (f", sorted by {options['sort']}" if options["sort"] else ""), f"{len(ranked):,} albums to choose from",
-                   f"RYM data of {datetime.datetime.fromtimestamp(last_update, datetime.timezone.utc):%Y-%m-%d}" if last_update else "RYM data of an unknown date", "score = rating − margin of error"]
-        if profile["descriptors"] is None and (options["sort"] == "match" or (not options["sort"] and options["mode"] != "curveball")):
-            parts.append("without descriptors (too few of the plays have some)")
-        if profile["genre_pairs"] is None and options["mode"] == "curveball":
-            parts.append("only new or rarely heard genres (too few of the plays have RYM genres for rare pairs)")
-        return results, data, profile, " · ".join(parts), familiar, unusual
+        return results, data, profile, RecommendFunctions.footer(options, ranked, profile, last_update), familiar, unusual
 
 
 

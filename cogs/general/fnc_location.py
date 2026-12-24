@@ -223,6 +223,7 @@ class LocationFunctions():
 
         def squash(s): return str(s).lower().replace(" ","").replace("-","")
         def plausibility(r) -> int:
+            """points of a search result: the city name counts most (exact, translated, partly), then the country, then the state"""
             score       = 0
             local_names = [squash(name) for name in (r.get('local_names') or {}).values()]
             if squash(city) == squash(r.get('name', '')):

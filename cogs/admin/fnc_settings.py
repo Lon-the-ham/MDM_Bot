@@ -40,11 +40,6 @@ TURING_FALLBACK_EMOJI = "👍"
 class SettingsFunctions():
 
     #########################################################################################################
-    ##                                            helper                                                   ##
-    #########################################################################################################
-
-
-    #########################################################################################################
     ##                                     switches and settings                                           ##
     #########################################################################################################
 
@@ -125,9 +120,9 @@ class SettingsFunctions():
         active     = await SettingsFunctions.switch_functionality(ctx, args, "inactivity filter")
         if active and was_active:
             # already on: keep counting (a reset would wipe the activity data and delay the filter by the full number of days)
-            _, _, start = utl_g.get_functionality(ctx.guild.id, "inactivity filter")
-            if utl_s.represents_integer(str(start).strip()) and utl_s.force_integer(start) > 0:
-                await ctx.send(f"It was already on, counting continues since <t:{utl_s.force_integer(start)}:f>.")
+            start = utl_ia.counting_start(ctx.guild.id)
+            if start > 0:
+                await ctx.send(f"It was already on, counting continues since <t:{start}:f>.")
         elif active:
             # start counting from now
             now  = utl_s.utcnow()

@@ -85,6 +85,55 @@ class RoleFunctions():
     #########################################################################################################
 
 
+    async def target_members(ctx, user_ids: list[int], is_mod: bool) -> tuple[list, list[str], list[str]]:
+        """(members whose roles can be changed, unknown users, muted or inactive users), no members after sending an error
+        moderators: the given users except muted/inactive ones (their saved roles come back later), others: only the author"""
+        server = ctx.guild
+        if is_mod and len(user_ids) > 0:
+            found        = [server.get_member(user_id) for user_id in user_ids]
+            user_errors  = [f"<@{user_id}>" for user_id, member in zip(user_ids, found) if member is None]
+            saved_errors = [member.mention for member in found if member is not None and utl_r.has_saved_roles(server, member)]
+            members      = [member for member in found if member is not None and member.mention not in saved_errors]
+            if len(members) == 0:
+                await ctx.send(SAVED_ROLES_ERROR.format(who="These members are", prefix=ctx.bot.prfx) if saved_errors else "Error: Could not find the given user(s).")
+            return members, user_errors, saved_errors
+
+        if any(user_id != ctx.author.id for user_id in user_ids):
+            await ctx.send(f"Error: Only moderators can change the roles of other users. {utl_g.emoji('pensive')}")
+            return [], [], []
+        blocker = utl_r.self_assign_blocker(server, ctx.author)
+        if blocker is not None:
+            reason = {"timeout":     "while you are muted",
+                      "inactivity":  f"while you are marked as inactive, use `{ctx.bot.prfx}letmeout` first",
+                      "access wall": "before you are verified"}[blocker]
+            await ctx.send(f"You can't change your roles {reason}. {utl_g.emoji('pensive')}")
+            return [], [], []
+        return [ctx.author], [], []
+
+
+
+    async def edit_member_roles(members: list, to_change: list, assign: bool, radio_removals: set) -> tuple[list[str], str]:
+        """adds or removes the roles, radio_removals: IDs of roles removed when assigning; returns (members it failed for, why it stopped early or '')"""
+        failed = []
+        for i, member in enumerate(members):
+            if assign:
+                new_roles = [r for r in member.roles if r.id not in radio_removals or r in to_change]
+                new_roles += [role for role in to_change if role not in new_roles]
+            else:
+                new_roles = [r for r in member.roles if r not in to_change]
+            new_roles = [r for r in new_roles if not r.is_default()]
+            try:
+                if set(new_roles) != set(r for r in member.roles if not r.is_default()):
+                    await member.edit(roles=new_roles)
+            except Exception as e:
+                utl_s.debug(f"Error while (un)assigning roles of {member.name}: {e}")
+                if utl_d.is_mfa_error(e): # every further role edit would fail the same way: the rest isn't tried
+                    return failed + [m.mention for m in members[i:]], utl_d.error_text(e)
+                failed.append(member.mention)
+        return failed, ""
+
+
+
     async def role_assigning(ctx, text: str, mode: str) -> None:
         """mode: 'assign', 'unassign' or 'toggle'"""
         server = ctx.guild
@@ -98,29 +147,9 @@ class RoleFunctions():
             await ctx.send(f"Error: No valid role. {utl_g.emoji('pensive')}")
             return
 
-        # members: moderators can (un)assign roles of other users, except muted/inactive ones (their saved roles come back later)
-        user_errors  = []
-        saved_errors = []
-        if is_mod and len(user_ids) > 0:
-            found        = [server.get_member(user_id) for user_id in user_ids]
-            user_errors  = [f"<@{user_id}>" for user_id, member in zip(user_ids, found) if member is None]
-            saved_errors = [member.mention for member in found if member is not None and utl_r.has_saved_roles(server, member)]
-            members      = [member for member in found if member is not None and member.mention not in saved_errors]
-            if len(members) == 0:
-                await ctx.send(SAVED_ROLES_ERROR.format(who="These members are", prefix=ctx.bot.prfx) if saved_errors else "Error: Could not find the given user(s).")
-                return
-        else:
-            if any(user_id != ctx.author.id for user_id in user_ids):
-                await ctx.send(f"Error: Only moderators can change the roles of other users. {utl_g.emoji('pensive')}")
-                return
-            blocker = utl_r.self_assign_blocker(server, ctx.author)
-            if blocker is not None:
-                reason = {"timeout":     "while you are muted",
-                          "inactivity":  f"while you are marked as inactive, use `{ctx.bot.prfx}letmeout` first",
-                          "access wall": "before you are verified"}[blocker]
-                await ctx.send(f"You can't change your roles {reason}. {utl_g.emoji('pensive')}")
-                return
-            members = [ctx.author]
+        members, user_errors, saved_errors = await RoleFunctions.target_members(ctx, user_ids, is_mod)
+        if len(members) == 0:
+            return
 
         # assignability: regular users only roles set assignable (never special roles), moderators all roles without extra permissions
         utl_r.update_role_database(ctx.bot, server)
@@ -161,24 +190,7 @@ class RoleFunctions():
                 others = [server.get_role(role_id) for role_id, row in rows.items() if row["category"] == category and role_id != role.id]
                 radio_removals |= {other.id for other in others if other is not None and utl_r.radio_removable(other, special, baseline)}
 
-        failed, stopped = [], ""
-        for i, member in enumerate(members):
-            if assign:
-                new_roles = [r for r in member.roles if r.id not in radio_removals or r in to_change]
-                new_roles += [role for role in to_change if role not in new_roles]
-            else:
-                new_roles = [r for r in member.roles if r not in to_change]
-            new_roles = [r for r in new_roles if not r.is_default()]
-            try:
-                if set(new_roles) != set(r for r in member.roles if not r.is_default()):
-                    await member.edit(roles=new_roles)
-            except Exception as e:
-                utl_s.debug(f"Error while (un)assigning roles of {member.name}: {e}")
-                if utl_d.is_mfa_error(e): # every further role edit would fail the same way: the rest isn't tried
-                    failed += [m.mention for m in members[i:]]
-                    stopped = utl_d.error_text(e)
-                    break
-                failed.append(member.mention)
+        failed, stopped = await RoleFunctions.edit_member_roles(members, to_change, assign, radio_removals)
 
         s = "s" if len(to_change) > 1 else ""
         if len(role_errors) + len(user_errors) + len(saved_errors) + len(assignability_errors) + len(failed) == 0:
@@ -541,6 +553,7 @@ class RoleFunctions():
         special  = utl_r.special_role_ids(server.id)
         baseline = utl_r.baseline_permissions(bot, server)
         active   = [setting["category"] for setting in utl_r.get_reaction_settings(server.id)]
+        # roles in active categories, of these the risky ones and the ones that get a react, of these the ones in the given categories
         in_cats  = {role_id: row for role_id, row in rows.items() if row["category"] in active and server.get_role(role_id) is not None}
         risky    = [role_id for role_id in in_cats if utl_r.extra_permissions(server.get_role(role_id), baseline)]
         reacted  = {role_id: row for role_id, row in in_cats.items() if utl_r.self_assignable(server.get_role(role_id), rows, special, baseline)}
@@ -718,6 +731,46 @@ class RoleFunctions():
 
 
 
+    async def reaction_role_channels(ctx) -> tuple:
+        """(role channel, access wall role channel or None, whether the latter is in use), role channel None after sending an error
+        the access wall role channel shows the marked categories a second time, for members behind the access wall"""
+        server, prefix = ctx.guild, ctx.bot.prfx
+        role_channel = utl_d.get_special_channel(server, "role channel")
+        if role_channel is None:
+            await ctx.send(f"Error: No valid role channel set. Use `{prefix}set rolechannel <#channel>`.")
+            return None, None, False
+
+        wall_channel = utl_d.get_special_channel(server, "access wall role channel")
+        wall_on      = utl_r.access_wall_features_on(server.id)
+        if wall_on and wall_channel is None:
+            await ctx.send(f"Warning: Access wall reaction roles are on, but no access wall role channel is set (`{prefix}set accesswallrolechannel <#channel>`). Only the role channel is updated.")
+        if wall_channel is not None and wall_channel.id == role_channel.id:
+            await ctx.send("Warning: The access wall role channel is the same as the role channel, reactions there would only count for the regular embeds. Only the role channel is updated.")
+            wall_channel = None
+        return role_channel, wall_channel, wall_on and wall_channel is not None
+
+
+
+    async def rc_report(ctx, notes: list[str], too_many: list[str], skipped: list, wall_skipped: list, wall_channel, failed: list[str]) -> None:
+        """the messages after an update of the reaction roles
+        too_many: categories with more than 20 roles, skipped, wall_skipped: roles left out of the role channel and of the access wall role channel"""
+        for note in notes:
+            await ctx.send(note[:2000])
+        if too_many:
+            await ctx.send(f"Warning: Categories with more than 20 roles, only the first 20 get a reaction: {', '.join(too_many)}")
+        if skipped:
+            text = f"Left out special roles, roles with higher permissions and roles that aren't assignable: {' '.join(role.mention for role in skipped)}"
+            await ctx.send(text[:1900] + f"\n-# Use `{ctx.bot.prfx}set assignability` to make roles assignable.", allowed_mentions=discord.AllowedMentions.none())
+        revealing = [role for role in wall_skipped if role not in skipped]
+        if revealing:
+            text = f"Left out of {wall_channel.mention}, as they let members behind the access wall see more channels: {' '.join(role.mention for role in revealing)}"
+            await ctx.send(text[:1900], allowed_mentions=discord.AllowedMentions.none())
+        if failed:
+            await ctx.send(("Error: Could not update these embeds:\n" + '\n'.join(failed))[:1900])
+        await ctx.send("Done." if not failed else "Done, with errors.")
+
+
+
     async def rc_update(ctx, args: list[str]) -> None:
         server = ctx.guild
         prefix = ctx.bot.prfx
@@ -728,20 +781,9 @@ class RoleFunctions():
             utl_g.set_functionality(server.id, "reaction roles", active=True)
             await ctx.send("Reaction role feature is turned on. Continuing...")
 
-        role_channel = utl_d.get_special_channel(server, "role channel")
+        role_channel, wall_channel, wall_on = await RoleFunctions.reaction_role_channels(ctx)
         if role_channel is None:
-            await ctx.send(f"Error: No valid role channel set. Use `{prefix}set rolechannel <#channel>`.")
             return
-
-        # access wall role channel (feature on): the marked categories a second time, for members behind the access wall
-        wall_channel = utl_d.get_special_channel(server, "access wall role channel")
-        wall_on      = utl_r.access_wall_features_on(server.id)
-        if wall_on and wall_channel is None:
-            await ctx.send(f"Warning: Access wall reaction roles are on, but no access wall role channel is set (`{prefix}set accesswallrolechannel <#channel>`). Only the role channel is updated.")
-        if wall_channel is not None and wall_channel.id == role_channel.id:
-            await ctx.send("Warning: The access wall role channel is the same as the role channel, reactions there would only count for the regular embeds. Only the role channel is updated.")
-            wall_channel = None
-        wall_on = wall_on and wall_channel is not None
 
         utl_r.update_role_database(ctx.bot, server)
         all_settings = utl_r.get_reaction_settings(server.id, only_active=False)
@@ -776,13 +818,13 @@ class RoleFunctions():
 
         async with ctx.typing():
             for channel, column, shows, handed_out in targets:
-                shown, removed = [], []
+                shown, removed = [], [] # categories with their roles, categories whose earlier embed goes
                 for setting in all_settings:
                     if setting["active"] and shows(setting):
                         category_roles = [role for role in reversed(server.roles) if rows.get(role.id, {}).get("category") == setting["category"]]
                         if sorting == "alphabetical":
                             category_roles.sort(key=lambda r: r.name.lower())
-                        # the reaction role process doesn't hand these out (special, unassignable, higher permissions, more channels behind the access wall), so they get no react
+                        # only roles the reaction role process hands out get a react (not special, unassignable or risky ones)
                         roles = [role for role in category_roles if handed_out(role)][:20]
                         if asked(setting):
                             skipped[column] += [role for role in category_roles if not handed_out(role)]
@@ -808,18 +850,7 @@ class RoleFunctions():
                 except Exception as e:
                     notes.append(f"Failed to delete messages in {channel.mention}. :(\n```Error: {utl_d.error_text(e)}```")
 
-        for note in notes:
-            await ctx.send(note[:2000])
-        if problems["too many"]:
-            await ctx.send(f"Warning: Categories with more than 20 roles, only the first 20 get a reaction: {', '.join(problems['too many'])}")
-        if skipped["msg_id"]:
-            await ctx.send(f"Left out special roles, roles with higher permissions and roles that aren't assignable: {' '.join(role.mention for role in skipped['msg_id'])}"[:1900] + f"\n-# Use `{prefix}set assignability` to make roles assignable.", allowed_mentions=discord.AllowedMentions.none())
-        revealing = [role for role in skipped["wall_msg_id"] if role not in skipped["msg_id"]]
-        if revealing:
-            await ctx.send(f"Left out of {wall_channel.mention}, as they let members behind the access wall see more channels: {' '.join(role.mention for role in revealing)}"[:1900], allowed_mentions=discord.AllowedMentions.none())
-        if failed:
-            await ctx.send(("Error: Could not update these embeds:\n" + '\n'.join(failed))[:1900])
-        await ctx.send("Done." if not failed else "Done, with errors.")
+        await RoleFunctions.rc_report(ctx, notes, problems["too many"], skipped["msg_id"], skipped["wall_msg_id"], wall_channel, failed)
 
 
 

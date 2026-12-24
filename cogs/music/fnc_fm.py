@@ -106,7 +106,7 @@ class FmFunctions():
             for member, data in entries:
                 if data["song"] or data["artist"]:
                     song = f"[{utl_t.escape_link_text(data['song'])}]({data['url']})" if data["url"] else utl_t.clean_text_escape_markdown(data["song"])
-                    line = f"{member.mention}: {song} by **{data['artist']}**\n"
+                    line = f"{member.mention}: {song} by **{utl_t.clean_text_escape_markdown(data['artist'])}**\n"
                 else:
                     line = f"{member.mention}: _error_\n"
                 if len(description) + len(line) < 4000:

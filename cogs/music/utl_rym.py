@@ -210,14 +210,14 @@ class RymUtils():
     #########################################################################################################
 
 
+    def tags(text) -> list[str]:
+        return [tag.strip() for tag in str(text or "").split(";") if tag.strip()]
+
+
+
     def tag_list(text) -> str:
         """'Black Metal; Folk Metal' of rym.db in the bot's tag format 'Black Metal;Folk Metal'"""
-        return ';'.join(tag.strip() for tag in str(text or "").split(";") if tag.strip())
-
-
-
-    def tag_count(text) -> int:
-        return len([tag for tag in str(text or "").split(";") if tag.strip()])
+        return ';'.join(RymUtils.tags(text))
 
 
 
@@ -272,7 +272,7 @@ class RymUtils():
         new = dict.fromkeys(saved) if wrong else dict(saved)
         if release:
             values = RymUtils.release_values(release)
-            if release["genres_source"] == "chart" and RymUtils.tag_count(values.get("rym_descriptors")) < RymUtils.tag_count(new["rym_descriptors"]):
+            if release["genres_source"] == "chart" and len(RymUtils.tags(values.get("rym_descriptors"))) < len(RymUtils.tags(new["rym_descriptors"])):
                 values.pop("rym_descriptors", None)
                 values.pop("rym_descriptors_updated", None)
             if RymUtils.same_cover_larger(new["rym_cover"], values.get("rym_cover")):
@@ -414,12 +414,12 @@ class RymUtils():
         con, conFm = RymUtils.connection(), utl_m.fm_connection()
         try:
             con.execute("BEGIN") # (the same state of rym.db for the whole run, the scraper can go on writing)
-            pairs = {(str(a), str(b)) for a, b in conFm.execute("SELECT DISTINCT artist_key, album_key FROM scrobbles INDEXED BY scrobbles_user_artist_time") if a and b}
+            pairs         = {(str(a), str(b)) for a, b in conFm.execute("SELECT DISTINCT artist_key, album_key FROM scrobbles INDEXED BY scrobbles_user_artist_time") if a and b}
             saved_albums  = {((str(a), str(b)), i) for a, b, i in conFm.execute("SELECT artist_key, album_key, rym_album_id FROM info_releases WHERE rym_album_id IS NOT NULL")}
             saved_artists = {(str(a), i) for a, i in conFm.execute("SELECT artist_key, rym_id FROM info_artists WHERE rym_id IS NOT NULL")}
             old_votes     = {(str(a), str(b)): RymUtils.number(votes) for a, b, votes in conFm.execute("SELECT artist_key, album_key, MAX(rym_voters) FROM info_releases WHERE rym_voters > 0 AND rym_album_id IS NULL GROUP BY artist_key, album_key")}
-            matched = RymUtils.match(con, utl_sc.artist_alias_dict(), pairs, saved_albums, saved_artists, old_votes)
-            counts  = {"albums": len(matched["albums"]), "artists": len(matched["artists"]), "left_out": matched["left_out"], "new": 0, "album_rows": 0, "artist_rows": 0, "emptied": 0}
+            matched       = RymUtils.match(con, utl_sc.artist_alias_dict(), pairs, saved_albums, saved_artists, old_votes)
+            counts        = {"albums": len(matched["albums"]), "artists": len(matched["artists"]), "left_out": matched["left_out"], "new": 0, "album_rows": 0, "artist_rows": 0, "emptied": 0}
             RymUtils.add_missing_rows(conFm, matched["albums"])
             RymUtils.save_releases(conFm, con, matched, counts)
             if RymUtils.save_artists(conFm, con, matched, counts): # (the genre index only has the artists' tags)

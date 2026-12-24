@@ -1,5 +1,6 @@
 import asyncio
 import discord
+import re
 import sqlite3
 
 from cogs.admin.utl_moderation import PROTECTION_ACTIONS
@@ -432,27 +433,28 @@ class SettingsRoleFunctions():
 
         server  = ctx.guild
         targets = [] # [id_type, object]
-        errors  = []
-        options = []
+        errors  = [] # mentions and IDs that aren't on this server
+        options = [] # actions and level
 
         for arg in args:
+            role, member = None, None
             if arg.startswith("<@&") and arg.endswith(">"):
                 role = server.get_role(utl_s.force_integer(arg[3:-1]))
-                targets.append(["role", role]) if role is not None else errors.append(arg)
             elif utl_s.user_id(arg, plain=False) is not None:
                 member = server.get_member(utl_s.user_id(arg, plain=False))
-                targets.append(["user", member]) if member is not None else errors.append(arg)
             elif utl_s.represents_integer(arg) and len(arg) > 16:
-                # role first, then member
-                role = server.get_role(int(arg))
-                if role is not None:
-                    targets.append(["role", role])
-                elif server.get_member(int(arg)) is not None:
-                    targets.append(["user", server.get_member(int(arg))])
-                else:
-                    errors.append(arg)
+                role   = server.get_role(int(arg))
+                member = server.get_member(int(arg))
             else:
-                options += [utl_s.alphanum(term) for term in arg.replace(",", " ").replace("/", " ").replace(".", " ").replace(";", " ").split()]
+                options += [utl_s.alphanum(term) for term in re.split(r"[\s,/.;]+", arg) if term]
+                continue
+
+            if role is not None:
+                targets.append(["role", role])
+            elif member is not None:
+                targets.append(["user", member])
+            else:
+                errors.append(arg)
 
         if len(targets) == 0:
             await ctx.send(f"No valid user or role argument.\nUse `{ctx.bot.prfx}help set protection` to get more info.")

@@ -292,8 +292,10 @@ class MetallumUtils():
         counts = {"mb": 0, "name": 0, "country": 0, "manual": 0, "none": 0, "changed": 0}
         if not os.path.isfile(MA_DB):
             return counts
+
+        # MA bands: name key -> [(ma_id, country code)], ma_id -> genre
         conMa  = MetallumUtils.connection()
-        codes  = {}
+        codes  = {} # (country name -> code, each looked up once)
         def code(name: str) -> str:
             if name not in codes:
                 codes[name] = MetallumUtils.country_code(name)
@@ -307,6 +309,7 @@ class MetallumUtils():
         if not genres:
             return counts
 
+        # saved MusicBrainz pages: mbid -> (linked MA band, country)
         conFm  = utl_m.fm_connection()
         curFm  = conFm.cursor()
         pages  = {}
@@ -317,6 +320,7 @@ class MetallumUtils():
                 continue
             pages[str(mbid)] = (MetallumUtils.ma_id_of_relations(found.get("relations")), str(found.get("country") or ""))
 
+        # each artist: kept match, else link, else name
         now, updates, matched = utl_s.utcnow(), [], {}
         rows = curFm.execute("SELECT rowid, artist_key, rym_tags, mb_tags, spotify_tags, lfm_tags, mb_area, mbid, ma_id, ma_match, ma_tags FROM info_artists WHERE artist_key != ''").fetchall()
         for rowid, artist_key, rym, mb, spotify, lfm, area, mbid, old_id, old_how, old_tags in rows:

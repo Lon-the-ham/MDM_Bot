@@ -487,6 +487,7 @@ class MetalArchivesFunctions():
         """the four pages of -ma from saved data (as from a scraped page)"""
         def text(key: str) -> str:
             return str(saved.get(key) or "").strip() or "?"
+        # the saved row in the form of a parsed page
         lineup  = saved.get("lineup") or {}
         members = [[m.get("name", "?"), m.get("roles", "?"), m.get("see_also", "")] for m in lineup.get("members", [])
                    if "live" not in m.get("section", "") and (m.get("section", "").startswith("current") or m.get("section", "").startswith("last known"))]
@@ -497,6 +498,7 @@ class MetalArchivesFunctions():
                 "picture": picture or saved.get("photo_url") or MA_DEFAULT_PIC, "lineup_status": lineup.get("status", "") if lineup else "", "members": members, "note": note}
         releases = [{"name": r["name"], "link": r.get("link") or "", "type": MA_TYPE_NAMES.get(r.get("type") or "", str(r.get("type") or "").capitalize()),
                      "year": str(r["year"]) if r.get("year") else "?"} for r in saved.get("releases", [])]
+
         pages = [MetalArchivesFunctions.ma_info_embed(info, band), MetalArchivesFunctions.ma_discography_embed(info, band, releases), MetalArchivesFunctions.ma_members_embed(info, band),
                  MetalArchivesFunctions.ma_similar_embed(info, band, saved.get("similar") if saved.get("similar") is not None else [])]
         if not saved.get("lineup"): # (data dump rows: the dump has no members)

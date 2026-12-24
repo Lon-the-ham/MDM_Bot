@@ -28,10 +28,10 @@ GREEN  = 0x3CB043
 RED    = 0xD30000
 BLUE   = 0x0E4C92
 
-TURING_BAN_REASON  = "Failed the Turing Test (auto-ban)"
-TURING_KICK_REASON = "Failed the Turing Test (auto-kick)"
-TAG_REMINDER_DOMAINS = ["spotify.com", "spotify.link", "soundcloud.com", "youtube.com", "youtu.be", "music.apple.com", "bandcamp.com", "tidal.com", "deezer.com"] # with all subdomains
-TAG_REMINDER_PATTERN = re.compile(r"\b(genres?|ffo)\b") # tagged posts: e.g. 'genre: ...', 'genres:', 'FFO ...'
+TURING_BAN_REASON        = "Failed the Turing Test (auto-ban)"
+TURING_KICK_REASON       = "Failed the Turing Test (auto-kick)"
+TAG_REMINDER_DOMAINS     = ["spotify.com", "spotify.link", "soundcloud.com", "youtube.com", "youtu.be", "music.apple.com", "bandcamp.com", "tidal.com", "deezer.com"] # with all subdomains
+TAG_REMINDER_PATTERN     = re.compile(r"\b(genres?|ffo)\b") # tagged posts: e.g. 'genre: ...', 'genres:', 'FFO ...'
 ACTIVITY_UPDATE_INTERVAL = 12*60*60
 
 

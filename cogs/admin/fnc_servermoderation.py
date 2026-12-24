@@ -281,8 +281,7 @@ class ServerModerationFunctions():
             error = await utl_mod.end_timeout(member, timeout_role, role_ids)
             if error:
                 # the saved roles are already removed from the database, so they are listed for the manual unmute
-                saved_roles = ', '.join(f"<@&{role_id}>" for role_id in role_ids) or "none"
-                await ctx.send(embed=discord.Embed(description=f"Error while trying to remove Timeout role: {error}\nRoles before the timeout: {saved_roles}"[:4096], color=0xB80F0A))
+                await ctx.send(embed=discord.Embed(description=f"Error while trying to remove Timeout role: {error}\nRoles before the timeout: {utl_mod.role_list(role_ids)}"[:4096], color=0xB80F0A))
                 return
 
         await ctx.send(embed=discord.Embed(title="Timeout ended", description=f"Unmuted <@{user_id}>. {utl_g.emoji('unleashed_mild')}", color=0x4CBB17))
@@ -312,14 +311,10 @@ class ServerModerationFunctions():
             else:
                 numbers.append(arg)
 
-        try:
-            limit = int(numbers[0])
-            if limit < 1:
-                raise ValueError("Limit must be an integer > 0.")
-            limit = min(limit, 1000 if nonbulk else 100)
-        except Exception:
-            await ctx.send("Error with given integer argument.")
+        if not numbers or not utl_s.represents_integer(numbers[0]) or int(numbers[0]) < 1:
+            await ctx.send("Error: The number of messages must be an integer > 0.")
             return
+        limit = min(int(numbers[0]), 1000 if nonbulk else 100)
 
         await ctx.message.delete()
 
@@ -476,11 +471,11 @@ class ServerModerationFunctions():
         if len(args) > 0:
             try:
                 day_threshold = float(args[0])
-                if day_threshold < 0:
-                    day_threshold = 7
-                    await ctx.send("argument is negative, setting 7 days")
             except ValueError:
-                await ctx.send("argument is not a number, setting 7 days")
+                day_threshold = -1
+            if not day_threshold >= 0: # (also true for 'nan')
+                day_threshold = 7
+                await ctx.send("argument is not a valid number of days, setting 7 days")
 
         accesswall_role    = utl_d.get_special_role(server, "access wall role")
         verified_role      = utl_d.get_special_role(server, "verified role")

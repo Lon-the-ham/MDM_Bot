@@ -74,12 +74,9 @@ class ChartUtils():
             return list(members), ctx.guild.name
         user_id = ctx.author.id if args["scope"] == "user" else args["scope"]
         account = utl_m.lfm_account(user_id)
-        if account is None:
-            if args["scope"] == "user":
-                raise ValueError(f"To use the chart commands you need to set your lastfm username via `{ctx.bot.prfx}setfm` and import your scrobbles via `{ctx.bot.prfx}u` first.")
-            raise ValueError(f"Could not find a lastfm account of user with ID `{user_id}`.")
-        if account[1].startswith("scrobble_banned"):
-            raise ValueError("This user is scrobble banned.")
+        error   = utl_m.account_error(ctx, account, user_id == ctx.author.id)
+        if error:
+            raise ValueError(error)
         return [account[0]], account[0]
 
 
@@ -127,6 +124,7 @@ class ChartUtils():
         text       = re.sub(r"\s*([:=])\s*", ":", text.strip())
         in_sources = False
         for raw in [t for t in re.split(r"[\s,;]+", text) if t]:
+            # the command's own arguments first, then the shared `name:value` ones, then single words (what's left is the user)
             name, colon, value = raw.partition(":")
             key = utl_s.alphanum(name)
             if in_sources and not colon and key in SOURCE_WORDS:
@@ -166,18 +164,14 @@ class ChartUtils():
             found = utl_m.find_lfm_account(args["name"])
             if found is None:
                 return None, None, f"Could not find a user with lastfm name `{utl_s.shorten(args['name'], 40)}`."
-            user_id, lfm_name, status = found
+            user_id, account = found[0], found[1:]
         else:
             user_id = args["user_id"] or ctx.author.id
             account = utl_m.lfm_account(user_id)
-            if account is None:
-                if user_id == ctx.author.id:
-                    return None, None, f"You need to set your lastfm username via `{ctx.bot.prfx}setfm` and import your scrobbles via `{ctx.bot.prfx}u` first."
-                return None, None, f"Could not find a lastfm account of user with ID `{user_id}`."
-            lfm_name, status = account
-        if status.startswith("scrobble_banned"):
-            return None, None, "This user is scrobble banned."
-        return user_id, lfm_name, None
+        error = utl_m.account_error(ctx, account, user_id == ctx.author.id)
+        if error:
+            return None, None, error
+        return user_id, account[0], None
 
 
 

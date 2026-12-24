@@ -189,6 +189,12 @@ class ModerationUtils():
 
 
 
+    def role_list(role_ids: list[int]) -> str:
+        """mentions of the roles, 'none' without any"""
+        return ', '.join(f"<@&{role_id}>" for role_id in role_ids) or "none"
+
+
+
     def outranks(invoker, member) -> bool:
         """whether the invoker's highest role is above the member's (the server owner outranks everyone), like discord's own moderation"""
         return invoker == member.guild.owner or invoker.top_role > member.top_role

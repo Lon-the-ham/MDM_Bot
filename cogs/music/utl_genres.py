@@ -25,7 +25,7 @@ SECONDARY_WEIGHT = 0.4
 # release before artist (noodles): 'release' uses the release's genres if it has any (else the artist's), 'artist' only the artist's,
 # 'mix' RELEASE_MIX × release + (1 - RELEASE_MIX) × artist (only the artist's without release genres)
 DEFAULT_ENTITY_MODE = "release"
-RELEASE_MIX        = 0.7
+RELEASE_MIX         = 0.7
 
 # genre keys (see normalise_tag) of other spellings -> key of the genre they mean
 GENRE_ALIASES = {
@@ -177,6 +177,7 @@ class GenreUtils():
     def shown_name(key: str):
         """fixed name of a genre key (GENRE_NAMES, else the admin alias target), None if it has none"""
         return GENRE_NAMES.get(key) or CUSTOM_MAPS["current"][1].get(key)
+
 
 
     def normalise_tag(tag, alias: bool = True, aliases: dict = None) -> str:

@@ -46,7 +46,6 @@ class ScrobbleInfoFunctions():
 
 
 
-
     def named(lfm_name: str, artists: list[tuple]) -> list[tuple]:
         """(artist name, plays) of (artist_key, name or None, plays), the user's most scrobbled spelling where the name is None"""
         spellings = utl_m.artist_spellings([key for key, name, _ in artists if name is None], [lfm_name])

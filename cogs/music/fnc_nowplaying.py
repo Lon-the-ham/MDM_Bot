@@ -280,120 +280,11 @@ class NowPlayingFunctions():
 
 
     async def tag_footer(ctx, member, data: dict, settings: dict, called: list[str]) -> str:
-        np_service  = data["service"]
-        unwanted    = utl_m.tag_bans() # (prepared once for all sources)
-        redundancy  = settings["redundancy_filter"] == 1
-        genre_tags  = {} # service -> list
-        listener    = []
-        art_info    = []
-        scraped_lfm = False
-        lfm_tags    = None  # tags of the first last.fm request, reused for the substitute step
-        skipped     = False # a source was left out because of its cooldown
-
-        def active(name: str) -> bool:
-            return NowPlayingFunctions.is_active(settings[name], name.split("_")[0], np_service, called)
-
-        def clean(tags: list[str]) -> list[str]:
-            tags = utl_m.filter_genre_tags(tags, unwanted)
-            return utl_m.filter_redundancies(tags) if redundancy and len(tags) > 1 else tags
-
-        async def allowed(service: str) -> bool:
-            """cooldown check without message, remembers if a source had to be skipped"""
-            nonlocal skipped
-            if await utl_d.cooldown_check(ctx, service, notify=False):
-                return True
-            skipped = True
-            return False
-
-        async def lastfm_info():
-            """(listeners, plays, tags) of the artist, None if skipped because of the cooldown (the now playing request itself already went through it)"""
-            nonlocal lfm_tags, scraped_lfm
-            if np_service != "lastfm" and not await allowed("lastfm"):
-                return None
-            listeners, plays, tags, scraped_lfm = await NowPlayingFunctions.lastfm_artist_info(ctx, data, False)
-            lfm_tags = tags
-            if listeners or tags: # (the lookup went through: saved also without tags, it counts as tried)
-                await asyncio.to_thread(utl_mi.save_lastfm_tags, utl_m.first_artist(data["artist"]), tags)
-            return listeners, plays, tags
-
-        # SPOTIFY
-        if active("spotify_genretags") or active("spotify_monthlylisteners"):
-            if np_service == "spotify" or await allowed("spotify"):
-                try:
-                    tags, artist_id = await asyncio.to_thread(NowPlayingFunctions.spotify_info, data, active("spotify_genretags"))
-                    if tags:
-                        genre_tags["spotify"] = clean(tags)
-                    if active("spotify_monthlylisteners"):
-                        listeners = await NowPlayingFunctions.spotify_monthly_listeners(artist_id)
-                        if listeners:
-                            listener.append(f"{listeners} monthly {'spoofy ' if np_service != 'spotify' else ''}listeners")
-                except Exception as e:
-                    utl_s.debug(f"Error while fetching spotify tags: {e}")
-
-        # LAST.FM
-        if active("lastfm_tags") or active("lastfm_listeners") or active("lastfm_total_artistplays"):
-            info = await lastfm_info()
-            if info is not None:
-                listeners, plays, tags = info
-                if active("lastfm_listeners") and listeners:
-                    listener.append(f"{utl_s.shortnum(listeners)} lfm listeners")
-                if active("lastfm_total_artistplays") and plays:
-                    listener.append(f"{utl_s.shortnum(plays)} total scrobbles")
-                if active("lastfm_tags") and tags:
-                    genre_tags["lastfm"] = clean(tags)
-
-        # MUSICBRAINZ
-        if active("musicbrainz_tags") or active("musicbrainz_date") or active("musicbrainz_area"):
-            if await allowed("musicbrainz"):
-                tags, year, area = await NowPlayingFunctions.musicbrainz_info(ctx, data, active("musicbrainz_date"), active("musicbrainz_area"), active("musicbrainz_tags"))
-                if tags and active("musicbrainz_tags"):
-                    genre_tags["musicbrainz"] = clean(tags)
-                art_info += [x for x in [area, year] if x]
-
-        # METAL ARCHIVES (saved tags of matched bands, no request)
-        if active("metallum_tags"):
-            tags = await asyncio.to_thread(utl_ma.saved_tags, utl_m.first_artist(data["artist"]))
-            if tags:
-                genre_tags["metallum"] = clean(tags)
-
-        # SUBSTITUTES (if no genre tags were found; Metal Archives first: saved, no request)
-        if not any(genre_tags.values()):
-            for name in ["metallum_tags", "lastfm_tags", "musicbrainz_tags", "spotify_genretags"]:
-                service = name.split("_")[0]
-                if settings[name] != 2 or active(name):
-                    continue
-                try:
-                    if service == "metallum":
-                        tags = await asyncio.to_thread(utl_ma.saved_tags, utl_m.first_artist(data["artist"]))
-                    elif service == "lastfm":
-                        if lfm_tags is None: # not asked yet (e.g. only shown as substitute)
-                            info = await lastfm_info()
-                            tags = info[2] if info is not None else []
-                        else:
-                            tags = lfm_tags
-                    elif service == "musicbrainz":
-                        tags = (await NowPlayingFunctions.musicbrainz_info(ctx, data, False, False, True))[0] if await allowed("musicbrainz") else []
-                    else:
-                        tags = (await asyncio.to_thread(NowPlayingFunctions.spotify_info, data, True))[0] if await allowed("spotify") else []
-                except Exception as e:
-                    utl_s.debug(f"Error while fetching substitute tags from {service}: {e}")
-                    tags = []
-                if clean(tags):
-                    genre_tags[service] = clean(tags)
-                    break
-
-        # GENRE TAG TEXT
-        genre_tags = {service: tags for service, tags in genre_tags.items() if tags}
-        if len(genre_tags) > 1 or (len(genre_tags) == 1 and np_service not in genre_tags):
-            genre_text = '\n'.join(f"{SERVICE_NAMES[service]}{'*' if service == 'lastfm' and scraped_lfm else ''}: {TAG_SEPARATOR.join(tags)}" for service, tags in genre_tags.items())
-        else:
-            genre_text = '\n'.join(TAG_SEPARATOR.join(tags) for tags in genre_tags.values())
-        looked_for_tags = any(active(name) or settings[name] == 2 for name in ["spotify_genretags", "lastfm_tags", "musicbrainz_tags", "metallum_tags"])
-        if genre_text == "" and looked_for_tags:
-            genre_text = "genre tags skipped (cooldown)" if skipped else "no genre tags found"
-
+        """stats, listeners, tags etc. below a now playing embed, as chosen in the tag settings"""
+        lookup = TagLookup(ctx, data, settings, called)
+        await lookup.fetch()
         stats  = await NowPlayingFunctions.user_stats(ctx, member, data, settings)
-        footer = '\n'.join(part for part in [stats, TAG_SEPARATOR.join(listener + art_info), genre_text] if part.strip())
+        footer = '\n'.join(part for part in [stats, TAG_SEPARATOR.join(lookup.listeners + lookup.art_info), lookup.genre_text()] if part.strip())
         return utl_s.shorten(footer, 2048)
 
 
@@ -406,7 +297,7 @@ class NowPlayingFunctions():
     async def build_embed(ctx, member, data: dict, show_tags: bool, custom: bool, called: list[str]):
         await utl_ct.save_length(data)
         description = f"[{utl_t.escape_link_text(data['song'])}]({data['url']})" if data["url"] and data["song"] else utl_t.clean_text_escape_markdown(data["song"] or "")
-        description += f"\nby **{data['artist']}**" + (f" | {data['album']}" if data["album"] else "")
+        description += f"\nby **{utl_t.clean_text_escape_markdown(data['artist'])}**" + (f" | {utl_t.clean_text_escape_markdown(data['album'])}" if data["album"] else "")
         embed = discord.Embed(description=description.strip()[:4096], color=data["colour"])
         embed.set_author(name=data["author"][:256], icon_url=member.display_avatar.url)
 
@@ -502,3 +393,135 @@ class NowPlayingFunctions():
         embed   = await NowPlayingFunctions.build_embed(ctx, member, data, show_tags, custom, called)
         message = await ctx.send(embed=embed)
         await NowPlayingFunctions.add_np_reactions(ctx, message, member)
+
+
+
+class TagLookup():
+    """one lookup of the tags and artist info for a now playing embed: asks the services the settings ask for and collects their answers"""
+
+    def __init__(self, ctx, data: dict, settings: dict, called: list[str]) -> None:
+        self.ctx         = ctx
+        self.data        = data
+        self.settings    = settings
+        self.called      = called
+        self.np_service  = data["service"]
+        self.unwanted    = utl_m.tag_bans() # (prepared once for all sources)
+        self.genre_tags  = {}    # service -> tags
+        self.listeners   = []    # texts of listeners and plays
+        self.art_info    = []    # area and year
+        self.lfm_tags    = None  # tags of the first last.fm request, reused for the substitute step
+        self.scraped_lfm = False
+        self.skipped     = False # a source was left out because of its cooldown
+
+    def active(self, name: str) -> bool:
+        return NowPlayingFunctions.is_active(self.settings[name], name.split("_")[0], self.np_service, self.called)
+
+    def add_tags(self, service: str, tags: list[str]) -> bool:
+        """keeps the wanted ones of the tags, returns whether there are any"""
+        tags = utl_m.filter_genre_tags(tags or [], self.unwanted)
+        if self.settings["redundancy_filter"] == 1 and len(tags) > 1:
+            tags = utl_m.filter_redundancies(tags)
+        if tags:
+            self.genre_tags[service] = tags
+        return bool(tags)
+
+    async def allowed(self, service: str) -> bool:
+        """cooldown check without message, remembers if a source had to be skipped"""
+        if await utl_d.cooldown_check(self.ctx, service, notify=False):
+            return True
+        self.skipped = True
+        return False
+
+    async def fetch(self) -> None:
+        if self.active("spotify_genretags") or self.active("spotify_monthlylisteners"):
+            await self.spotify()
+        if self.active("lastfm_tags") or self.active("lastfm_listeners") or self.active("lastfm_total_artistplays"):
+            await self.lastfm()
+        if self.active("musicbrainz_tags") or self.active("musicbrainz_date") or self.active("musicbrainz_area"):
+            await self.musicbrainz()
+        if self.active("metallum_tags"):
+            self.add_tags("metallum", await self.metallum_tags())
+        if not self.genre_tags:
+            await self.substitutes()
+
+    async def spotify(self) -> None:
+        if self.np_service != "spotify" and not await self.allowed("spotify"):
+            return
+        try:
+            tags, artist_id = await asyncio.to_thread(NowPlayingFunctions.spotify_info, self.data, self.active("spotify_genretags"))
+            self.add_tags("spotify", tags)
+            if self.active("spotify_monthlylisteners"):
+                listeners = await NowPlayingFunctions.spotify_monthly_listeners(artist_id)
+                if listeners:
+                    self.listeners.append(f"{listeners} monthly {'spoofy ' if self.np_service != 'spotify' else ''}listeners")
+        except Exception as e:
+            utl_s.debug(f"Error while fetching spotify tags: {e}")
+
+    async def lastfm_info(self):
+        """(listeners, plays, tags) of the artist, None if skipped because of the cooldown (the now playing request itself already went through it)"""
+        if self.np_service != "lastfm" and not await self.allowed("lastfm"):
+            return None
+        listeners, plays, tags, self.scraped_lfm = await NowPlayingFunctions.lastfm_artist_info(self.ctx, self.data, False)
+        self.lfm_tags = tags
+        if listeners or tags: # (the lookup went through: saved also without tags, it counts as tried)
+            await asyncio.to_thread(utl_mi.save_lastfm_tags, utl_m.first_artist(self.data["artist"]), tags)
+        return listeners, plays, tags
+
+    async def lastfm(self) -> None:
+        info = await self.lastfm_info()
+        if info is None:
+            return
+        listeners, plays, tags = info
+        if self.active("lastfm_listeners") and listeners:
+            self.listeners.append(f"{utl_s.shortnum(listeners)} lfm listeners")
+        if self.active("lastfm_total_artistplays") and plays:
+            self.listeners.append(f"{utl_s.shortnum(plays)} total scrobbles")
+        if self.active("lastfm_tags"):
+            self.add_tags("lastfm", tags)
+
+    async def musicbrainz(self) -> None:
+        if not await self.allowed("musicbrainz"):
+            return
+        with_tags        = self.active("musicbrainz_tags")
+        tags, year, area = await NowPlayingFunctions.musicbrainz_info(self.ctx, self.data, self.active("musicbrainz_date"), self.active("musicbrainz_area"), with_tags)
+        if with_tags:
+            self.add_tags("musicbrainz", tags)
+        self.art_info += [x for x in [area, year] if x]
+
+    async def metallum_tags(self) -> list[str]:
+        """saved tags of matched bands (no request)"""
+        return await asyncio.to_thread(utl_ma.saved_tags, utl_m.first_artist(self.data["artist"]))
+
+    async def substitutes(self) -> None:
+        """no genre tags found: the first service set as substitute that has some (Metal Archives first: saved, no request)"""
+        for name in ["metallum_tags", "lastfm_tags", "musicbrainz_tags", "spotify_genretags"]:
+            service = name.split("_")[0]
+            if self.settings[name] != 2 or self.active(name):
+                continue
+            tags = []
+            try:
+                if service == "metallum":
+                    tags = await self.metallum_tags()
+                elif service == "lastfm":
+                    if self.lfm_tags is None: # not asked yet (e.g. only shown as substitute)
+                        await self.lastfm_info()
+                    tags = self.lfm_tags or []
+                elif await self.allowed(service):
+                    if service == "musicbrainz":
+                        tags = (await NowPlayingFunctions.musicbrainz_info(self.ctx, self.data, False, False, True))[0]
+                    else:
+                        tags = (await asyncio.to_thread(NowPlayingFunctions.spotify_info, self.data, True))[0]
+            except Exception as e:
+                utl_s.debug(f"Error while fetching substitute tags from {service}: {e}")
+            if self.add_tags(service, tags):
+                break
+
+    def genre_text(self) -> str:
+        """the tags, with the names of the services if they aren't (only) from the one used for now playing"""
+        if self.genre_tags:
+            if list(self.genre_tags) == [self.np_service]:
+                return TAG_SEPARATOR.join(self.genre_tags[self.np_service])
+            return '\n'.join(f"{SERVICE_NAMES[service]}{'*' if service == 'lastfm' and self.scraped_lfm else ''}: {TAG_SEPARATOR.join(tags)}" for service, tags in self.genre_tags.items())
+        if not any(self.active(name) or self.settings[name] == 2 for name in ["spotify_genretags", "lastfm_tags", "musicbrainz_tags", "metallum_tags"]):
+            return ""
+        return "genre tags skipped (cooldown)" if self.skipped else "no genre tags found"

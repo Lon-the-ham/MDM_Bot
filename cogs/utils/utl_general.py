@@ -350,6 +350,13 @@ class GeneralUtils():
 
 
 
+    def get_host_number(name: str, default: int) -> int:
+        """an instance specific setting that is a positive whole number (default if not set or invalid)"""
+        value = utl_s.force_integer(GeneralUtils.get_host_setting(name, ""))
+        return value if value > 0 else default
+
+
+
     def week_start() -> tuple[int, str]:
         """(weekday 0-6, time zone name) weeks start with at 00:00: host setting 'week start' (value weekday, details time zone), default (0, 'UTC') (monday)"""
         row = GeneralUtils.get_host_setting_row("week start")

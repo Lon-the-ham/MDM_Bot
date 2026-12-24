@@ -23,11 +23,12 @@ from cogs.utils.utl_trans      import TransformationUtils as utl_t
 UPDATE_ERROR_HOURS     = [0] # hours (UTC) in which errors of the automatic scrobble update are reported (once a day instead of hourly)
 RYM_MATCH_TRIES        = 30 # the daily RYM matching waits up to this many minutes for the update pipe
 MUSIC_INFO_STATE       = {"queues": {}, "deferred": {}, "taken": set(), "built": 0, "last_run": 0, "lastfm_paused": 0, "musicbrainz_paused": 0}
-# queues/deferred: kind -> service -> entries still to do (rebuilt once a day), taken: keys some service took since then, the time of the last run, last.fm/MusicBrainz left out until then
+# (queues/deferred: kind -> service -> entries still to do, rebuilt once a day; taken: keys some service took since then; paused: left out until then)
 UNAVAILABLE_STOP_USERS = 3 # the scrobble auto-update stops after this many users in a row for whom last.fm didn't respond
 LASTFM_PAUSE_SEC       = 60*60 # the music info auto fetch leaves out last.fm this long after it refused the key or didn't respond
 MUSICBRAINZ_BUSY_LIMIT = 3     # the music info auto fetch leaves out MusicBrainz after this many lookups in a row it was busy for (each after its retries)
 MUSICBRAINZ_PAUSE_SEC  = 30*60 # ... for this long
+KINDS                  = ["artists", "albums"] # what the music info auto fetch looks up
 GENRE_CACHE_ERRORS     = {"plays": "", "genres": ""} # last error of each cache, logged only when it changes (the check runs every minute)
 
 
@@ -80,19 +81,15 @@ class MusicMaintenanceFunctions():
                     utl_s.log(f"Stopping scrobble auto-update: {e}")
                     errors.append(f"Stopped for all users: {e}")
                     break # every other user would fail the same way
-                except LastfmUnavailable as e:
-                    # last.fm down (or gone): each further user would hold the update pipe for minutes of retries
-                    unavailable += 1
+                except Exception as e:
+                    unavailable = unavailable + 1 if isinstance(e, LastfmUnavailable) else 0
                     utl_s.log(f"Error while auto-updating scrobbles of {lfm_name}: {e}")
                     errors.append(f"[{utl_t.escape_link_text(lfm_name)}](https://www.last.fm/user/{lfm_name}) (<@{user_id}>): {str(e)[:300]}")
                     if unavailable >= UNAVAILABLE_STOP_USERS:
+                        # last.fm down (or gone): each further user would hold the update pipe for minutes of retries
                         utl_s.log(f"Stopping scrobble auto-update: last.fm didn't respond for {unavailable} users in a row")
                         errors.append(f"Stopped for all users: last.fm didn't respond for {unavailable} users in a row.")
                         break
-                except Exception as e:
-                    unavailable = 0
-                    utl_s.log(f"Error while auto-updating scrobbles of {lfm_name}: {e}")
-                    errors.append(f"[{utl_t.escape_link_text(lfm_name)}](https://www.last.fm/user/{lfm_name}) (<@{user_id}>): {str(e)[:300]}")
                 if utl_sc.close_to_reboot(5):
                     utl_s.log("Stopping scrobble auto-update, due to being close to reboot time.")
                     break
@@ -117,8 +114,7 @@ class MusicMaintenanceFunctions():
 
     def music_info_setting(key: str) -> int:
         """host setting 'music info minutes' or 'music info batch <service>' (default if not set)"""
-        value = utl_s.force_integer(utl_g.get_host_setting(key, ""))
-        return value if value > 0 else MUSIC_INFO_DEFAULTS[key]
+        return utl_g.get_host_number(key, MUSIC_INFO_DEFAULTS[key])
 
 
 
@@ -183,9 +179,8 @@ class MusicMaintenanceFunctions():
 
 
     def service_queues(entries: list, services: list[str]) -> dict:
-        """service -> the entries due for it: first the ones it never tried (its gaps before refreshing old ones), within that the ones the fewest
-        other services already have (so the services spread over the entries instead of all doing the same ones), then the least recently tried by it,
-        then the most scrobbled"""
+        """service -> the entries due for it: first the ones it never tried, then the ones the fewest other services have (so the services spread out),
+        then the least recently tried by it, then the most scrobbled"""
         result = {}
         for service in services:
             queue = [entry for entry in entries if service in entry[2]]
@@ -234,12 +229,16 @@ class MusicMaintenanceFunctions():
 
 
 
+    def entries_left(service: str) -> dict:
+        """kind -> number of entries still due for the service"""
+        return {kind: len(MUSIC_INFO_STATE["queues"][kind][service]) + len(MUSIC_INFO_STATE["deferred"][kind][service]) for kind in KINDS}
+
+
+
     async def music_info_auto_fetch(bot) -> None:
-        """looks up tags, genres, areas, dates, images and covers of the scrobbled artists and albums (host setting 'music info auto fetch' on):
-        every 'music info minutes' minutes 'music info batch <service>' entries per service, each service only if it wasn't tried within 'music info days' days
-        the services run at the same time, each with its own queue (entries it never tried first, see service_queues), in one run they mostly look up
-        different entries; entries a stopped service didn't get to go back to the front of its queue; last.fm is left out for LASTFM_PAUSE_SEC after it refused the key or didn't respond, MusicBrainz for MUSICBRAINZ_PAUSE_SEC after
-        MUSICBRAINZ_BUSY_LIMIT lookups in a row it was busy for (503 also after the retries); the log line counts the errors per service"""
+        """looks up tags, dates, images etc. of the scrobbled artists and albums (if the host setting 'music info auto fetch' is on):
+        every 'music info minutes' minutes 'music info batch <service>' entries per service that it didn't try within 'music info days' days
+        the services run at the same time, each with its own queue (see service_queues) and paused after certain errors (see music_info_worker)"""
         if utl_g.get_host_setting("music info auto fetch", "off").lower() != "on":
             return
         state, now = MUSIC_INFO_STATE, utl_s.utcnow()
@@ -255,7 +254,7 @@ class MusicMaintenanceFunctions():
         if rebuild:
             artists, albums   = await asyncio.to_thread(MusicMaintenanceFunctions.music_info_queues, all_services, now, max_age)
             state["queues"]   = {kind: MusicMaintenanceFunctions.service_queues(entries, all_services) for kind, entries in [("artists", artists), ("albums", albums)]}
-            state["deferred"] = {kind: {service: [] for service in all_services} for kind in ["artists", "albums"]}
+            state["deferred"] = {kind: {service: [] for service in all_services} for kind in KINDS}
             state["taken"]    = set()
             state["built"]    = now
         services = [service for service in all_services if state.get(f"{service}_paused", 0) <= now and service in state["queues"]["artists"]]
@@ -264,44 +263,52 @@ class MusicMaintenanceFunctions():
         batches = {}
         for service in services:
             size = MusicMaintenanceFunctions.music_info_setting(f"music info batch {service}")
-            left = {kind: len(state["queues"][kind][service]) + len(state["deferred"][kind][service]) for kind in ["artists", "albums"]}
-            n    = dict(zip(["artists", "albums"], MusicMaintenanceFunctions.split_batch(size, left["artists"], left["albums"])))
-            batches[service] = [(kind, entry) for kind in ["artists", "albums"]
-                                for entry in MusicMaintenanceFunctions.take_entries(state["queues"][kind][service], state["deferred"][kind][service], state["taken"], n[kind])]
+            left = MusicMaintenanceFunctions.entries_left(service)
+            batches[service] = []
+            for kind, n in zip(KINDS, MusicMaintenanceFunctions.split_batch(size, left["artists"], left["albums"])):
+                entries = MusicMaintenanceFunctions.take_entries(state["queues"][kind][service], state["deferred"][kind][service], state["taken"], n)
+                batches[service] += [(kind, entry) for entry in entries]
         if not any(batches.values()):
             return
 
         # looked up in the meantime (np, whoknows, charts...): those services are skipped
-        current   = {kind: await asyncio.to_thread(MusicMaintenanceFunctions.tried_times, kind, services, [entry[0] for batch in batches.values() for k, entry in batch if k == kind]) for kind in ["artists", "albums"]}
-        tracklist = await asyncio.to_thread(utl_mi.tracklist_albums) if any(kind == "albums" for batch in batches.values() for kind, _ in batch) else set()
-        results   = await asyncio.gather(*[MusicMaintenanceFunctions.music_info_worker(bot, service, batch, current, tracklist, now, max_age) for service, batch in batches.items()])
+        current = {}
+        for kind in KINDS:
+            keys          = [entry[0] for batch in batches.values() for k, entry in batch if k == kind]
+            current[kind] = await asyncio.to_thread(MusicMaintenanceFunctions.tried_times, kind, services, keys)
+        has_albums = any(kind == "albums" for batch in batches.values() for kind, _ in batch)
+        tracklist  = await asyncio.to_thread(utl_mi.tracklist_albums) if has_albums else set()
+
+        results = await asyncio.gather(*[MusicMaintenanceFunctions.music_info_worker(bot, service, batch, current, tracklist, now, max_age) for service, batch in batches.items()])
 
         # entries a stopped service (paused, reboot) didn't get to: back to the front of its queue, no longer taken (other services may do them)
         for (service, batch), (_, left) in zip(batches.items(), results):
-            for kind in ["artists", "albums"]:
+            for kind in KINDS:
                 entries = [entry for k, entry in left if k == kind]
                 state["queues"][kind][service][:0] = entries
                 state["taken"].difference_update(entry[0] for entry in entries)
             batches[service] = batch[:len(batch) - len(left)]
 
-        errors = {service: count for service, (count, _) in zip(batches, results) if count} # service -> failed lookups
+        # log line: per service the looked up artists+albums, the errors and the entries left
+        errors     = {service: count for service, (count, _) in zip(batches, results) if count}
         error_text = f"{sum(errors.values())} errors" + (": " + ", ".join(f"{service} {count}" for service, count in sorted(errors.items())) if errors else "")
         done_text  = ", ".join(f"{service} {sum(kind == 'artists' for kind, _ in batch)}+{sum(kind == 'albums' for kind, _ in batch)}" for service, batch in batches.items())
-        left_text  = ", ".join(f"{service} {sum(len(state['queues'][kind][service]) + len(state['deferred'][kind][service]) for kind in ['artists', 'albums'])}" for service in batches)
+        left_text  = ", ".join(f"{service} {sum(MusicMaintenanceFunctions.entries_left(service).values())}" for service in batches)
         utl_s.log(f"music info auto fetch: looked up artists+albums {done_text} ({error_text}), left: {left_text}")
 
 
 
     async def music_info_worker(bot, service: str, batch: list, current: dict, tracklist: set, now: int, max_age: int) -> tuple[int, list]:
         """looks up the batch's entries ((kind, entry)) with one service, at its own pace (all services run at the same time),
-        returns (number of errors, the entries it didn't get to: the rest of the batch when it stopped)
-        last.fm refusing the key or not answering, or MusicBrainz busy MUSICBRAINZ_BUSY_LIMIT times in a row: the service stops and is paused
-        (the failed entry counts as not got to: it wasn't the entry's fault); other errors: not saved, tried again once the queues are rebuilt"""
+        returns (number of errors, the entries it didn't get to)
+        it stops and is paused if last.fm refuses the key or doesn't answer, or MusicBrainz is busy MUSICBRAINZ_BUSY_LIMIT times in a row,
+        entries with other errors are tried again once the queues are rebuilt"""
         state, errors, busy = MUSIC_INFO_STATE, 0, 0 # (busy: MusicBrainz lookups in a row it was busy for)
         for i, (kind, (keys, names, _, _, _)) in enumerate(batch):
             if utl_sc.close_to_reboot(5):
                 return errors, batch[i:]
-            if not (kind == "albums" and keys not in tracklist) and current[kind].get(keys, {}).get(service, 0) >= now - max_age:
+            no_tracklist = kind == "albums" and keys not in tracklist
+            if not no_tracklist and current[kind].get(keys, {}).get(service, 0) >= now - max_age:
                 continue # (looked up in the meantime)
             try:
                 await MusicMaintenanceFunctions.music_info_lookup(bot, kind, service, names)

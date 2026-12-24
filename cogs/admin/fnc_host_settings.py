@@ -13,24 +13,43 @@ from cogs.utils.utl_simple    import SimpleUtils   as utl_s
 from cogs.utils.utl_time      import TimeUtils     as utl_tm
 from cogs.utils.utl_time      import WEEKDAYS
 
-
-
 # HOST SETTINGS (hostsetting command): settings of a single instance, in 0host.db
 
-MUSIC_INFO_SERVICE_NAMES = {"lastfm": ["lastfm", "last.fm", "lfm"], "musicbrainz": ["musicbrainz", "mb"], "spotify": ["spotify"]} # (service key of the 'music info batch <service>' host setting -> names accepted)
+MUSIC_INFO_SERVICE_NAMES = {"lastfm": ["lastfm", "last.fm", "lfm"], "musicbrainz": ["musicbrainz", "mb"], "spotify": ["spotify", "spoofy"]} # (service key of the 'music info batch <service>' host setting -> names accepted)
 
 # names of the host settings -> key in 0host.db (switches: also the key of bot.webinfo_import and the .env entry, numbers: also minimum and maximum)
 HOST_TIMES    = {"reboot time": "time reboot", "reboot": "time reboot", "daily update": "time update", "daily update time": "time update", "update time": "time update"}
-HOST_SWITCHES = {"rym scraping": ("rym scraping", "rym", "import_rym"), "metallum scraping": ("metallum scraping", "ma", "import_metallum"), "ma scraping": ("metallum scraping", "ma", "import_metallum"), "scrobbling": ("scrobbling", "lfm", "import_scrobbles"),
-                 "scrobble auto update": ("scrobble auto update", None, None), "scrobble autoupdate": ("scrobble auto update", None, None), "scrobbling auto update": ("scrobble auto update", None, None),
-                 "cloud backup": ("cloud backup", None, None), "cloudbackup": ("cloud backup", None, None), "dropbox backup": ("cloud backup", None, None),
-                 "genre caches": ("genre caches", None, None), "genre cache": ("genre caches", None, None), "genre table caches": ("genre caches", None, None),
-                 "make genre table caches": ("genre caches", None, None),
-                 "metallum data": ("metallum data", None, None), "ma data": ("metallum data", None, None), "metal archives data": ("metallum data", None, None),
-                 "music info auto fetch": ("music info auto fetch", None, None), "music info": ("music info auto fetch", None, None), "music info fetch": ("music info auto fetch", None, None)}
-HOST_NUMBERS  = {"music info minutes": ("music info minutes", 1, 1440), "music info interval": ("music info minutes", 1, 1440),
-                 "music info days": ("music info days", 1, 3650), "music cover days": ("music cover days", 1, 3650), "cover days": ("music cover days", 1, 3650),
-                 "rym min votes": ("rym min votes", 1, 100000), "rym minimum votes": ("rym min votes", 1, 100000)} # (key, minimum, maximum)
+HOST_SWITCHES = {
+    "rym scraping":            ("rym scraping", "rym", "import_rym"),
+    "metallum scraping":       ("metallum scraping", "ma", "import_metallum"),
+    "ma scraping":             ("metallum scraping", "ma", "import_metallum"),
+    "scrobbling":              ("scrobbling", "lfm", "import_scrobbles"),
+    "scrobble auto update":    ("scrobble auto update", None, None),
+    "scrobble autoupdate":     ("scrobble auto update", None, None),
+    "scrobbling auto update":  ("scrobble auto update", None, None),
+    "cloud backup":            ("cloud backup", None, None),
+    "cloudbackup":             ("cloud backup", None, None),
+    "dropbox backup":          ("cloud backup", None, None),
+    "genre caches":            ("genre caches", None, None),
+    "genre cache":             ("genre caches", None, None),
+    "genre table caches":      ("genre caches", None, None),
+    "make genre table caches": ("genre caches", None, None),
+    "metallum data":           ("metallum data", None, None),
+    "ma data":                 ("metallum data", None, None),
+    "metal archives data":     ("metallum data", None, None),
+    "music info auto fetch":   ("music info auto fetch", None, None),
+    "music info":              ("music info auto fetch", None, None),
+    "music info fetch":        ("music info auto fetch", None, None),
+}
+HOST_NUMBERS  = {
+    "music info minutes":  ("music info minutes", 1, 1440),
+    "music info interval": ("music info minutes", 1, 1440),
+    "music info days":     ("music info days", 1, 3650),
+    "music cover days":    ("music cover days", 1, 3650),
+    "cover days":          ("music cover days", 1, 3650),
+    "rym min votes":       ("rym min votes", 1, 100000),
+    "rym minimum votes":   ("rym min votes", 1, 100000),
+}
 RATING_SD     = (0.3, 2.0) # minimum, maximum of 'rym rating sd'
 for service, names in MUSIC_INFO_SERVICE_NAMES.items(): # (batch size per service of the music info auto fetch)
     HOST_NUMBERS.update({f"music info batch {name}": (f"music info batch {service}", 1, 200) for name in names})

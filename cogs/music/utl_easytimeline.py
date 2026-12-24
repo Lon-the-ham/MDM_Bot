@@ -208,58 +208,60 @@ class EasyTimeline():
     #########################################################################################################
 
 
-    def timeline(markup: str, band: str, url: str, today: datetime.date, live: bool = False, eps: bool = False, ended: datetime.date = None):
-        """Timeline of the markup, None if it has no period or no member bars
-        ended: the band's end date on MusicBrainz (None if it hasn't ended or the date is unknown): then the band isn't shown as active,
-               unless its current line-up started after that (a reunion MusicBrainz doesn't know of yet)
-        releases: the timeline's release lines (studio albums, EPs with eps), see line_kind"""
-        sections    = EasyTimeline.sections(markup)
-        date_format = ' '.join(sections.get("dateformat", [""])).strip().lower() or "x.y"
-        date        = lambda value: EasyTimeline.date(value, date_format)
-        period      = EasyTimeline.attributes(' '.join(sections.get("period", [])))
-        first, last = date(period.get("from", "")), date(period.get("till", ""))
-        if first is None or last is None or last <= first:
-            return None
-
-        # colours: id -> legend (lower case) and its roles, lines (releases)
+    def colours(sections: dict) -> tuple[dict, dict]:
+        """(colour id -> legend in lower case, colour id -> its roles)"""
         legends, roles = {}, {}
         for line in sections.get("colors", []):
             entry = EasyTimeline.attributes(line)
             if entry.get("id"):
                 legends[entry["id"].lower()] = EasyTimeline.text(entry.get("legend", "")).lower()
                 roles[entry["id"].lower()]   = EasyTimeline.legend_roles(entry.get("legend", ""))
-        lines, line_colours, defaults = set(), set(), {}
-        for line in sections.get("linedata", []):
+        return legends, roles
+
+
+
+    def entries(lines: list[str], places: list[str]) -> list[dict]:
+        """attributes of the lines that have one of the places ('from', 'till', 'at'), lines without set defaults for the following ones"""
+        result, defaults = [], {}
+        for line in lines:
             entry = EasyTimeline.attributes(line)
-            if "at" not in entry:
+            if any(place in entry for place in places):
+                result.append(dict(defaults, **entry))
+            else:
                 defaults.update(entry)
-                continue
-            entry  = dict(defaults, **entry)
+        return result
+
+
+
+    def release_lines(sections: dict, legends: dict, date, eps: bool) -> tuple[set, set]:
+        """({(date, kind)} of the release lines, their colours), see line_kind"""
+        lines, colours = set(), set()
+        for entry in EasyTimeline.entries(sections.get("linedata", []), ["at"]):
             colour = entry.get("color", "").lower()
-            line_colours.add(colour)
+            colours.add(colour)
             day    = date(entry["at"])
             kind   = EasyTimeline.line_kind(colour, legends)
             if day is not None and kind is not None and (kind == "album" or eps):
                 lines.add((day, kind))
+        return lines, colours
 
-        # names and row order
-        names, order = {}, []
+
+
+    def bar_names(sections: dict) -> dict:
+        """bar id -> shown name, in row order"""
+        names = {}
         for line in sections.get("bardata", []):
             entry = EasyTimeline.attributes(line)
             if entry.get("bar"):
-                key = entry["bar"].lower()
-                if key not in names:
-                    order.append(key)
-                names[key] = EasyTimeline.text(entry.get("text") or entry["bar"])
+                names[entry["bar"].lower()] = EasyTimeline.text(entry.get("text") or entry["bar"])
+        return names
 
-        # bars: a line without from/till/at sets defaults for the following lines (width, color, even bar)
-        segments, defaults = [], {}
-        for line in sections.get("plotdata", []):
-            entry = EasyTimeline.attributes(line)
-            if not any(k in entry for k in ["from", "till", "at"]):
-                defaults.update(entry)
-                continue
-            entry  = dict(defaults, **entry)
+
+
+    def segments(sections: dict, names: dict, legends: dict, roles: dict, line_colours: set, date, first: datetime.date) -> list[Segment]:
+        """the members' bars, bars without BarData line are added to names"""
+        result = []
+        for entry in EasyTimeline.entries(sections.get("plotdata", []), ["from", "till", "at"]):
             colour = entry.get("color", "").lower()
             legend = legends.get(colour, "")
             if "at" in entry or not entry.get("bar") or "from" not in entry or "till" not in entry:
@@ -275,11 +277,29 @@ class EasyTimeline():
             except ValueError:
                 width = None
             key = entry["bar"].lower()
-            if key not in names:
-                names[key] = EasyTimeline.text(entry["bar"])
-            if key not in order:
-                order.append(key)
-            segments.append(Segment(key, start, end, roles.get(colour, []), width, bool(LIVE_WORDS.search(legend)), len(segments)))
+            names.setdefault(key, EasyTimeline.text(entry["bar"]))
+            result.append(Segment(key, start, end, roles.get(colour, []), width, bool(LIVE_WORDS.search(legend)), len(result)))
+        return result
+
+
+
+    def timeline(markup: str, band: str, url: str, today: datetime.date, live: bool = False, eps: bool = False, ended: datetime.date = None):
+        """Timeline of the markup, None if it has no period or no member bars
+        ended: the band's end date on MusicBrainz (None if it hasn't ended or the date is unknown): then the band isn't shown as active,
+               unless its current line-up started after that (a reunion MusicBrainz doesn't know of yet)
+        releases: the timeline's release lines (studio albums, EPs with eps), see line_kind"""
+        sections    = EasyTimeline.sections(markup)
+        date_format = ' '.join(sections.get("dateformat", [""])).strip().lower() or "x.y"
+        date        = lambda value: EasyTimeline.date(value, date_format)
+        period      = EasyTimeline.attributes(' '.join(sections.get("period", [])))
+        first, last = date(period.get("from", "")), date(period.get("till", ""))
+        if first is None or last is None or last <= first:
+            return None
+
+        legends, roles      = EasyTimeline.colours(sections)
+        lines, line_colours = EasyTimeline.release_lines(sections, legends, date, eps)
+        names    = EasyTimeline.bar_names(sections)
+        segments = EasyTimeline.segments(sections, names, legends, roles, line_colours, date, first)
         segments = [s for s in segments if s.start <= today] # (members announced to join later)
         if not segments:
             return None
@@ -302,11 +322,12 @@ class EasyTimeline():
         for segment in segments:
             segment.width = auto_width if segment.width is None else segment.width
         full_width = max(s.width for s in segments)
-        members    = []
-        for key in order:
+
+        members = []
+        for key, name in names.items():
             stints = EasyTimeline.stints([s for s in segments if s.bar == key], full_width, live)
             if stints:
-                members.append(Member(names[key], stints))
+                members.append(Member(name, stints))
         if not members:
             return None
         releases = [Release(day, "", kind) for day, kind in sorted(lines) if first <= day <= end]

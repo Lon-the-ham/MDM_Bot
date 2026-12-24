@@ -20,26 +20,24 @@ from cogs.utils.utl_trans     import TransformationUtils as utl_t
 # WHO KNOWS (ranking of users by plays of an artist/album/track) AND CROWNS
 # crowns (per server, databases/<server id>/community.db) are only claimed via artist who knows on a server
 
-WK_COLOUR        = 0x800000
-WK_LIST_LENGTH   = 15
-FIRST_LIST_LENGTH = 3
-SUGGEST_SIMILARITY = 0.85 # minimum Jaro-Winkler similarity of the name keys for a "Did you mean" suggestion
-SUGGEST_CANDIDATES = 25   # most similar names checked for plays of the participants
-SUGGEST_WAIT_SEC   = 3    # the "no one listened" answer waits this long for the suggestion to send both at once (with millions of scrobbles about 1s, the first one after a restart longer: SuggestionKeys)
-SUGGEST_MAX_SEC    = 10   # a suggestion that took longer is dropped (it would come too late to be helpful)
-SUGGEST_TIMEOUT_SEC = 60  # the ✅ of a suggestion can be clicked this long
-SUGGEST_EMOJI      = "✅"
+WK_COLOUR            = 0x800000
+WK_LIST_LENGTH       = 15
+FIRST_LIST_LENGTH    = 3
+SUGGEST_SIMILARITY   = 0.85 # minimum Jaro-Winkler similarity of the name keys for a "Did you mean" suggestion
+SUGGEST_CANDIDATES   = 25   # most similar names checked for plays of the participants
+SUGGEST_WAIT_SEC     = 3    # the "no one listened" answer waits this long for the suggestion to send both at once (with millions of scrobbles about 1s, the first one after a restart longer: SuggestionKeys)
+SUGGEST_MAX_SEC      = 10   # a suggestion that took longer is dropped (it would come too late to be helpful)
+SUGGEST_TIMEOUT_SEC  = 60  # the ✅ of a suggestion can be clicked this long
+SUGGEST_EMOJI        = "✅"
 SUGGEST_KEYS_MAX_AGE = DAY # the keys in memory are read again from scratch after this long (keys of removed scrobbles stay until then)
 
 
 
 class SuggestionKeys():
     """the distinct artist/album/track keys of all scrobbles in memory: the candidates of the spelling suggestions
-    a SELECT DISTINCT reads the whole index (10-20s with millions of scrobbles), so the keys are read once
-    (in a background thread at the first who knows), then only the scrobbles added since (rowid higher than the last one read)
-    keys of removed scrobbles stay until the next full read: harmless, every candidate is checked for plays of the participants anyway
-    stored per (length, first character) as one newline-joined string: a fraction of the memory of a million single strings,
-    and the candidates that can't reach SUGGEST_SIMILARITY are skipped without a python loop over every key (see candidates)"""
+    a full read takes 10-20s with millions of scrobbles, so it runs once in the background, then only scrobbles added since are read
+    (keys of removed scrobbles stay until the next full read: every candidate is checked for plays anyway)
+    stored per (length, first character) as one newline-joined string: takes far less memory and can be searched at once (see candidates)"""
     COLUMNS    = ("artist_key", "album_key", "track_key")
     lock       = threading.Lock() # the fields below
     build_lock = threading.Lock() # one full read at a time
@@ -51,6 +49,7 @@ class SuggestionKeys():
     built      = 0.0   # time.monotonic() of the full read, 0 if there is none
 
 
+
     def newest(conFm):
         """(highest rowid, (user, time) of its scrobble) of the scrobbles
         (not the keys: fmdebug and reloaddbs change them in place, that's no removed scrobble)"""
@@ -58,12 +57,13 @@ class SuggestionKeys():
         return (utl_s.force_integer(found[0]), tuple(found[1:])) if found else (0, None)
 
 
+
     def read_all():
         """(buckets, characters, highest rowid, its scrobble) of all scrobbles
         each key found by an index search for the next higher one (skip-scan): about twice as fast as a DISTINCT, which reads every scrobble's index entry"""
-        conFm  = utl_m.fm_connection()
+        conFm           = utl_m.fm_connection()
         rowid, last_row = SuggestionKeys.newest(conFm)
-        buckets, chars = {}, set()
+        buckets, chars  = {}, set()
         for column in SuggestionKeys.COLUMNS:
             grouped = {}
             query = f"""WITH RECURSIVE k(x) AS (SELECT MIN({column}) FROM scrobbles
@@ -80,6 +80,7 @@ class SuggestionKeys():
         return buckets, chars, rowid, last_row
 
 
+
     def build(again: bool = False) -> None:
         """reads all keys, again: also if they were read before (otherwise a thread that waited for another one's first read uses that)"""
         with SuggestionKeys.build_lock:
@@ -90,6 +91,7 @@ class SuggestionKeys():
                 SuggestionKeys.buckets, SuggestionKeys.chars, SuggestionKeys.rowid, SuggestionKeys.last_row = buckets, chars, rowid, last_row
                 SuggestionKeys.added = {column: set() for column in SuggestionKeys.COLUMNS}
                 SuggestionKeys.built = time.monotonic()
+
 
 
     def build_in_background(again: bool = True) -> None:
@@ -103,15 +105,17 @@ class SuggestionKeys():
             threading.Thread(target=target, daemon=True).start()
 
 
+
     def warm_up() -> None:
         """starts the first full read (at the first who knows: the keys are ready when a suggestion is needed)"""
         if not SuggestionKeys.built:
             SuggestionKeys.build_in_background(again=False)
 
 
+
     def refresh() -> None:
-        """keys up to date: the first full read (waits for it), the scrobbles added since, a new full read in the background once a day,
-        a new full read right away if the newest scrobble read was removed (its rowid and the following ones are given out again: scrobbles added since would be missed)"""
+        """brings the keys up to date: reads the scrobbles added since, everything at the first call, once a day (in the background)
+        and if the newest scrobble read was removed (its rowid is given out again, so new scrobbles would be missed)"""
         if not SuggestionKeys.built:
             SuggestionKeys.build()
         elif time.monotonic() - SuggestionKeys.built > SUGGEST_KEYS_MAX_AGE:
@@ -133,15 +137,16 @@ class SuggestionKeys():
                 SuggestionKeys.rowid, SuggestionKeys.last_row = rowid, last_row
 
 
+
     def min_matches(jaro: float, length_a: int, length_b: int) -> int:
         """fewest matching characters two strings of these lengths need for this Jaro similarity (jaro <= (m/la + m/lb + 1) / 3)"""
         return math.ceil((3 * jaro - 1) / (1 / length_a + 1 / length_b) - 1e-9)
 
 
+
     def candidates(column: str, query: str):
         """the keys in memory that might be SUGGEST_SIMILARITY similar to the query (the others can't reach it), call refresh before
-        Jaro-Winkler is jaro + prefix * 0.1 * (1 - jaro): with the same first character (prefix up to 4) jaro needs at least (S - 0.4) / 0.6,
-        otherwise S. That needs a number of matching characters, at most the characters of the key that are in the query:
+        that similarity needs a minimum number of matching characters, at most the characters of the key that are in the query:
         counted for a whole bucket at once (translate removes the others, a regex finds the long enough lines)"""
         if not query:
             return
@@ -150,7 +155,7 @@ class SuggestionKeys():
         length, first = len(query), query[0]
         counts = {char: query.count(char) for char in set(query)}
         others = str.maketrans({char: None for char in chars if char not in counts})
-        loose  = (SUGGEST_SIMILARITY - 0.4) / 0.6
+        loose  = (SUGGEST_SIMILARITY - 0.4) / 0.6 # jaro needed with the same first character (Jaro-Winkler: jaro + prefix * 0.1 * (1 - jaro), prefix up to 4)
         for (key_length, key_first), text in buckets.items():
             if utl_s.jaro_winkler_bound(length, key_length) < SUGGEST_SIMILARITY:
                 continue
@@ -405,6 +410,59 @@ class WhoKnowsFunctions():
 
 
 
+    def crown_candidate(ranking: list, people: dict):
+        """(lfm_name, plays) of the first one in the ranking with enough plays who isn't crown banned, else None"""
+        for name, count, _ in ranking:
+            if count < CROWN_MIN_PLAYS:
+                return None
+            if not people[name]["status"].startswith("crown_banned"):
+                return name, count
+        return None
+
+
+
+    def ranking_lines(ranking: list, people: dict, own_lfm: str, crown_holder) -> list[str]:
+        """the first WK_LIST_LENGTH places and the author's own"""
+        crown_emoji = utl_g.emoji("crown")
+        crown_shown = crown_emoji if utl_g.emoji_is_set("crown") else f"`{crown_emoji}`" # set emoji without backticks, fallback in code style like the numbers
+        lines = []
+        for i, (name, count, _) in enumerate(ranking, start=1):
+            person = people[name]
+            is_own = name == own_lfm
+            if i > WK_LIST_LENGTH and not is_own:
+                continue
+            placing = crown_shown if crown_holder is not None and name == crown_holder[0] else f"`{i}.`"
+            if person["private"]:
+                shown = "*private user*"
+            elif person["inactive"]:
+                shown = f"{utl_t.clean_text_escape_markdown(person['member'].name)} ({utl_g.emoji('inactive')})"
+            else:
+                shown = f"[{utl_t.escape_link_text(person['member'].name)}](https://www.last.fm/user/{name})"
+                if is_own:
+                    shown = f"**{shown}**"
+            lines.append(f"{placing} {shown} - **{count}** plays")
+        return lines
+
+
+
+    async def finish_suggestion(ctx, search, search_start: float, argument: str):
+        """result of the running spelling search, None if it fails or takes longer than SUGGEST_MAX_SEC"""
+        if not search.done():
+            async with ctx.typing():
+                await asyncio.wait({search}, timeout=max(SUGGEST_MAX_SEC - (time.monotonic() - search_start), 0))
+        if not search.done():
+            # (the thread can't be stopped: it finishes in the background, its result or error is dropped)
+            search.add_done_callback(lambda task: task.cancelled() or task.exception())
+            utl_s.debug(f"Dropped the spelling suggestion for '{argument}': search took longer than {SUGGEST_MAX_SEC}s")
+            return None
+        try:
+            return search.result()
+        except Exception as e:
+            utl_s.debug(f"Error while searching a spelling suggestion: {e}")
+            return None
+
+
+
     async def whoknows(ctx, argument: str, wk_type: str, scope: str = "server", suggest: bool = True) -> None:
         """suggest: without listeners a possibly misspelled name gets a 'Did you mean' with the closest spelling the participants scrobbled"""
         search = None
@@ -423,59 +481,33 @@ class WhoKnowsFunctions():
             people, target, plays = await WhoKnowsFunctions.target_plays(ctx, argument, wk_type, scope, *bounds)
             if target is None:
                 return
-            ranking = [[name, count, last] for name, (count, last, _) in plays.items() if count > 0]
-            ranking.sort(key=lambda x: (-x[1], x[2])) # ties: who reached the count first
+
+            # ranking [lfm_name, plays, last time], ties: who reached the count first
+            ranking     = sorted([[name, count, last] for name, (count, last, _) in plays.items() if count > 0], key=lambda x: (-x[1], x[2]))
             listeners   = len(ranking)
             total_plays = sum(x[1] for x in ranking)
-
-            own_lfm = (utl_m.lfm_account(ctx.author.id) or (None, ""))[0]
+            own_lfm     = (utl_m.lfm_account(ctx.author.id) or (None, ""))[0]
             if own_lfm in people and own_lfm not in [x[0] for x in ranking] and not people[own_lfm]["private"]:
                 ranking.append([own_lfm, 0, 0]) # always show the author
 
-            crown_holder = None
-            if scope == "server" and target["type"] == "artist" and timelength is None: # (crowns go by the plays of all time)
-                for name, count, _ in ranking:
-                    if count < CROWN_MIN_PLAYS:
-                        break
-                    if not people[name]["status"].startswith("crown_banned"):
-                        crown_holder = (name, count)
-                        break
-
-            crown_emoji = utl_g.emoji("crown")
-            crown_shown = crown_emoji if utl_g.emoji_is_set("crown") else f"`{crown_emoji}`" # set emoji without backticks, fallback in code style like the numbers
-            lines = []
-            for i, (name, count, _) in enumerate(ranking, start=1):
-                person = people[name]
-                is_own = name == own_lfm
-                if i > WK_LIST_LENGTH and not is_own:
-                    continue
-                placing = crown_shown if crown_holder is not None and name == crown_holder[0] else f"`{i}.`"
-                if person["private"]:
-                    shown = "*private user*"
-                elif person["inactive"]:
-                    shown = f"{utl_t.clean_text_escape_markdown(person['member'].name)} ({utl_g.emoji('inactive')})"
-                else:
-                    shown = f"[{utl_t.escape_link_text(person['member'].name)}](https://www.last.fm/user/{name})"
-                    if is_own:
-                        shown = f"**{shown}**"
-                lines.append(f"{placing} {shown} - **{count}** plays")
-
-            kind = target["type"]
+            kind     = target["type"]
             given, _ = utl_m.split_all_flag(argument)
             if listeners == 0 and suggest and given.strip():
                 search = asyncio.create_task(asyncio.to_thread(WhoKnowsFunctions.suggestion, given, wk_type, list(people)))
                 search_start = time.monotonic()
-            if listeners == 0:
-                if scope == "global":
-                    description = "Could not find any matches."
-                else:
-                    description = f"No one here has listened to this {kind}{' in this timeframe' if timelength is not None else ''}."
-            else:
-                description = '\n'.join(lines)
+
+            if listeners > 0:
+                gives_crown  = scope == "server" and kind == "artist" and timelength is None # (crowns go by the plays of all time)
+                crown_holder = WhoKnowsFunctions.crown_candidate(ranking, people) if gives_crown else None
+                description  = '\n'.join(WhoKnowsFunctions.ranking_lines(ranking, people, own_lfm, crown_holder))
                 if crown_holder is not None:
                     crown_text = await asyncio.to_thread(WhoKnowsFunctions.crown_update, ctx.guild, target, crown_holder[0], people[crown_holder[0]]["member"], crown_holder[1])
                     if crown_text:
                         description += f"\n{crown_text}"
+            elif scope == "global":
+                description = "Could not find any matches."
+            else:
+                description = f"No one here has listened to this {kind}{' in this timeframe' if timelength is not None else ''}."
 
             header = target["header"] + (" globally (within this bot)" if scope == "global" else f" in {ctx.guild.name}") + utl_sc.period_suffix(timelength)
             embed  = discord.Embed(title=header[:256], description=description[:4096], color=WK_COLOUR)
@@ -497,19 +529,7 @@ class WhoKnowsFunctions():
         await ctx.send(embed=embed)
 
         if search is not None:
-            if not search.done():
-                async with ctx.typing():
-                    await asyncio.wait({search}, timeout=max(SUGGEST_MAX_SEC - (time.monotonic() - search_start), 0))
-            suggested = None
-            if not search.done():
-                # (the thread can't be stopped: it finishes in the background, its result or error is dropped)
-                search.add_done_callback(lambda task: task.cancelled() or task.exception())
-                utl_s.debug(f"Dropped the spelling suggestion for '{given}': search took longer than {SUGGEST_MAX_SEC}s")
-            else:
-                try:
-                    suggested = search.result()
-                except Exception as e:
-                    utl_s.debug(f"Error while searching a spelling suggestion: {e}")
+            suggested = await WhoKnowsFunctions.finish_suggestion(ctx, search, search_start, given)
             if suggested:
                 await WhoKnowsFunctions.offer_suggestion(ctx, suggested, wk_type, scope)
 

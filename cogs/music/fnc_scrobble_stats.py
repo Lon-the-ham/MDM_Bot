@@ -23,18 +23,18 @@ from cogs.utils.utl_trans      import TransformationUtils as utl_t
 # TOP LISTS AND PLAY COUNTS FROM THE SCROBBLE DATABASE (databases/music/fm.db, table scrobbles)
 
 
-TOP_COLOUR        = 0x4682b4 # steel blue
-USER_PAGE_LENGTH  = 15
-SERVER_PAGE_LENGTH = 10
-SERVER_TOP_MAX    = 100
-SERVER_PLAYS_TOP  = 3        # listeners named in the server plays embed
-GRAPH_FILE        = "plays.png"
-ALBUM_FLAGS       = ["--albums", "--album", "--releases", "--release"] # server artist plays: the graph's bars split by album (also the command sapa)
-NO_ALBUM          = "(no album)"
-CACHED_TYPES      = ["artist", "genre"] # targets the plays cache (plays per user, artist and month) can count
+TOP_COLOUR          = 0x4682b4 # steel blue
+USER_PAGE_LENGTH    = 15
+SERVER_PAGE_LENGTH  = 10
+SERVER_TOP_MAX      = 100
+SERVER_PLAYS_TOP    = 3        # listeners named in the server plays embed
+GRAPH_FILE          = "plays.png"
+ALBUM_FLAGS         = ["--albums", "--album", "--releases", "--release"] # server artist plays: the graph's bars split by album (also the command sapa)
+NO_ALBUM            = "(no album)"
+CACHED_TYPES        = ["artist", "genre"] # targets the plays cache (plays per user, artist and month) can count
 CACHED_SCOPE_MONTHS = 24                  # raw reads of up to this many months are narrowed with the plays cache (to the users and artists with plays in them)
-KEY_COLUMNS       = {"artist": ("artist_key",), "album": ("artist_key", "album_key"), "track": ("artist_key", "track_key")}
-NAME_COLUMNS      = {"artist": ("artist_full",), "album": ("artist_full", "album_full"), "track": ("artist_full", "track_full")}
+KEY_COLUMNS         = {"artist": ("artist_key",), "album": ("artist_key", "album_key"), "track": ("artist_key", "track_key")}
+NAME_COLUMNS        = {"artist": ("artist_full",), "album": ("artist_full", "album_full"), "track": ("artist_full", "track_full")}
 
 
 
@@ -444,8 +444,7 @@ class StatsFunctions():
 
     def plays_counts(lfm_names: list[str], target: dict, since, until, cache: bool) -> dict:
         """lfm_name -> (plays, plays after since up to until) of users with plays (since None: no recent plays)
-        two queries: the totals only need the index of users and keys (no row reads), the recent plays the index of users and times
-        (one query reading utc_time of every play was much slower for a genre with hundreds of thousands of plays)
+        two queries, as each can use an index (one reading the time of every play is much slower)
         with the plays cache: totals from it, the recent plays only of the users and artists it has plays of in these months"""
         cond, params = utl_m.condition(target)
         curFm  = utl_m.fm_connection().cursor()
@@ -512,7 +511,6 @@ class StatsFunctions():
     def graph_counts(lfm_names: list[str], target: dict, period, now: int, cache: bool) -> tuple:
         """(bucket plan, lfm_name -> plays per bucket) for the plays graph of a timeframe or calendar year ('year', 2023),
         plan None if there are no plays (all time) or the year hasn't started
-        all time starts with the first scrobble of the item (scrobbles without valid time are left out)
         with the plays cache: complete months from it, the rest from the scrobbles (see raw_rows)"""
         cond, params = utl_m.condition(target)
         curFm  = utl_m.fm_connection().cursor()
@@ -552,8 +550,7 @@ class StatsFunctions():
 
     def album_graph_data(lfm_names: list[str], target: dict, period, now: int) -> tuple:
         """(bucket plan, (artist_key, album_key) -> plays per bucket, (artist_key, album_key) -> shown name, lfm_name -> plays per bucket)
-        of the users' scrobbles of the target for the plays graph split by album (from the scrobbles: the plays cache has no albums),
-        plan None if there are no plays (all time); the plays per user are the same as graph_counts' (for the listeners and top listeners)
+        for the plays graph split by album, plan None if there are no plays (all time)
         shown name: the most common spelling, NO_ALBUM for scrobbles without album, with the artist if the target has several (--all)"""
         cond, params = utl_m.condition(target)
         curFm = utl_m.fm_connection().cursor()

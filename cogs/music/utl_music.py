@@ -22,10 +22,10 @@ except ImportError:
 
 
 
-LFM_API_URL   = 'https://ws.audioscrobbler.com/2.0/'
+LFM_API_URL     = 'https://ws.audioscrobbler.com/2.0/'
 LFM_UNREACHABLE = "last.fm is currently not reachable" # (start of the user messages where last.fm itself is needed: now playing, scrobble updates)
-LFM_KEY_ERRORS = [4, 10, 26] # authentication failed, invalid API key, suspended API key: not retried, affect every user
-TAG_SEPARATOR = " ‧ "
+LFM_KEY_ERRORS  = [4, 10, 26] # authentication failed, invalid API key, suspended API key: not retried, affect every user
+TAG_SEPARATOR   = " ‧ "
 
 # columns of the tag_settings table in userdata.db (after user_id, username)
 # values: 1 always on, 0 standard (only when that service was used for now playing), -1 off,
@@ -59,14 +59,14 @@ USER_DEFAULT_SETTINGS = {
     "metallum_tags": 2,
 }
 
-LFM_DEFAULT_IMAGE = "2a96cbd8b46e442fc41c2b86b821562f" # last.fm's placeholder star image
-INFO_MAX_AGE_DAYS = 180 # default of the host setting 'music info days': looked up info is used this long, then looked up again (also if nothing was found, e.g. no album cover)
+LFM_DEFAULT_IMAGE  = "2a96cbd8b46e442fc41c2b86b821562f" # last.fm's placeholder star image
+INFO_MAX_AGE_DAYS  = 180 # default of the host setting 'music info days': looked up info is used this long, then looked up again (also if nothing was found, e.g. no album cover)
 COVER_MAX_AGE_DAYS = 365 # default of the host setting 'music cover days': a found album cover is used this long (they rarely change, unlike artist images)
-SPOTIFY           = {}      # the spotify client, created on first use
-FM_DB             = 'databases/music/fm.db'
-INFO_CHANGES      = {"artist tags": 0} # counts saves of artist tags or names in info_artists since start (the genre tag index is rebuilt when it changes)
-FM_TIMEOUT        = 30      # seconds a connection to fm.db waits for another write (in WAL mode, set on start, reading doesn't block writing)
-NAME_CHUNK        = 500     # last.fm names or artist keys per query (sqlite variable limit)
+SPOTIFY            = {}      # the spotify client, created on first use
+FM_DB              = 'databases/music/fm.db'
+INFO_CHANGES       = {"artist tags": 0} # counts saves of artist tags or names in info_artists since start (the genre tag index is rebuilt when it changes)
+FM_TIMEOUT         = 30      # seconds a connection to fm.db waits for another write (in WAL mode, set on start, reading doesn't block writing)
+NAME_CHUNK         = 500     # last.fm names or artist keys per query (sqlite variable limit)
 
 
 
@@ -717,22 +717,19 @@ class MusicUtils():
 
     def info_max_age() -> int:
         """seconds after which artists and albums are looked up again (host setting 'music info days')"""
-        days = utl_s.force_integer(utl_g.get_host_setting("music info days", ""))
-        return (days if days > 0 else INFO_MAX_AGE_DAYS) * DAY
+        return utl_g.get_host_number("music info days", INFO_MAX_AGE_DAYS) * DAY
 
 
 
     def cover_max_age() -> int:
         """seconds a found album cover is used before it is looked up again (host setting 'music cover days')"""
-        days = utl_s.force_integer(utl_g.get_host_setting("music cover days", ""))
-        return (days if days > 0 else COVER_MAX_AGE_DAYS) * DAY
+        return utl_g.get_host_number("music cover days", COVER_MAX_AGE_DAYS) * DAY
 
 
 
     def database_cover(artist: str, album: str, any_age: bool = False) -> str:
-        """manually set or recent enough album cover from fm.db (last.fm, else Spotify, within 'music cover days'), else the RYM cover, empty string if none
-        any_age: also older last.fm/Spotify ones before RYM (when last.fm can't be asked, an old cover is better than none)
-        (RYM covers count at any age: the bot doesn't look them up, they come from the v3 data or rym.db)"""
+        """album cover from fm.db, '' if none: manually set, else last.fm or Spotify (within 'music cover days'), else RYM (of any age)
+        any_age: also older last.fm/Spotify ones (for when last.fm can't be asked)"""
         custom = MusicUtils.custom_cover(artist, album)
         if custom:
             return custom
@@ -759,7 +756,7 @@ class MusicUtils():
 
 
 
-    def stored_track(artist: str, track: str) -> tuple[str, str, str]:
+    def stored_track(artist: str, track: str):
         """(artist, album, track) in the most scrobbled spellings of the bot's scrobbles (album: the one it was scrobbled with most often, '' if none),
         None if the track wasn't scrobbled"""
         try:
