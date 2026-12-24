@@ -16,7 +16,8 @@ from cogs.utils.utl_trans  import TransformationUtils as utl_t
 TAG_VALUE_NAMES = {1: "on", 0: "standard", -1: "off", 2: "substitute", 3: "callable"}
 TAG_VALUE_ARGS  = {"on": 1, "always": 1, "standard": 0, "std": 0, "default": 0, "off": -1, "never": -1, "substitute": 2, "sub": 2, "callable": 3, "call": 3, "called": 3}
 STAT_SETTINGS   = ["artist_scrobbles", "album_scrobbles", "track_scrobbles", "server_rank", "server_crown", "server_artistplays", "redundancy_filter"]
-RYM_SETTINGS    = ["rym_genretags", "rym_area", "rym_date", "rym_releasetype", "rym_average_rating", "rym_individual_rating"]
+RYM_SETTINGS    = ["rym_area", "rym_date", "rym_releasetype", "rym_average_rating", "rym_individual_rating"] # (not used yet)
+GENRE_SOURCE    = "rym_genretags" # only on or off, for the genre commands (now playing shows no RYM tags)
 GENRE_SETTINGS  = ["spotify_genretags", "lastfm_tags", "musicbrainz_tags", "metallum_tags"]
 
 
@@ -281,6 +282,8 @@ class TagFunctions():
             v = settings[name]
             if name in STAT_SETTINGS:
                 return {1: "on", 2: "only own"}.get(v, "off") if name == "server_crown" else ("on" if v == 1 else "off")
+            if name == GENRE_SOURCE:
+                return "off" if v == -1 else "on"
             return TAG_VALUE_NAMES.get(v, str(v))
 
         sections = [
@@ -289,6 +292,7 @@ class TagFunctions():
             ("LastFM", ["lastfm_tags", "lastfm_listeners", "lastfm_total_artistplays"]),
             ("MusicBrainz", ["musicbrainz_tags", "musicbrainz_area", "musicbrainz_date"]),
             ("Metal Archives", ["metallum_tags"]),
+            ("RateYourMusic (only for the genre commands)", [GENRE_SOURCE]),
             ("Other", ["redundancy_filter"]),
         ]
         text = ""
@@ -325,12 +329,12 @@ class TagFunctions():
         name = args[0].lower().replace("-", "_")
         candidates = [s for s in TAG_SETTINGS if s not in RYM_SETTINGS and (s == name or s.replace("_", "") == name.replace("_", ""))]
         if not candidates:
-            await ctx.send(f"Unknown setting `{utl_t.clean_text(args[0])}`. See `{prefix}tagsettings` for all settings." + (" (RYM tags are not available yet.)" if name.startswith("rym") else ""))
+            await ctx.send(f"Unknown setting `{utl_t.clean_text(args[0])}`. See `{prefix}tagsettings` for all settings." + (f" (Of RYM only `{GENRE_SOURCE}` is available.)" if name.startswith("rym") else ""))
             return
         name = candidates[0]
 
         arg = args[1].lower()
-        if name in STAT_SETTINGS:
+        if name in STAT_SETTINGS + [GENRE_SOURCE]:
             if name == "server_crown" and arg in ["own", "onlyown", "only_own"]:
                 new = 2
             elif arg in ["on", "always", "yes"]:
@@ -351,5 +355,5 @@ class TagFunctions():
 
         settings[name] = new
         utl_m.set_tag_settings(user, settings)
-        shown = {1: "on", 2: "own", -1: "off"}[new] if name in STAT_SETTINGS else TAG_VALUE_NAMES.get(new)
+        shown = {1: "on", 2: "own", -1: "off"}[new] if name in STAT_SETTINGS + [GENRE_SOURCE] else TAG_VALUE_NAMES.get(new)
         await ctx.send(f"Set `{name}` to `{shown}`.")

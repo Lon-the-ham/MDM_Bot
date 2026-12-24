@@ -1,7 +1,9 @@
+import asyncio
 import os
 import pytz
 import random
 import re
+import requests
 import sqlite3
 
 from pathlib import Path
@@ -157,6 +159,16 @@ class GeneralUtils():
     def bot_headers(bot) -> dict:
         """request headers identifying the bot (for APIs without their own user agent rules)"""
         return {"user-agent": f"MDM_Bot/{GeneralUtils.version_tag(bot)}"} # (product/version, like the MusicBrainz user agent)
+
+
+
+    async def api_get(url: str, headers: dict = None, params: dict = None, timeout: int = 15):
+        """requests.get for addresses with an API key, outside the event loop
+        raises ValueError without the address: connection errors of requests contain it, with the API key"""
+        try:
+            return await asyncio.to_thread(requests.get, url, headers=headers, params=params, timeout=timeout)
+        except requests.RequestException as e:
+            raise ValueError(f"connection error ({type(e).__name__})") from None
 
 
 

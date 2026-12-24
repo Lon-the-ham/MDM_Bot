@@ -187,12 +187,6 @@ class ComCheckUtils():
             elif str(error) != "ignore":
                 await ctx.channel.send(error)
 
-        elif isinstance(error, (commands.InvalidEndOfQuotedStringError, commands.UnexpectedQuoteError)):
-            await ctx.channel.send(f'Bad Argument Error:```{str(error)}```Better try to avoid quotation marks within commands.')
-
-        elif isinstance(error, commands.MissingRequiredArgument):
-            await ctx.channel.send('Error: Command needs arguments. Use help command for more info.')
-
         elif "sslv3 alert bad record mac" in str(error).lower():
             await ctx.channel.send("Whoopsie, seems like there was some client hiccup on discord's side (SSLv3 error). You can try it again now.")
 

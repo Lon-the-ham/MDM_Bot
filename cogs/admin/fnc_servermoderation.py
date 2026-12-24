@@ -2,6 +2,7 @@ import discord
 
 from cogs.admin.utl_moderation import ModerationUtils     as utl_mod
 from cogs.roles.utl_roles      import RoleUtils           as utl_r
+from cogs.utils.utl_defaults   import DEFAULT_WELCOME_VERIFIED
 from cogs.utils.utl_discord    import DiscordUtils        as utl_d
 from cogs.utils.utl_general    import GeneralUtils        as utl_g
 from cogs.utils.utl_simple     import SimpleUtils         as utl_s
@@ -405,10 +406,7 @@ class ServerModerationFunctions():
                     general_channel   = ctx.channel
                     additional_notes += "-check on general channel in settings\n"
 
-                if welcome_text.strip() == "":
-                    welcome_text = f'Welcome <@{user_id}>! {utl_g.emoji("yay")}\nYou made it {utl_g.emoji("excited")}'
-                else:
-                    welcome_text = utl_g.custom_text_parse(welcome_text, user_id)
+                welcome_text = utl_g.custom_text_parse(welcome_text if welcome_text.strip() else DEFAULT_WELCOME_VERIFIED, user_id)
                 await general_channel.send(welcome_text)
 
                 # if the command was a reply to the user's introduction: show it in general channel

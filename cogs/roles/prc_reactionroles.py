@@ -45,11 +45,12 @@ class ReactionRoles(commands.Cog):
         # never hand out roles with higher permissions, special roles (verified, timeout, inactivity, moderator tiers...) or unassignable roles via react,
         # behind the access wall also no roles that show more channels (but they can always be given back: that never shows more)
         if role is not None:
-            special = utl_r.special_role_ids(server.id)
+            special  = utl_r.special_role_ids(server.id)
+            baseline = utl_r.baseline_permissions(self.bot, server)
             if wall and adding:
-                allowed = utl_r.access_wall_features_on(server.id) and utl_r.assignable_behind_wall(self.bot, server, role, rows, special)
+                allowed = utl_r.access_wall_features_on(server.id) and utl_r.assignable_behind_wall(server, role, rows, special, baseline)
             else:
-                allowed = utl_r.self_assignable(self.bot, server, role, rows, special)
+                allowed = utl_r.self_assignable(role, rows, special, baseline)
             if not allowed:
                 utl_s.debug(f"Reaction role {role.name} on server {server.id} can't be handed out {'behind the access wall' if wall else 'via react'}, ignoring react.")
                 role = None
@@ -78,7 +79,8 @@ class ReactionRoles(commands.Cog):
         try:
             if radiobutton:
                 special  = utl_r.special_role_ids(server.id)
-                replaced = [r for r in member.roles if r.id in category and r != role and utl_r.radio_removable(self.bot, server, r, special)]
+                baseline = utl_r.baseline_permissions(self.bot, server)
+                replaced = [r for r in member.roles if r.id in category and r != role and utl_r.radio_removable(r, special, baseline)]
                 new_roles = [r for r in member.roles if r not in replaced and not r.is_default()] + ([role] if role not in member.roles else [])
                 await member.edit(roles=new_roles, reason="reaction role")
                 # their reacts for the replaced roles, so the embed shows the current choice (the remove event then finds the role already gone)

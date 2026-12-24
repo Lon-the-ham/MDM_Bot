@@ -5,11 +5,12 @@ import re
 
 from discord.ext                 import commands
 from urllib.parse                import urlparse
-from cogs.admin.fnc_inactivity   import InactivityFunctions as fnc_ia
+from cogs.admin.utl_inactivity   import InactivityUtils     as utl_ia
 from cogs.admin.utl_moderation   import ModerationUtils     as utl_mod
 from cogs.userown.fnc_memo       import MemoFunctions       as fnc_m
 from cogs.userown.fnc_pingterest import PingterestFunctions as fnc_pi
 from cogs.roles.utl_roles        import RoleUtils           as utl_r
+from cogs.utils.utl_defaults     import DEFAULT_ACCESS_WALL, DEFAULT_WELCOME
 from cogs.utils.utl_discord      import DiscordUtils        as utl_d
 from cogs.utils.utl_general      import GeneralUtils        as utl_g
 from cogs.utils.utl_pages        import PageUtils           as utl_p
@@ -115,7 +116,7 @@ class EventResponse(commands.Cog):
         # inactivity filter: count from join
         if utl_g.functionality_enabled(server.id, "inactivity filter"):
             try:
-                fnc_ia.set_activity_entry(server, member, now, join_time=now)
+                utl_ia.set_activity_entry(server, member, now, join_time=now)
             except Exception as e:
                 utl_s.debug(f"Error while tracking join of {member.name}: {e}")
 
@@ -140,10 +141,7 @@ class EventResponse(commands.Cog):
                     raise ValueError("access wall role or channel not set")
                 await member.add_roles(accesswall_role, reason="access wall")
                 text = utl_g.get_functionality(server.id, "access wall")[2]
-                if text.strip() == "":
-                    text = f'Welcome <@{member.id}>!\nGive us a little intro about yourself and a moderator will verify and grant you access to the rest of the server as soon as possible.'
-                else:
-                    text = utl_g.custom_text_parse(text, member.id)
+                text = utl_g.custom_text_parse(text if text.strip() else DEFAULT_ACCESS_WALL, member.id)
                 await accesswall_channel.send(text[:2000])
             except Exception as e:
                 await self.notify(server, None, "⚠️ Error", f"Error while trying to put {member.mention} into the access wall: {utl_d.error_text(e)}")
@@ -163,7 +161,7 @@ class EventResponse(commands.Cog):
                 general_channel = utl_d.get_special_channel(server, "general channel")
                 try:
                     text = utl_g.get_functionality(server.id, "welcome message")[1]
-                    text = f'Welcome <@{member.id}>! {utl_g.emoji("yay")}' if text.strip() == "" else utl_g.custom_text_parse(text, member.id)
+                    text = utl_g.custom_text_parse(text if text.strip() else DEFAULT_WELCOME, member.id)
                     if general_channel is not None:
                         await general_channel.send(text[:2000])
                 except Exception as e:
@@ -181,7 +179,7 @@ class EventResponse(commands.Cog):
         user = payload.user
 
         try:
-            fnc_ia.remove_activity(server.id, user.id)
+            utl_ia.remove_activity(server.id, user.id)
         except Exception as e:
             utl_s.debug(f"Error while removing activity entry of {user.name}: {e}")
         # their reactions in the access wall role channel (only there: the regular role channel keeps its reactions)
@@ -233,7 +231,7 @@ class EventResponse(commands.Cog):
             muted           = timeout_role is not None and timeout_role in after.roles
             if inactivity_role is not None and inactivity_role in before.roles and inactivity_role not in after.roles and not muted:
                 try:
-                    fnc_ia.set_activity_entry(server, after, utl_s.utcnow())
+                    utl_ia.set_activity_entry(server, after, utl_s.utcnow())
                 except Exception as e:
                     utl_s.debug(f"Error while resetting activity of {after.name}: {e}")
 
@@ -328,7 +326,7 @@ class EventResponse(commands.Cog):
         # 1 USER ACTIVITY TRACKING (FOR INACTIVITY FILTER)
         if utl_g.functionality_enabled(server.id, "inactivity filter"):
             try:
-                fnc_ia.save_activity(server, message.author, int(message.created_at.timestamp()), ACTIVITY_UPDATE_INTERVAL)
+                utl_ia.save_activity(server, message.author, int(message.created_at.timestamp()), ACTIVITY_UPDATE_INTERVAL)
             except Exception as e:
                 utl_s.debug(f"Error while tracking user activity: {e}")
 

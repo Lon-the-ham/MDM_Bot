@@ -321,16 +321,22 @@ class BackupUtils():
 
     def cloud_state(dbx) -> tuple:
         """(newest scrobble time, data time, uploading instance) of the cloud backup, (0, 0, '') if there is none
-        data time: when the uploaded copy was taken (older time files without it: 0)"""
+        data time: when the uploaded copy was taken (older time files without it: 0)
+        other errors (e.g. no connection) are raised: otherwise a newer cloud backup could be overwritten"""
         try:
             _, response = dbx.files_download(f"{CLOUD_DIR}/{CLOUD_TIME_FILE}")
+        except dropbox.exceptions.ApiError as e:
+            if isinstance(e.error, dropbox.files.DownloadError) and e.error.is_path() and e.error.get_path().is_not_found():
+                return 0, 0, ""
+            raise
+        try:
             lines = [line.strip() for line in response.content.decode().strip().split("\n")]
             scrobble_time = int(lines[0])
             source        = lines[1] if len(lines) > 1 else ""
             data_time     = int(lines[2]) if len(lines) > 2 and lines[2].isdigit() else 0
             return scrobble_time, data_time, source
-        except Exception as e:
-            utl_s.debug(f"Backup: no valid cloud backup found: {e}")
+        except (ValueError, IndexError) as e:
+            utl_s.debug(f"Backup: unreadable time file of the cloud backup: {e}")
             return 0, 0, ""
 
 
@@ -430,25 +436,25 @@ class BackupUtils():
 
 
 
-    def cloud_download(force: bool = False) -> str:
+    def cloud_download(force: bool = False) -> tuple[bool, str]:
         """replaces the local fm.db with the cloud backup, if it is newer than the local data (or force)
-        the file is downloaded, unpacked, checked and indexed before it replaces the local one, returns a report
+        the file is downloaded, unpacked, checked and indexed before it replaces the local one, returns (whether it was replaced, report)
         blocking: run in a thread, the caller needs to block scrobble updates"""
         if not dropbox_enabled:
-            return "Error: The dropbox module is not installed."
+            return False, "Error: The dropbox module is not installed."
         if not BackupUtils.cloud_keys_provided():
-            return "Error: No dropbox keys provided in the `.env` file."
+            return False, "Error: No dropbox keys provided in the `.env` file."
 
         dbx      = dropbox.Dropbox(BackupUtils.dropbox_access_token())
         work_dir = TEMP_DIR / "cloud_download"
         try:
             cloud_time, cloud_data, cloud_source = BackupUtils.cloud_state(dbx)
             if cloud_time == 0:
-                return "Could not find a valid cloud backup to draw from."
+                return False, "Could not find a valid cloud backup to draw from."
             source_text                = f" from instance {cloud_source}" if cloud_source else ""
             local_time, local_modified = BackupUtils.local_state()
             if (cloud_time, cloud_data) <= (local_time, local_modified) and not force:
-                return f"Local scrobble data is already the newest (local: <t:{local_time}:f>, cloud backup{source_text}: <t:{cloud_time}:f>).\nUse with argument `force` to load the cloud backup anyway."
+                return False, f"Local scrobble data is already the newest (local: <t:{local_time}:f>, cloud backup{source_text}: <t:{cloud_time}:f>).\nUse with argument `force` to load the cloud backup anyway."
 
             shutil.rmtree(work_dir, ignore_errors=True)
             work_dir.mkdir(parents=True, exist_ok=True)
@@ -460,7 +466,7 @@ class BackupUtils():
                 shutil.copyfileobj(f_in, f_out, 16 * 1024 * 1024)
             packed.unlink()
             if not BackupUtils.readable(unpacked):
-                return "Error: The downloaded cloud backup seems to be broken, nothing was replaced."
+                return False, "Error: The downloaded cloud backup seems to be broken, nothing was replaced."
 
             utl_s.debug("Backup: rebuilding the indexes of fm.db (this may take a while)")
             con = sqlite3.connect(unpacked)
@@ -479,10 +485,10 @@ class BackupUtils():
             target = DATABASE_DIR / CLOUD_DB
             error  = BackupUtils.put_in_place(unpacked, target)
             if error:
-                return error
+                return False, error
             if cloud_data > 0: # same data as the cloud: so it isn't uploaded again right away
                 os.utime(target, (cloud_data, cloud_data))
-            return f"Loaded scrobble data from cloud{source_text} (newest scrobble: <t:{cloud_time}:f>, before: <t:{local_time}:f>)."
+            return True, f"Loaded scrobble data from cloud{source_text} (newest scrobble: <t:{cloud_time}:f>, before: <t:{local_time}:f>)."
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
             dbx.close()

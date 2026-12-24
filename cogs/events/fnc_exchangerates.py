@@ -87,7 +87,7 @@ class ExchangeRateFunctions():
 
         # fetch
         try:
-            response = await asyncio.to_thread(requests.get, f'https://v6.exchangerate-api.com/v6/{api_key}/latest/USD', timeout=20)
+            response = await utl_g.api_get(f'https://v6.exchangerate-api.com/v6/{api_key}/latest/USD', timeout=20)
             data     = response.json()
             if str(data["result"]).lower() != "success":
                 return "Error with fetched data from ExchangeRate-API.", False

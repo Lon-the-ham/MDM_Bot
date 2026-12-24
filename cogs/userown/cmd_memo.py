@@ -38,7 +38,7 @@ class Memo(commands.Cog):
 
 
 
-    @commands.group(name="bl", aliases = ["backlog", "memo"], invoke_without_command=True)
+    @commands.group(name="bl", aliases = ["backlog", "memo"], invoke_without_command=True, case_insensitive=True)
     async def _backlog(self, ctx, *, args: str = ""):
         """Show backlog
 
@@ -49,7 +49,7 @@ class Memo(commands.Cog):
 
 
 
-    @commands.group(name='blc', aliases = ["backlogcat", "backlogcats", "backlogcategory", "blcat", "blcats"], invoke_without_command=True)
+    @commands.group(name='blc', aliases = ["backlogcat", "backlogcats", "backlogcategory", "blcat", "blcats"], invoke_without_command=True, case_insensitive=True)
     async def _blc(self, ctx, *, args: str = ""):
         """Backlog, but only for given categories
 
@@ -59,14 +59,14 @@ class Memo(commands.Cog):
 
 
 
-    @_backlog.group(name='c', aliases = ["category", "cat", "cats"], invoke_without_command=True)
+    @_backlog.group(name='c', aliases = ["category", "cat", "cats"], invoke_without_command=True, case_insensitive=True)
     async def _bl_c(self, ctx, *, args: str = ""):
         """Backlog, but only for given categories"""
         await fnc_m.show(ctx, args.split(), include=True)
 
 
 
-    @commands.group(name='blx', aliases = ["backlogwithout"], invoke_without_command=True)
+    @commands.group(name='blx', aliases = ["backlogwithout"], invoke_without_command=True, case_insensitive=True)
     async def _blx(self, ctx, *, args: str = ""):
         """Backlog without given categories
 
@@ -76,7 +76,7 @@ class Memo(commands.Cog):
 
 
 
-    @_backlog.group(name='x', aliases = ["without"], invoke_without_command=True)
+    @_backlog.group(name='x', aliases = ["without"], invoke_without_command=True, case_insensitive=True)
     async def _bl_x(self, ctx, *, args: str = ""):
         """Backlog without given categories"""
         await fnc_m.show(ctx, args.split(), include=False)
@@ -92,7 +92,7 @@ class Memo(commands.Cog):
 
     @_backlog.command(name='f', aliases = ["full"])
     async def _bl_f(self, ctx, *, args: str = ""):
-        """Shows entire backlog without pages"""
+        """㊙️ Shows entire backlog without pages"""
         await fnc_m.show_full(ctx, args.split())
 
 

@@ -4,11 +4,11 @@ import sqlite3
 
 from discord.ext import commands
 
-from cogs.utils.utl_discord import DiscordUtils         as utl_d
-from cogs.utils.utl_general import GeneralUtils         as utl_g
-from cogs.utils.utl_simple  import SimpleUtils          as utl_s
+from cogs.utils.utl_discord import DiscordUtils        as utl_d
+from cogs.utils.utl_general import GeneralUtils        as utl_g
+from cogs.utils.utl_simple  import SimpleUtils         as utl_s
 from cogs.utils.utl_time    import DAY
-from cogs.utils.utl_trans   import TransformationUtils  as utl_t
+from cogs.utils.utl_trans   import TransformationUtils as utl_t
 
 try:
     from openai import OpenAI
@@ -167,13 +167,12 @@ class GPTFunctions():
             await ctx.send(f"GPT system role set to ```{utl_t.clean_text(new_systemrole)[:1900]}```")
 
         elif words[0].lower() == "context":
-            switch = words[1].lower() if len(words) > 1 else ""
-            if switch not in ["on", "enable", "enabled", "off", "disable", "disabled"]:
+            active = utl_s.on_off_arg(words[1] if len(words) > 1 else "")
+            if active is None:
                 await ctx.send("Error with provided arguments. Use `on` or `off`.")
                 return
-            turn = "on" if switch in ["on", "enable", "enabled"] else "off"
-            utl_g.set_bot_setting("gpt context", turn)
-            await ctx.send(f"GPT: context {'enabled' if turn == 'on' else 'disabled'}")
+            utl_g.set_bot_setting("gpt context", utl_s.on_off_from_bool(active))
+            await ctx.send(f"GPT: context {'enabled' if active else 'disabled'}")
 
         elif words[0].lower() == "model":
             new_model = words[1] if len(words) > 1 else DEFAULT_MODEL

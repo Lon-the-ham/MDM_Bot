@@ -3,15 +3,15 @@ import discord
 import sqlite3
 import urllib.parse
 
-from cogs.music.utl_current_track import CurrentTrackUtils as utl_ct
-from cogs.music.utl_metallum      import MetallumUtils     as utl_ma
-from cogs.music.utl_music         import MusicUtils        as utl_m
+from cogs.music.utl_current_track import CurrentTrackUtils   as utl_ct
+from cogs.music.utl_metallum      import MetallumUtils       as utl_ma
+from cogs.music.utl_music         import MusicUtils          as utl_m
 from cogs.music.utl_music         import TAG_SEPARATOR, LFM_UNREACHABLE
-from cogs.music.utl_music_info    import MusicInfoUtils    as utl_mi
-from cogs.utils.utl_discord       import DiscordUtils      as utl_d
-from cogs.utils.utl_general       import GeneralUtils      as utl_g
-from cogs.utils.utl_geo           import GeoUtils          as utl_geo
-from cogs.utils.utl_simple        import SimpleUtils       as utl_s
+from cogs.music.utl_music_info    import MusicInfoUtils      as utl_mi
+from cogs.utils.utl_discord       import DiscordUtils        as utl_d
+from cogs.utils.utl_general       import GeneralUtils        as utl_g
+from cogs.utils.utl_geo           import GeoUtils            as utl_geo
+from cogs.utils.utl_simple        import SimpleUtils         as utl_s
 from cogs.utils.utl_simple        import is_emoji
 from cogs.utils.utl_trans         import TransformationUtils as utl_t
 
@@ -23,8 +23,8 @@ except ImportError:
 
 
 
-SERVICE_NAMES     = {"spotify": "Spoofy", "lastfm": "LFM", "musicbrainz": "MB", "rym": "RYM", "metallum": "MA"}
-CALLABLE_ALIASES  = {"spotify": ["spotify", "spoofy", "sp"], "lastfm": ["lastfm", "lfm", "fm"], "musicbrainz": ["musicbrainz", "mb"], "rym": ["rateyourmusic", "rym"],
+SERVICE_NAMES     = {"spotify": "Spoofy", "lastfm": "LFM", "musicbrainz": "MB", "metallum": "MA"}
+CALLABLE_ALIASES  = {"spotify": ["spotify", "spoofy", "sp"], "lastfm": ["lastfm", "lfm", "fm"], "musicbrainz": ["musicbrainz", "mb"],
                      "metallum": ["metallum", "ma", "metalarchives"]}
 ERROR_COLOUR      = 0xD30000
 
@@ -164,23 +164,21 @@ class NowPlayingFunctions():
 
     async def musicbrainz_info(ctx, data: dict, year: bool, area: bool, tags: bool) -> tuple[list[str], str, str]:
         """(genre tags, year, area flag) from musicbrainz (the artist page is saved: genres and area)"""
-        headers = utl_mi.musicbrainz_headers(ctx.bot)
-        plain   = utl_mi.musicbrainz_query_text
+        plain = utl_mi.musicbrainz_query_text
         artist, album, song = utl_m.first_artist(data["artist"]), data["album"], data["song"]
         mbid, found_year, found_area, found_tags = data["mbid"], "", "", []
 
         try:
             if year or not mbid:
                 if song:
-                    url, entity = "https://musicbrainz.org/ws/2/recording", "recordings"
+                    path, entity = "recording", "recordings"
                     query = f'recording:"{plain(song)}" AND artist:"{plain(artist)}"' + (f' AND release:"{plain(album)}"' if album else "")
                 elif album:
-                    url, entity = "https://musicbrainz.org/ws/2/release-group", "release-groups"
+                    path, entity = "release-group", "release-groups"
                     query = f'releasegroup:"{plain(album)}" AND artist:"{plain(artist)}"'
                 else:
                     return [], "", ""
-                response = await utl_m.web_get(url, headers, {"fmt": "json", "query": query})
-                result = response.json()[entity][0]
+                result = (await utl_mi.musicbrainz_get(ctx.bot, path, {"query": query}))[entity][0]
                 found_artist = result['artist-credit'][0]['artist']
                 if not mbid and utl_s.alphanum(found_artist.get('name', "")) == utl_s.alphanum(artist): # the top search result might be another artist
                     mbid = found_artist['id']

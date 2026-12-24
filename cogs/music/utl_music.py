@@ -407,12 +407,12 @@ class MusicUtils():
 
     async def lfm_request(bot, params: dict, agent: str, timeout: int):
         """json answer of the last.fm API (params with api_key), outside the event loop
-        raises ValueError without the request address: connection errors of requests contain it, with the API key"""
+        raises LastfmUnavailable or LastfmKeyError (without the request address, see api_get)"""
         headers = {"user-agent": MusicUtils.bot_user_agent(bot, agent)}
         try:
-            response = await asyncio.to_thread(requests.get, LFM_API_URL, headers=headers, params=dict(params, format="json"), timeout=timeout)
-        except requests.RequestException as e:
-            raise LastfmUnavailable(f"connection error ({type(e).__name__})") from None
+            response = await utl_g.api_get(LFM_API_URL, headers, dict(params, format="json"), timeout)
+        except ValueError as e:
+            raise LastfmUnavailable(str(e)) from None
         try:
             rjson = response.json()
         except ValueError:
@@ -732,7 +732,7 @@ class MusicUtils():
     def database_cover(artist: str, album: str, any_age: bool = False) -> str:
         """manually set or recent enough album cover from fm.db (last.fm, else Spotify, within 'music cover days'), else the RYM cover, empty string if none
         any_age: also older last.fm/Spotify ones before RYM (when last.fm can't be asked, an old cover is better than none)
-        (RYM covers count at any age: the bot doesn't look them up, they come from the v3 data)"""
+        (RYM covers count at any age: the bot doesn't look them up, they come from the v3 data or rym.db)"""
         custom = MusicUtils.custom_cover(artist, album)
         if custom:
             return custom

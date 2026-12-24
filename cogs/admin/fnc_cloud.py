@@ -10,6 +10,16 @@ from cogs.utils.utl_discord   import DiscordUtils      as utl_d
 
 class CloudFunctions():
 
+    async def download(bot, force: bool) -> str:
+        """loads the cloud backup and adapts the rest to the new fm.db, returns the report (the caller needs to block scrobble updates)"""
+        loaded, report = await asyncio.to_thread(utl_bu.cloud_download, force)
+        if loaded:
+            blf.create_necessary_databases(bot) # tables missing in an upload of an older version
+            utl_m.artist_tags_changed() # (another fm.db: the genre tag index is rebuilt within a minute)
+        return report
+
+
+
     async def load_databases_from_cloud(ctx, args: list[str]):
         """replaces the local scrobble databases with the newest cloud backup (of any instance), if it is newer (or with argument 'force')"""
         force  = any(arg.lower() == "force" for arg in args)
@@ -21,10 +31,7 @@ class CloudFunctions():
         await ctx.send("...checking cloud backups, downloading can take a while")
         try:
             async with ctx.typing():
-                report = await asyncio.to_thread(utl_bu.cloud_download, force)
-            if report.startswith("Loaded"):
-                blf.create_necessary_databases(ctx.bot) # tables missing in an upload of an older version
-                utl_m.artist_tags_changed() # (another fm.db: the genre tag index is rebuilt within a minute)
+                report = await CloudFunctions.download(ctx.bot, force)
         except Exception as e:
             report = f"Error while loading cloud backup.```{e}```"
         finally:

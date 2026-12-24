@@ -144,6 +144,8 @@ First comes the time, then the reminder text:
 
 `in`/`at` can also be left out, e.g. `-remind 5h blablabla`. Decimals like `1.5h` work too, and so do Discord timestamps like `<t:2023668360:f>`.
 
+Members with manage server permission can set reminders for others by putting the user first: `-remind @user in 5 hours blablabla`. Only that user can then see and remove the reminder.
+
 Use `-reminders` to see or remove your reminders. Mods can set recurring reminders with [`-remind recurring`](#%EF%B8%8F-remind-recurring).
 
 ### ▶️ remind recurring
@@ -256,7 +258,7 @@ aliases: `selftimeout`
 
 Mutes you for given amount of time
 
-i.e. `-selfmute 2 hours`
+e.g. `-selfmute 2 hours`
 
 ### ▶️ threads
 
@@ -1105,7 +1107,7 @@ NowPlaying with customisable tags
 
 Like [`-np`](#%EF%B8%8F-nowplaying), but with the tags of your [`-tagsettings`](#%EF%B8%8F-tagsettings). Mention a user to see what they are listening to.
 
-With `get:` followed by services (`spotify`, `lfm`, `mb`, `rym`, `ma`) you can request tags that are set to *callable* in your tag settings, e.g. `-npx get: spotify mb`.
+With `get:` followed by services (`spotify`, `lfm`, `mb`, `ma`) you can request tags that are set to *callable* in your tag settings, e.g. `-npx get: spotify mb`.
 
 ### ▶️ orphanedscrobbles
 
@@ -1226,7 +1228,7 @@ Configure your np tags
 
 Without arguments shows your settings. `-tagsettings <setting> <value>` changes a setting, `-tagsettings reset` resets all.
 
-These settings are used by the now playing commands with x ([`-npx`](#%EF%B8%8F-npx), [`-spx`](#%EF%B8%8F-spx), [`-fmx`](#%EF%B8%8F-fmx) etc.). The genre tag sources that aren't off are also the default sources of [`-noodles`](#%EF%B8%8F-noodles), [`-genrewheel`](#%EF%B8%8F-genrewheel) and [`-year`](#%EF%B8%8F-year).
+These settings are used by the now playing commands with x ([`-npx`](#%EF%B8%8F-npx), [`-spx`](#%EF%B8%8F-spx), [`-fmx`](#%EF%B8%8F-fmx) etc.). The genre tag sources that aren't off are also the default sources of [`-noodles`](#%EF%B8%8F-noodles), [`-genrewheel`](#%EF%B8%8F-genrewheel), [`-year`](#%EF%B8%8F-year) and [`-rec`](#%EF%B8%8F-rec). `rym_genretags` (`on` or `off`) only counts for these genre commands, now playing shows no RateYourMusic tags.
 
 ### ▶️ tagunban
 
@@ -1295,6 +1297,8 @@ aliases: `dab`, `dbab`, `databasealbum`, `albumspelling`
 
 All ways an album is spelled in your scrobbles
 
+`-abs <artist> - <album>` or just `-abs <album>`, see [album and track names](#about-album-and-track-names). Mention a user to see the spellings in their scrobbles.
+
 ### ▶️ abt
 
 aliases: `albumtracks`, `albumtrack`
@@ -1334,6 +1338,8 @@ Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the left co
 aliases: `da`, `dba`, `databaseartist`, `artistspelling`, `spelling`
 
 All ways an artist is spelled in your scrobbles
+
+`-as <artist>`, without artist uses the one you are listening to. Mention a user to see the spellings in their scrobbles.
 
 ### ▶️ at
 
@@ -1381,6 +1387,8 @@ aliases: `cwunban`
 
 🔒 Unban users from gaining crowns
 
+`-crownunban <users>` with mentions, IDs or last.fm names. Crowns they had before need to be claimed again.
+
 ### ▶️ fmdebug
 
 aliases: `scrobbledebug`
@@ -1427,7 +1435,7 @@ aliases: `genres`, `genre`, `ga`, `genreartist`, `genreartists`
 
 Your most listened genres, or your top artists of a genre
 
-- `-g`: your top genres, based on the tags of your top 500 artists (as far as the bot knows them) from MusicBrainz, Spotify and last.fm (RYM's artist genres would count too, but the bot has none yet, only RYM genres of albums). Different spellings of a genre count as one (e.g. post-rock and post rock, r&b and rnb), see [`-genrealias`](#%EF%B8%8F-genrealias).
+- `-g`: your top genres, based on the tags of your top 500 artists (as far as the bot knows them) from MusicBrainz, Spotify and last.fm (RYM's artist genres count too, for artists the bot has them of from [`rym.db`](documentation.md#host-and-bot-masters)). Different spellings of a genre count as one (e.g. post-rock and post rock, r&b and rnb), see [`-genrealias`](#%EF%B8%8F-genrealias).
 - `-g <genre>`: your top artists with a tag containing it, e.g. `metal` also finds metalcore and death metal artists. Several genres separated with commas find artists matching all of them.
 - Mention a user to see their genres.
 
@@ -1523,6 +1531,37 @@ aliases: `enable`
 
 🔒 Turn the crown peek command on for this server
 
+### ▶️ rec
+
+aliases: `recommend`
+
+Recommends albums you haven't scrobbled yet
+
+`-rec` shows up to 100 albums that fit the genres you scrobble, and are well rated on RateYourMusic (at most 3 per artist). Mention a user anywhere in the command to see the recommendations for them. An album counts as heard with its first scrobble. This needs the RateYourMusic database [`rym.db`](documentation.md#host-and-bot-masters), and at least 30% of the plays need genres. Your genres come from the sources that aren't off in your [`-tagsettings`](#%EF%B8%8F-tagsettings).
+
+There are three modes:
+
+- `obvious` (default): albums that fit your genres, are well rated and well known
+- `niche`: hidden gems, only the third of the albums with the fewest ratings (of those your options leave, so `-rec niche g:jazz` is niche among jazz albums), or up to `max:` ratings
+- `curveball`: unusual genre combinations: a genre you know with one that is new to you (or that you hardly hear), or two you know but rarely hear together, e.g. "Melodic Death Metal (15%) meets Bluegrass (new)". Only genres of different kinds count (not two kinds of metal, or folk and folk rock)
+
+Mode and options can be combined, e.g. `-rec niche g:black metal d:atmospheric 90s new`:
+
+| Option | |
+|---|---|
+| `g:<genre>`, `-g:<genre>` | only / no albums with this genre (also within a genre: `g:black metal` finds atmospheric black metal) |
+| `g1:<genre>`, `g2:<genre>` | only albums with it as primary / secondary genre |
+| `d:<descriptor>`, `-d:<descriptor>` | only / no albums with this descriptor, e.g. `d:melancholic` |
+| `new` | only artists you never scrobbled |
+| `1994`, `2005-2025`, `90s`, `2010s` | release year, range of years or decade (also with `year:` in front) |
+| `min:<number>`, `max:<number>` | number of ratings (`min:` can't go below the bot's own minimum, default 25) |
+| `ep`, `all` | EPs only, or all release types (default: albums only) |
+| `sort:<value>` | sort by `match` (how well the genres fit), `help` (the score below), `rating`, `votes` or `year` instead of the mode's own ranking, without the limit per artist |
+
+Several genres can be separated by commas, the albums need all of them. If you ask for a genre or descriptor, albums without any genre you know are shown too, after the others. A genre or descriptor can have several words; if one of them is an option itself, connect them with a hyphen (`g:new-wave`).
+
+The score of an album is its rating minus a margin of error, which is larger the fewer ratings it has: `3.99` = 4.30 − 0.31 with 25 ratings. The last line of each album shows which of your genres it fits (or its unusual combination), with their share of your plays; `Jazz Rap (jazz 28%)` means you know it through a related genre, jazz.
+
 ### ▶️ reloaddbs
 
 aliases: `reloadscrobbles`, `reloadrwdb`
@@ -1585,13 +1624,15 @@ aliases: `scrobbleban`
 
 🔒 Ban users from having their scrobbles saved in this bot's database
 
-Deletes their scrobbles and crowns (after confirmation). Their now playing commands still work.
+`-scban <users>` with mentions, IDs or last.fm names. Deletes their scrobbles and crowns (after confirmation). Their now playing commands still work.
 
 ### ▶️ scunban
 
 aliases: `scrobbleunban`
 
 🔒 Unban users from having their scrobbles saved in this bot's database
+
+`-scunban <users>` with mentions, IDs or last.fm names. They can fetch their scrobbles again with [`-u`](#%EF%B8%8F-u).
 
 ### ▶️ serverartistcrowns
 
@@ -1636,6 +1677,8 @@ aliases: `marksfw`, `unmarknsfw`
 aliases: `alias`
 
 Show artist name aliases/redirects of an artist
+
+`-showalias <artist>` shows which names are counted as this artist, and whether the artist itself is redirected to another name.
 
 ### ▶️ st
 
@@ -1722,7 +1765,7 @@ Compares most listened artists of 2 users
 The answer has two pages, the buttons keep working after a reboot:
 
 - 🎸 **Shared artists:** the algorithm compares the top 1000 artists of both users and shows the top 15 artists both are listening to. The overlap is weighted by plays (for each shared artist the smaller of the two users' shares of their plays of their top 1000 artists, added up), so a shared favourite counts more than a shared one-off. The plain share of artists in common is shown next to it (as Top N/M if your lists have different lengths). The artist compatibility uses the weighted overlap, on its own scale.
-- 🎼 **Genres:** how much your genres overlap and the top shared genres, as share of each user's plays with genre data. The genres use the tags of the same top 1000 artists from MusicBrainz, Spotify and last.fm (in this order of trust; RYM's artist genres would come first, but the bot has none yet, only RYM genres of albums), and each play is split across the artist's genres. The genre overlap is naturally much higher, so it has a separate scale.
+- 🎼 **Genres:** how much your genres overlap and the top shared genres, as share of each user's plays with genre data. The genres use the tags of the same top 1000 artists from MusicBrainz, Spotify and last.fm (in this order of trust; RYM's artist genres come first, for artists the bot has them of from [`rym.db`](documentation.md#host-and-bot-masters)), and each play is split across the artist's genres. The genre overlap is naturally much higher, so it has a separate scale.
 
 | Argument | |
 |---|---|
@@ -1740,6 +1783,8 @@ The answer has two pages, the buttons keep working after a reboot:
 aliases: `dt`, `dbt`, `dat`, `databasetrack`, `trackspelling`
 
 All ways a track is spelled in your scrobbles
+
+`-ts <artist> - <track>` or just `-ts <track>`, see [album and track names](#about-album-and-track-names). Mention a user to see the spellings in their scrobbles.
 
 ### ▶️ tt
 
@@ -1788,7 +1833,7 @@ aliases: `whoknowsban`
 
 🔒 Ban users from being displayed on who knows lists
 
-Also removes their crowns, and they can't gain new ones. In global who knows they're shown as 'private user'.
+`-wkban <users>` with mentions, IDs or last.fm names. Also removes their crowns, and they can't gain new ones. In global who knows they're shown as 'private user'.
 
 ### ▶️ wkt
 
@@ -1805,6 +1850,8 @@ List of users with most scrobbles of a track
 aliases: `whoknowsunban`
 
 🔒 Unban users from being displayed on who knows lists
+
+`-wkunban <users>` with mentions, IDs or last.fm names. Crowns they had before need to be claimed again.
 
 ### ▶️ year
 
@@ -1830,11 +1877,11 @@ The server versions show the total plays and listeners, the top listeners and th
 
 ### About genre options
 
-The genre commands ([`-noodles`](#%EF%B8%8F-noodles), [`-servernoodles`](#%EF%B8%8F-servernoodles), [`-genrewheel`](#%EF%B8%8F-genrewheel), [`-servergenrewheel`](#%EF%B8%8F-servergenrewheel)) count each scrobble once, split across the genres of its release (or of its artist if the release has none). The genres are merged from RateYourMusic (releases only so far), MusicBrainz, Spotify (artists only, Spotify has no release genres) and last.fm. Genre spellings are merged, see [`-genrealias`](#%EF%B8%8F-genrealias), and banned tags don't count, see [`-tagban`](#%EF%B8%8F-tagban).
+The genre commands ([`-noodles`](#%EF%B8%8F-noodles), [`-servernoodles`](#%EF%B8%8F-servernoodles), [`-genrewheel`](#%EF%B8%8F-genrewheel), [`-servergenrewheel`](#%EF%B8%8F-servergenrewheel)) count each scrobble once, split across the genres of its release (or of its artist if the release has none). The genres are merged from RateYourMusic (mostly releases), MusicBrainz, Spotify (artists only, Spotify has no release genres) and last.fm. Genre spellings are merged, see [`-genrealias`](#%EF%B8%8F-genrealias), and banned tags don't count, see [`-tagban`](#%EF%B8%8F-tagban).
 
 | Option | |
 |---|---|
-| `src: rym, mb, spotify, lfm, ma` | only use these sources (`ma`: Metal Archives genres of metal bands; `rym` only has genres of releases so far, none of artists). Default for your own charts: the genre sources of your [`-tagsettings`](#%EF%B8%8F-tagsettings) that aren't off; for server charts: all five |
+| `src: rym, mb, spotify, lfm, ma` | only use these sources (`ma`: Metal Archives genres of metal bands; `rym`: mostly genres of releases, of artists only the ones from [`rym.db`](documentation.md#host-and-bot-masters)). Default for your own charts: the genre sources of your [`-tagsettings`](#%EF%B8%8F-tagsettings) that aren't off; for server charts: all five |
 | `artist` | only use artist genres |
 | `mix` | mix release and artist genres |
 | `text` | the numbers as text instead of the image |
@@ -2333,7 +2380,7 @@ aliases: `memberinfo`
 
 🔒 Show info about user
 
-`-userinfo <user>`, the user has to be a member of the server.
+`-userinfo <user>`, the user has to be a member of the server. Without user it shows yourself.
 
 ### ▶️ verify
 
@@ -2667,7 +2714,7 @@ aliases: `day`, `time`, `triggertime`
 
 🔒 Sets the amount of days people can be inactive without being put into inactivity/slumber channel (if the user inactivity filter is enabled)
 
-`-set inactivityfilter days <number>`
+`-set inactivityfilter days <number>`, at least 7
 
 ### ▶️ set inactivityrole
 
@@ -3028,6 +3075,9 @@ aliases: `hostset`
 | `reboot time` | `<hour>:<minute>` (24h, no spaces) or `none`, optionally followed by a time zone (default: UTC) |
 | `daily update` | `<hour>:<minute>` (UTC) |
 | `rym scraping` | `on` or `off`, see [`-rym`](#%EF%B8%8F-rym) |
+| `rym match` | (without value) matches the scrobbled albums to the RateYourMusic database `rym.db` and takes over its genres, descriptors, ratings etc. (also done daily), see [host and bot masters](documentation.md#host-and-bot-masters) |
+| `rym min votes` | number of RateYourMusic ratings an album needs to be recommended by [`-rec`](#%EF%B8%8F-rec) (default: 25) |
+| `rym rating sd` | assumed standard deviation of an album's single ratings, from 0.3 to 2.0 (default: 0.8): the higher, the more [`-rec`](#%EF%B8%8F-rec) distrusts albums with few ratings |
 | `metallum scraping` | `on` or `off`, see [`-ma`](#%EF%B8%8F-metal) |
 | `metallum data` | `on` or `off`: the saved Metal Archives genre tags in the genre features and now playing, no requests (default: on) |
 | `metallum import` | the path of a Metal Archives CSV dump on the bot's machine (its zip file or the folder with `metal_bands.csv` and `all_bands_discography.csv`): imports the bands and releases, then matches the scrobbled artists (by their MusicBrainz link, else by name if they already have a metal tag; several bands of that name: by country) |

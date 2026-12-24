@@ -5,13 +5,14 @@ import traceback
 
 from discord.ext import tasks, commands
 
-from cogs.admin.utl_activity       import ActivityUtils         as utl_act
-from cogs.events.fnc_due_reminders import DueReminderFunctions  as fnc_dr
-from cogs.events.fnc_exchangerates import ExchangeRateFunctions as fnc_exr
-from cogs.events.fnc_maintenance   import MaintenanceFunctions  as fnc_mt
-from cogs.utils.utl_discord        import DiscordUtils          as utl_d
-from cogs.utils.utl_general        import GeneralUtils          as utl_g
-from cogs.utils.utl_simple         import SimpleUtils           as utl_s
+from cogs.admin.utl_activity           import ActivityUtils             as utl_act
+from cogs.events.fnc_due_reminders     import DueReminderFunctions      as fnc_dr
+from cogs.events.fnc_exchangerates     import ExchangeRateFunctions     as fnc_exr
+from cogs.events.fnc_maintenance       import MaintenanceFunctions      as fnc_mt
+from cogs.events.fnc_music_maintenance import MusicMaintenanceFunctions as fnc_mm
+from cogs.utils.utl_discord            import DiscordUtils              as utl_d
+from cogs.utils.utl_general            import GeneralUtils              as utl_g
+from cogs.utils.utl_simple             import SimpleUtils               as utl_s
 
 # COG for tasks that run in regular time intervals
 # minutely: reminders, unmuting | hourly: role check, scrobble auto-update | daily (at the update time): exchange rates, emoji check, inactivity filter, clean up
@@ -121,7 +122,7 @@ class TimeLoops(commands.Cog):
 
         # automatic scrobble update (if enabled via hostsetting)
         try:
-            await self.send_notifications(await fnc_mt.scrobble_auto_update(self.bot))
+            await self.send_notifications(await fnc_mm.scrobble_auto_update(self.bot))
         except Exception as e:
             await self.timeloop_error(e, "hourly_check:scrobble_auto_update")
 
@@ -163,7 +164,7 @@ class TimeLoops(commands.Cog):
 
         # Metal Archives: matching the scrobbled artists again (new artists, new tags or MusicBrainz links since)
         try:
-            await fnc_mt.metallum_matching()
+            await fnc_mm.metallum_matching()
         except Exception as e:
             await self.timeloop_error(e, "daily_check:metallum_matching")
 
@@ -173,6 +174,12 @@ class TimeLoops(commands.Cog):
             utl_d.cooldown_garbage_collection(self.bot.cooldown_settings)
         except Exception as e:
             await self.timeloop_error(e, "daily_check:clear_databases")
+
+        # RateYourMusic: matching the scrobbled albums to rym.db again (last, as it may wait for a scrobble update)
+        try:
+            await fnc_mm.rym_matching(self.bot)
+        except Exception as e:
+            await self.timeloop_error(e, "daily_check:rym_matching")
 
     @daily_check.before_loop
     async def before_daily_check(self):
@@ -185,7 +192,7 @@ class TimeLoops(commands.Cog):
         if not self.bot.is_active():
             return
         try:
-            await fnc_mt.music_info_auto_fetch(self.bot)
+            await fnc_mm.music_info_auto_fetch(self.bot)
         except Exception as e:
             await self.timeloop_error(e, "music_info_check")
 
@@ -199,7 +206,7 @@ class TimeLoops(commands.Cog):
     @tasks.loop(minutes=1.0) # (every minute: a change of the host setting or new tags take effect right away, a cloud download gets a rebuilt plays cache)
     async def genre_cache_check(self):
         try:
-            await fnc_mt.genre_caches()
+            await fnc_mm.genre_caches()
         except Exception as e:
             await self.timeloop_error(e, "genre_cache_check")
 

@@ -102,7 +102,7 @@ class Roles(commands.Cog):
     async def _unassignall(self, ctx, *, args: str = ""):
         """🔒 Unassign role from all members of the server
 
-        Only works for roles below your own highest role.
+        `<prefix>unassignall <role>`. Only works for roles below your own highest role.
         """
         await fnc_r.mass_assign(ctx, args, False)
 
@@ -242,7 +242,7 @@ class Roles(commands.Cog):
     async def _removerole(self, ctx, *, args: str = ""):
         """🔒 Deletes role
 
-        Only works for roles below your own highest role.
+        `<prefix>removerole <role>`. Only works for roles below your own highest role.
         """
         await fnc_r.remove_role(ctx, args)
 

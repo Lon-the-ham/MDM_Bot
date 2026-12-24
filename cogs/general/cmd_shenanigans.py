@@ -21,7 +21,10 @@ class Shenanigans(commands.Cog):
 
     @commands.command(name='sudo', aliases = ['please', 'pls'])
     async def _sudo(self, ctx: commands.Context, *, args: str = ""):
-        """sudo do something"""
+        """sudo do something
+
+        `<prefix>sudo <command>` answers with one of the responses added for that command.
+        """
         await fnc_sh.sudo(ctx, args.split())
 
 
@@ -35,7 +38,10 @@ class Shenanigans(commands.Cog):
 
     @commands.command(name='mrec', aliases = ['memerec', 'memerecommendation'])
     async def _mrec(self, ctx: commands.Context, *, args: str = ""):
-        """possibly great recommendation"""
+        """possibly great recommendation
+
+        `<prefix>mrec` for a random one, `<prefix>mrec <filter name>` for a certain kind.
+        """
         await fnc_sh.mrec(ctx, args.split())
 
 

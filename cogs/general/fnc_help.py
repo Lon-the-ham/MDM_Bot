@@ -60,7 +60,7 @@ DOCS_SECTIONS   = {
 }
 
 # fixed cog order: the cog numbers are the same for every user (no matter which commands they can run)
-# member-facing cogs first, administration and help last, loaded cogs that are not listed come before administration
+# member-facing cogs first, administration and help last, loaded cogs that are not listed get the numbers after these
 COG_ORDER       = [
     "General_Utility",
     "Memo",
@@ -73,7 +73,6 @@ COG_ORDER       = [
     "Music_Exchange",
     "Shenanigans",
     "YouTube_Download",
-    "*",
     "Administration_of_Server",
     "Administration_of_Settings",
     "Administration_of_Bot_Instance",
@@ -103,17 +102,11 @@ class HelpFunctions():
 
 
     def cog_numbers(bot) -> dict:
-        """cog name -> number (from 1) of all loaded cogs with commands, in the order of COG_ORDER
-        (also cogs with only hidden commands, so the numbers match the command reference)"""
+        """cog name -> number (from 1) of all loaded cogs with commands
+        cogs that are not loaded keep their number, so the numbers always match the command reference"""
         cog_names = [name for name, cog in bot.cogs.items() if len(cog.get_commands()) > 0]
         unlisted  = sorted(name for name in cog_names if name not in COG_ORDER)
-        ordered   = []
-        for name in COG_ORDER:
-            if name == "*":
-                ordered += unlisted
-            elif name in cog_names:
-                ordered.append(name)
-        return {name: i + 1 for i, name in enumerate(ordered)}
+        return {name: number for number, name in enumerate(COG_ORDER + unlisted, start=1) if name in cog_names}
 
 
 
@@ -131,7 +124,7 @@ class HelpFunctions():
                 break
 
         numbers = HelpFunctions.cog_numbers(bot)
-        if argument.isdigit():
+        if argument.isdecimal():
             return next((name for name, number in numbers.items() if number == int(argument)), None)
 
         key = utl_s.alphanum(argument)
@@ -161,7 +154,7 @@ class HelpFunctions():
 
 
 
-    async def get_cogs_and_commands_dictionary(ctx, lower: bool, only_locks: bool, ignore_locks: bool) -> dict:
+    async def get_cogs_and_commands_dictionary(ctx, only_locks: bool, ignore_locks: bool) -> dict:
         """commands the invoking user can run in this context, grouped by cog and sorted alphabetically"""
         commands_dict = {}
 
@@ -186,13 +179,7 @@ class HelpFunctions():
             if not can_run:
                 continue
 
-            command_name = str(command.name)
-            cog_name     = str(command.cog_name)
-            if lower:
-                command_name = command_name.lower()
-                cog_name     = cog_name.lower()
-
-            commands_dict.setdefault(cog_name, []).append(command_name)
+            commands_dict.setdefault(command.cog_name, []).append(command.name)
 
         for cog in commands_dict:
             commands_dict[cog].sort()
@@ -224,15 +211,13 @@ class HelpFunctions():
 
 
     async def cog_description(ctx, argument: str, only_locks: bool, ignore_locks: bool) -> tuple[str, str]:
-        """returns title and command list of given cog (by number or name), or None if there is no such cog"""
-        prefix   = ctx.bot.prfx
-        cog_name = HelpFunctions.find_cog(ctx.bot, argument)
-        if cog_name is None:
-            return None
-
-        commands_dict = await HelpFunctions.get_cogs_and_commands_dictionary(ctx, False, only_locks, ignore_locks)
+        """returns title and command list of given cog (by number or name),
+        or an error text if there is no such cog or the user can't run any of its commands"""
+        prefix        = ctx.bot.prfx
+        cog_name      = HelpFunctions.find_cog(ctx.bot, argument)
+        commands_dict = await HelpFunctions.get_cogs_and_commands_dictionary(ctx, only_locks, ignore_locks)
         if cog_name not in commands_dict:
-            return None
+            return f"Error {utl_g.emoji('think')}", "Don't think I got that command or category, chief!"
 
         number      = HelpFunctions.cog_numbers(ctx.bot)[cog_name]
         title       = f"{number} · {HelpFunctions.cog_display_name(cog_name)}"
@@ -256,27 +241,28 @@ class HelpFunctions():
 
         if len(rest) == 0:
             # no command/cog argument: list all commands
-            commands_dict = await HelpFunctions.get_cogs_and_commands_dictionary(ctx, False, only_locks, ignore_locks)
+            commands_dict = await HelpFunctions.get_cogs_and_commands_dictionary(ctx, only_locks, ignore_locks)
             numbers       = HelpFunctions.cog_numbers(ctx.bot)
             title         = "Commands"
             description   = ""
 
-            for cog in sorted(commands_dict.keys(), key=lambda name: numbers.get(name, len(numbers) + 1)):
-                number       = f"{numbers[cog]} · " if cog in numbers else ""
-                description += f"__**{number}{HelpFunctions.cog_display_name(cog)}**__\n" + ', '.join(commands_dict[cog]) + "\n"
+            for cog in sorted(commands_dict, key=numbers.get):
+                description += f"__**{numbers[cog]} · {HelpFunctions.cog_display_name(cog)}**__\n" + ', '.join(commands_dict[cog]) + "\n"
 
-            description += f"\n`{prefix}help <number>` for a category, `{prefix}help <command>` for details on a command"
+            if commands_dict:
+                description += f"\n`{prefix}help <number>` for a category, `{prefix}help <command>` for details on a command"
+            else:
+                description  = "There are no such commands you can use here."
 
         else:
-            argument = ' '.join(rest).lower()
-            command  = ctx.bot.get_command(rest[0].lower())
+            command = ctx.bot.get_command(rest[0].lower())
 
             if command is not None and len(rest) == 1:
                 # argument is a command
                 title       = ""
                 description = HelpFunctions.command_text(command, prefix)
 
-            elif command is not None and rest[1].lower() != "cog":
+            elif command is not None:
                 # argument is a subcommand (by name or alias, e.g. `remind recurring`)
                 for arg in rest[1:]:
                     command = command.get_command(arg.lower()) if isinstance(command, commands.Group) else None
@@ -291,12 +277,7 @@ class HelpFunctions():
 
             else:
                 # argument is a cog (by number or name)
-                result = await HelpFunctions.cog_description(ctx, argument, only_locks, ignore_locks)
-                if result is None:
-                    title       = f"Error {utl_g.emoji('think')}"
-                    description = "Don't think I got that command, chief!"
-                else:
-                    title, description = result
+                title, description = await HelpFunctions.cog_description(ctx, ' '.join(rest), only_locks, ignore_locks)
 
         await ctx.send(embed=discord.Embed(title=title, description=description[:4096]))
 
@@ -304,20 +285,7 @@ class HelpFunctions():
 
     async def help_cog(ctx, args: list[str]) -> None:
         only_locks, ignore_locks, rest = HelpFunctions.lock_filter(ctx, args)
-        argument = ' '.join(rest).lower()
-
-        if argument.strip() == "":
-            await ctx.send("Command needs cog-argument.")
-            return
-
-        result = await HelpFunctions.cog_description(ctx, argument, only_locks, ignore_locks)
-
-        if result is None:
-            title       = "Error"
-            description = f"Dunno 'bout that cog, chief. {utl_g.emoji('hmm')}"
-        else:
-            title, description = result
-
+        title, description = await HelpFunctions.cog_description(ctx, ' '.join(rest), only_locks, ignore_locks)
         await ctx.send(embed=discord.Embed(title=title, description=description[:4096]))
 
 

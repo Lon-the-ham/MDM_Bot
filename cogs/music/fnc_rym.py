@@ -3,6 +3,7 @@ import requests
 import urllib.parse
 
 from cogs.music.utl_music    import MusicUtils          as utl_m
+from cogs.music.utl_rym      import RymUtils            as utl_rym, RYM_URL
 from cogs.music.utl_webpages import WebpageUtils        as utl_web
 from cogs.music.utl_webpages import PAGE_TEXT_LIMIT, BROWSER_HEADERS
 from cogs.utils.utl_discord  import DiscordUtils        as utl_d
@@ -19,12 +20,20 @@ except ImportError:
 
 # RATE YOUR MUSIC COMMAND: info about an artist, album or genre from the website
 
-RYM_URL        = "https://rateyourmusic.com"
-RYM_COLOUR     = 0x1C6FB6
+RYM_COLOUR = 0x1C6FB6
 
 
 
 class RymFunctions():
+
+    async def page(session, url: str, params: dict = None):
+        """a parsed page, PermissionError if RYM blocked the request"""
+        response = await utl_web.get(session, url, BROWSER_HEADERS, params)
+        if utl_web.is_blocked(response):
+            raise PermissionError("blocked by RateYourMusic")
+        return BeautifulSoup(response.text, "html.parser")
+
+
 
     async def rate_your_music(ctx, args: str) -> None:
         """decides whether to fetch artist, album or genre"""
@@ -54,6 +63,8 @@ class RymFunctions():
                 else:
                     artist, extra = [x.strip() for x in arguments.split(";", 1)] if ";" in arguments else (arguments, "")
                     await RymFunctions.rym_artist(ctx, session, artist, extra)
+            except PermissionError:
+                await ctx.send(f"RateYourMusic blocked the bot's request, please try again later. {utl_g.emoji('disappointed')}")
             except Exception as e:
                 utl_s.debug(f"Error with RYM request: {e}")
                 await ctx.send(f"Error while trying to fetch information from RateYourMusic. {utl_g.emoji('disappointed')}")
@@ -62,8 +73,7 @@ class RymFunctions():
 
     async def rym_artist(ctx, session, artist: str, extra: str) -> None:
         """searches the artist (filtered by country/genre if given after a semicolon) and shows their discography"""
-        response = await utl_web.get(session, f"{RYM_URL}/search", BROWSER_HEADERS, {"searchterm": artist, "searchtype": "a"})
-        soup     = BeautifulSoup(response.text, "html.parser")
+        soup = await RymFunctions.page(session, f"{RYM_URL}/search", {"searchterm": artist, "searchtype": "a"})
 
         if len(extra) == 2 and extra.upper() in ISO3166: # country code -> name as on RYM (e.g. 'Korea, Republic of' -> 'Korea')
             extra = ISO3166[extra.upper()].split(",")[0].split(" of ")[0]
@@ -83,9 +93,7 @@ class RymFunctions():
             await ctx.send(f"Could not find artist. {utl_g.emoji('disappointed')}")
             return
 
-        response = await utl_web.get(session, artist_url, BROWSER_HEADERS)
-        soup     = BeautifulSoup(response.text, "html.parser")
-
+        soup     = await RymFunctions.page(session, artist_url)
         h1       = soup.find("h1", class_="artist_name_hdr")
         name     = h1.get_text(" ", strip=True) if h1 else ""
         location = [a.get_text(strip=True) for a in soup.select("div.info_content a.location")]
@@ -119,15 +127,16 @@ class RymFunctions():
                 span = div.find("span")
                 albums[-1]["year"] = span.get_text(strip=True) if span else ""
 
+        escape = utl_t.clean_text_escape_markdown
         if not name and not albums:
             await ctx.send(f"Error while trying to fetch artist information. {utl_g.emoji('disappointed')}")
             return
 
-        header = f"**{name}**" if name else f"`{artist.lower()}`"
+        header = f"**{escape(name)}**" if name else f"`{artist.lower()}`"
         if location:
-            header += "\nLocation: " + ', '.join(location)
+            header += "\nLocation: " + escape(', '.join(location))
         if genres:
-            header += "\nGenres: " + ', '.join(genres)
+            header += "\nGenres: " + escape(', '.join(genres))
         lines = [header, ""]
 
         release_count = {}
@@ -165,16 +174,14 @@ class RymFunctions():
 
     async def rym_album(ctx, session, arguments: str) -> None:
         """searches the release, then fetches the release page"""
-        response = await utl_web.get(session, f"{RYM_URL}/search", BROWSER_HEADERS, {"searchterm": arguments, "searchtype": "l"})
-        soup     = BeautifulSoup(response.text, "html.parser")
-        link     = soup.find("a", class_="searchpage", href=True)
+        soup = await RymFunctions.page(session, f"{RYM_URL}/search", {"searchterm": arguments, "searchtype": "l"})
+        link = soup.find("a", class_="searchpage", href=True)
         if link is None:
             await ctx.send("Could not find release on RateYourMusic.")
             return
 
         album_url = RYM_URL + link["href"]
-        response  = await utl_web.get(session, album_url, BROWSER_HEADERS)
-        soup      = BeautifulSoup(response.text, "html.parser")
+        soup      = await RymFunctions.page(session, album_url)
 
         artist, album = "???", "???"
         container = soup.find("div", id=lambda i: i and i.startswith("media_link_button_container"))
@@ -207,25 +214,25 @@ class RymFunctions():
         secondary   = [a.get_text(strip=True) for a in soup.select("span.release_sec_genres a")]
         descriptors = [d.strip() for span in soup.select("span.release_pri_descriptors") for d in span.get_text().split(",") if d.strip()]
 
-        description  = f"**{album}**\nby {artist}\n{date}\n\n"
-        description += f"**Primary genres:**\n{', '.join(primary)}\n" if primary else "(no primary genre given)\n"
-        description += f"**Secondary genres:**\n{', '.join(secondary)}\n" if secondary else "(no secondary genre given)\n"
+        escape       = utl_t.clean_text_escape_markdown
+        description  = f"**{escape(album)}**\nby {escape(artist)}\n{escape(date)}\n\n"
+        description += f"**Primary genres:**\n{escape(', '.join(primary))}\n" if primary else "(no primary genre given)\n"
+        description += f"**Secondary genres:**\n{escape(', '.join(secondary))}\n" if secondary else "(no secondary genre given)\n"
         if descriptors:
-            description += "\n**Descriptors:** " + ', '.join(descriptors) + "\n"
+            description += "\n**Descriptors:** " + escape(', '.join(descriptors)) + "\n"
         description += f"\n**Rating Avg.:** `{rating}` (rated by {count})"
 
         embed = discord.Embed(title="RateYourMusic Album Info", description=description[:4096], url=album_url, color=RYM_COLOUR)
         cover = utl_m.thumbnail_cover(artist, album, cover) # covers marked as NSFW are left out (thumbnails can't be spoilered)
         if cover:
-            embed.set_thumbnail(url=cover if cover.startswith("http") else f"https:{cover}")
+            embed.set_thumbnail(url=utl_rym.full_url(cover))
         await ctx.send(embed=embed)
 
 
 
     async def rym_genre(ctx, session, genre: str) -> None:
         genre_url = f"{RYM_URL}/genre/{urllib.parse.quote(genre)}/"
-        response  = await utl_web.get(session, genre_url, BROWSER_HEADERS)
-        soup      = BeautifulSoup(response.text, "html.parser")
+        soup      = await RymFunctions.page(session, genre_url)
 
         detail_text = ""
         span = soup.find("span", class_="rendered_text")
@@ -237,14 +244,14 @@ class RymFunctions():
             release = div.find("a", class_="release", href=True)
             artist  = div.find("a", class_="artist")
             if release is not None and artist is not None and release.get_text(strip=True) and artist.get_text(strip=True):
-                top_releases.append(f"`{len(top_releases)+1}.` {artist.get_text(strip=True)} - [{utl_t.escape_link_text(release.get_text(strip=True))}]({RYM_URL}{release['href']})")
+                top_releases.append(f"`{len(top_releases)+1}.` {utl_t.clean_text_escape_markdown(artist.get_text(strip=True))} - [{utl_t.escape_link_text(release.get_text(strip=True))}]({RYM_URL}{release['href']})")
 
         if not top_releases and not detail_text:
             await ctx.send(f"Error: could not find genre. {utl_g.emoji('disappointed')}")
             return
 
         top_text = ("**Top Releases:**\n" + '\n'.join(top_releases)) if top_releases else ""
-        detail_text = utl_s.shorten(detail_text, 4090 - len(top_text))
+        detail_text = utl_s.shorten(utl_t.clean_text_escape_markdown(detail_text), 4090 - len(top_text))
         description = '\n\n'.join(x for x in [detail_text, top_text] if x)
 
         embed = discord.Embed(title="RateYourMusic Genre Info", description=description[:4096], url=genre_url, color=RYM_COLOUR)

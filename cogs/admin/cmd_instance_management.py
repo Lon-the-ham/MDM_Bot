@@ -2,7 +2,7 @@ from   discord.ext                        import commands
 from   cogs.utils.utl_checks              import ComCheckUtils           as utl_c
 from   cogs.admin.fnc_instance_management import AdministrationFunctions as fnc_adm
 from   cogs.admin.fnc_cloud               import CloudFunctions          as fnc_clo
-from   cogs.admin.fnc_settings            import SettingsFunctions       as fnc_set
+from   cogs.admin.fnc_host_settings       import HostSettingsFunctions   as fnc_hs
 
 # COG for management of different bot instances
 # relevant if this application is hosted on multiple bot accounts for redundancy
@@ -96,7 +96,7 @@ class Administration_of_Bot_Instance(commands.Cog):
         Settings like `reboot time`, `scrobbling`, `cloud backup`, `week start`, `music info auto fetch`, ...
         """
         # no check here: every instance decides whether it is addressed, and only then whether the user is its host
-        await fnc_set.host_setting(ctx, args.split())
+        await fnc_hs.host_setting(ctx, args.split())
 
 
 

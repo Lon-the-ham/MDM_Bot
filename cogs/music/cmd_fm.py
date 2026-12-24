@@ -273,7 +273,10 @@ class Music_NowPlaying(commands.Cog):
     @commands.check(utl_c.check_is_main_server)
     @commands.check(MUSIC_SETTINGS)
     async def _tagbanregex(self, ctx, *, args: str = ""):
-        """🔒 Blocks tags via regular expression"""
+        """🔒 Blocks tags via regular expression
+
+        `<prefix>tagbanregex <regular expression>`
+        """
         await fnc_tag.tag_ban_regex(ctx, args, True)
 
 
@@ -298,7 +301,7 @@ class Music_NowPlaying(commands.Cog):
 
 
 
-    @commands.group(name='tagbanimport', invoke_without_command=True)
+    @commands.group(name='tagbanimport', invoke_without_command=True, case_insensitive=True)
     @commands.check(utl_c.check_is_main_server)
     @commands.check(MUSIC_SETTINGS)
     async def _tagbanimport(self, ctx):

@@ -81,8 +81,9 @@ class SetupFunctions():
             answer = await SetupFunctions.ask(ctx, title, text + "\nRespond with `on` to enable, or `off` to disable.")
             if answer is None:
                 return None
-            if answer.lower() in ["on", "off"]:
-                return answer.lower() == "on"
+            active = utl_s.on_off_arg(answer)
+            if active is not None:
+                return active
             text = "Error: Invalid input, respond with `on` or `off`."
 
 

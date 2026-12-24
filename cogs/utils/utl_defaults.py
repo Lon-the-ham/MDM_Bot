@@ -26,6 +26,19 @@ FUNCTIONALITIES = {
     "welcome message":                  ("Welcome message",                 False), # param_1: text without access wall, param_2: text with access wall
 }
 
+# texts used if a server has none of its own (parsed like those, see custom_text_parse)
+DEFAULT_WELCOME          = "Welcome @user! emoji:yay"
+DEFAULT_WELCOME_VERIFIED = "Welcome @user! emoji:yay\nYou made it emoji:excited" # after the access wall
+DEFAULT_ACCESS_WALL      = "Welcome @user!\nGive us a little intro about yourself and a moderator will verify and grant you access to the rest of the server as soon as possible."
+
+# music info auto fetch (host settings): a run every x minutes, entries (artists and albums) per service and run; the services run at the same time:
+# MusicBrainz (about 1 request per second, 2-4 per entry): 30 take about 2-3 minutes, more would fill the interval and make it answer busy more often
+# last.fm (1 request per entry, about 5 per second allowed): 100 take about 1-2 minutes; Spotify (2 requests per album, limit not published, long waits when exceeded): 50
+MUSIC_INFO_DEFAULTS = {"music info minutes": 5, "music info batch lastfm": 100, "music info batch musicbrainz": 30, "music info batch spotify": 50}
+
+# album recommendations (host settings): ratings an album needs, assumed standard deviation of an album's single ratings (RYM doesn't show it)
+RYM_DEFAULTS = {"rym min votes": 25, "rym rating sd": 0.8}
+
 # notifications table of serversettings.db: name -> (display name, default)
 NOTIFICATIONS = {
     "assign role":              ("Assign/unassign roles",   False),

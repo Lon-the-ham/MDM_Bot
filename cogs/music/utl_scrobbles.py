@@ -559,9 +559,11 @@ class ScrobbleUtils():
         """merges rows with the same keys into one, returns number of removed rows
         a column with its own update time (e.g. lfm_tags and lfm_tags_updated): value and time of the row where it was looked up most recently and found,
         other columns: the value of the most recently updated row that has one, other update times: the newest,
+        RYM columns of rows matched to different RYM releases/artists: all from the same row (the next RYM matching replaces them if it's the wrong one),
         artist_full: the artist's own spelling (not an alias)"""
         columns = [row[1] for row in cur.execute(f"PRAGMA table_info({table})").fetchall()]
         times   = [column for column in columns if column.endswith("_updated")]
+        rym_id  = next((column for column in ["rym_album_id", "rym_id"] if column in columns), None)
         paired  = {column: column + "_updated" for column in columns if column + "_updated" in times}
         when    = lambda row, column: utl_s.force_integer(row[column]) if row[column] is not None else -1
         empty   = lambda column: 0 if column == "ambiguity_id" else "" # (missing keys count as the same, as in GROUP BY; a missing ambiguity id as 0, the default)
@@ -590,6 +592,9 @@ class ScrobbleUtils():
                     merged[column] = max((utl_s.force_integer(row[column]) for row in rows if row[column] is not None), default=None)
                 else:
                     merged[column] = next((row[column] for row in (own_name if column == "artist_full" else rows) if row[column] not in (None, "")), rows[0][column])
+            matched = [row for row in rows if rym_id and row[rym_id]]
+            if len({row[rym_id] for row in matched}) > 1:
+                merged.update({column: matched[0][column] for column in columns if column.startswith("rym_")})
             cur.execute(f"UPDATE {table} SET {', '.join(f'{column} = ?' for column in columns)} WHERE rowid = ?", [merged[column] for column in columns] + [rows[0]["rowid"]])
             cur.executemany(f"DELETE FROM {table} WHERE rowid = ?", [(row["rowid"],) for row in rows[1:]])
             removed += len(rows) - 1
@@ -659,7 +664,13 @@ class ScrobbleUtils():
             if isinstance(rjson, dict) and rjson.get('error') in LFM_PERMANENT_ERRORS:
                 raise LastfmAccountError(ScrobbleUtils.account_error_text(lfm_name, rjson.get('error')))
             raise ValueError(f"unexpected last.fm response: {str(rjson)[:500]}")
-        return rjson['recenttracks']
+
+        # a page that is empty although there should be tracks would end the update too early, with a gap in the scrobbles
+        info  = rjson['recenttracks']
+        pages = utl_s.force_integer(info.get('@attr', {}).get('totalPages', 0))
+        if (page > 1 and pages == 0) or (page < pages and not utl_m.as_list(info.get('track'))):
+            raise ValueError("incomplete last.fm response")
+        return info
 
 
 
@@ -750,6 +761,8 @@ class ScrobbleUtils():
                 kept_count, kept_latest = await asyncio.to_thread(ScrobbleUtils.scrobble_stats, lfm_name, force_after)
                 since = min(kept_latest - RESYNC_WINDOW if kept_latest >= MIN_VALID_TIME + RESYNC_WINDOW else kept_latest, force_after)
             scrobbles = await ScrobbleUtils.fetch_new_scrobbles(bot, ctx, lfm_name, since, kept_count, progress)
+            if not scrobbles and (await asyncio.to_thread(ScrobbleUtils.scrobble_stats, lfm_name))[0] > 0:
+                raise LastfmUnavailable(f"last.fm returned no scrobbles of {lfm_name}") # (at least the newest kept one should be there)
             older = [s for s in scrobbles if s[3] <= force_after]
             if older: # (before force_after the saved scrobbles stay, only missing ones are added)
                 older = await asyncio.to_thread(ScrobbleUtils.unsaved_scrobbles, lfm_name, since, older)

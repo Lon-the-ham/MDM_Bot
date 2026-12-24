@@ -3,7 +3,6 @@ import datetime
 import discord
 import os
 import re
-import requests
 import sqlite3
 
 from cogs.utils.utl_discord import DiscordUtils as utl_d
@@ -96,8 +95,8 @@ class LocationFunctions():
 
 
     async def api_get(ctx, url: str, payload: dict):
-        """json of the OpenWeatherMap response, raises ValueError if the API key is refused"""
-        response = await asyncio.to_thread(requests.get, url, headers=utl_g.bot_headers(ctx.bot), params=payload, timeout=10)
+        """json of the OpenWeatherMap response, raises ValueError if the API key is refused or the connection fails"""
+        response = await utl_g.api_get(url, utl_g.bot_headers(ctx.bot), payload, 10)
         if response.status_code == 401:
             raise ValueError(f"OpenWeatherMap refused the API key. {utl_g.emoji('disappointed')}\n||(Ask mods to check it, new keys can take a few hours to work.)||")
         return response.json()

@@ -2,7 +2,7 @@ import discord
 import re
 import sqlite3
 
-from cogs.admin.fnc_inactivity import InactivityFunctions as fnc_ia
+from cogs.admin.utl_inactivity import InactivityUtils     as utl_ia
 from cogs.admin.utl_moderation import ModerationUtils     as utl_mod
 from cogs.roles.utl_roles      import RoleUtils           as utl_r
 from cogs.utils.utl_checks     import ComCheckUtils       as utl_c
@@ -124,13 +124,14 @@ class RoleFunctions():
 
         # assignability: regular users only roles set assignable (never special roles), moderators all roles without extra permissions
         utl_r.update_role_database(ctx.bot, server)
-        rows    = utl_r.get_role_rows(server.id)
-        special = utl_r.special_role_ids(server.id)
-        penalty = utl_r.penalty_role_ids(server) # also not for mods: they go with mute and the inactivity filter, which save the roles
+        rows     = utl_r.get_role_rows(server.id)
+        special  = utl_r.special_role_ids(server.id)
+        baseline = utl_r.baseline_permissions(ctx.bot, server)
+        penalty  = utl_r.penalty_role_ids(server) # also not for mods: they go with mute and the inactivity filter, which save the roles
         assignability_errors = []
         to_change = []
         for role in roles:
-            if role.managed or role.id in penalty or utl_r.has_extra_permissions(ctx.bot, server, role) or (not is_mod and not utl_r.self_assignable(ctx.bot, server, role, rows, special)):
+            if role.managed or role.id in penalty or utl_r.extra_permissions(role, baseline) or (not is_mod and not utl_r.self_assignable(role, rows, special, baseline)):
                 assignability_errors.append(role.mention)
             else:
                 to_change.append(role)
@@ -158,7 +159,7 @@ class RoleFunctions():
                 return
             for category, (role,) in radio.items():
                 others = [server.get_role(role_id) for role_id, row in rows.items() if row["category"] == category and role_id != role.id]
-                radio_removals |= {other.id for other in others if other is not None and utl_r.radio_removable(ctx.bot, server, other, special)}
+                radio_removals |= {other.id for other in others if other is not None and utl_r.radio_removable(other, special, baseline)}
 
         failed, stopped = [], ""
         for i, member in enumerate(members):
@@ -302,15 +303,16 @@ class RoleFunctions():
     async def show_roles(ctx, all_roles: bool) -> None:
         server = ctx.guild
         utl_r.update_role_database(ctx.bot, server)
-        rows    = utl_r.get_role_rows(server.id)
-        special = utl_r.special_role_ids(server.id)
+        rows     = utl_r.get_role_rows(server.id)
+        special  = utl_r.special_role_ids(server.id)
+        baseline = utl_r.baseline_permissions(ctx.bot, server)
 
         categories = {}
         for role in reversed(server.roles):
             row = rows.get(role.id)
             if row is None:
                 continue
-            if not all_roles and not utl_r.self_assignable(ctx.bot, server, role, rows, special):
+            if not all_roles and not utl_r.self_assignable(role, rows, special, baseline):
                 continue
             categories.setdefault(row["category"], []).append(utl_t.clean_text(role.name))
 
@@ -537,10 +539,11 @@ class RoleFunctions():
         only roles that get a react count (self-assignable ones, the embeds leave out the others)"""
         rows     = utl_r.get_role_rows(server.id)
         special  = utl_r.special_role_ids(server.id)
+        baseline = utl_r.baseline_permissions(bot, server)
         active   = [setting["category"] for setting in utl_r.get_reaction_settings(server.id)]
         in_cats  = {role_id: row for role_id, row in rows.items() if row["category"] in active and server.get_role(role_id) is not None}
-        risky    = [role_id for role_id in in_cats if utl_r.has_extra_permissions(bot, server, server.get_role(role_id))]
-        reacted  = {role_id: row for role_id, row in in_cats.items() if utl_r.self_assignable(bot, server, server.get_role(role_id), rows, special)}
+        risky    = [role_id for role_id in in_cats if utl_r.extra_permissions(server.get_role(role_id), baseline)]
+        reacted  = {role_id: row for role_id, row in in_cats.items() if utl_r.self_assignable(server.get_role(role_id), rows, special, baseline)}
         relevant = {role_id: row for role_id, row in reacted.items() if categories is None or row["category"] in categories}
         if categories is not None:
             risky = [role_id for role_id in risky if in_cats[role_id]["category"] in categories]
@@ -765,9 +768,10 @@ class RoleFunctions():
         sorting    = (utl_g.get_functionality(server.id, "reaction roles")[1] or "by rank").lower()
         rows       = utl_r.get_role_rows(server.id)
         special    = utl_r.special_role_ids(server.id)
+        baseline   = utl_r.baseline_permissions(ctx.bot, server)
         # (channel, message ID column, whether the category is shown there, whether a role is handed out there)
-        targets = [(role_channel, "msg_id", lambda setting: True, lambda role: utl_r.self_assignable(ctx.bot, server, role, rows, special)),
-                   (wall_channel, "wall_msg_id", lambda setting: wall_on and setting["access_wall"], lambda role: utl_r.assignable_behind_wall(ctx.bot, server, role, rows, special))]
+        targets = [(role_channel, "msg_id", lambda setting: True, lambda role: utl_r.self_assignable(role, rows, special, baseline)),
+                   (wall_channel, "wall_msg_id", lambda setting: wall_on and setting["access_wall"], lambda role: utl_r.assignable_behind_wall(server, role, rows, special, baseline))]
         skipped, notes, failed, current = {"msg_id": [], "wall_msg_id": []}, [], [], {}
 
         async with ctx.typing():
@@ -833,7 +837,7 @@ class RoleFunctions():
             await ctx.send("According to my check book you aren't marked as inactive.\nIf this is an error contact the mods.")
             return
 
-        role_ids = fnc_ia.previous_role_ids(server.id, member.id)
+        role_ids = utl_ia.previous_role_ids(server.id, member.id)
         previous = [role for role in [server.get_role(role_id) for role_id in role_ids] if role is not None and role != inactivity_role and not utl_mod.is_fixed_role(role)]
 
         if len(previous) == 0:
@@ -863,7 +867,7 @@ class RoleFunctions():
                 except Exception as e:
                     utl_s.debug(f"Error while restoring role {role.name} of {member.name}: {e}")
 
-        fnc_ia.set_activity_entry(server, member, utl_s.utcnow())
+        utl_ia.set_activity_entry(server, member, utl_s.utcnow())
 
         try:
             await ctx.message.delete()

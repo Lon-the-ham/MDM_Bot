@@ -30,7 +30,7 @@ ARTIST_TIMES = {"lastfm": ["lfm_tags_updated"], "musicbrainz": ["mb_tags_updated
 ALBUM_TIMES  = {"lastfm": ["lfm_cover_updated", "lfm_tags_updated"], "musicbrainz": ["mb_tags_updated", "mb_date_updated", "mb_release_type_updated"], "spotify": ["spotify_cover_updated"]}
 
 # track lengths in info_tracks, saved with the track lists of the album lookups (column, factor from seconds)
-TRACK_LENGTH_COLUMNS = {"lastfm": ("lfm_duration_sec", 1), "musicbrainz": ("mb_duration_sec", 1), "spotify": ("spotify_duration_ms", 1000)}
+TRACK_LENGTH_COLUMNS = {"lastfm": ("lfm_duration_sec", 1), "musicbrainz": ("mb_duration_sec", 1), "spotify": ("spotify_duration_ms", 1000), "rym": ("rym_duration_sec", 1)}
 TRACK_LENGTH_MAX     = 3 * 60 * 60 # longer 'tracks' (whole concerts, mixes, errors) aren't saved
 
 # listening time (`minutes` of the genre wheel and the listening clock, the overview's listening time)
@@ -77,6 +77,19 @@ class MusicInfoUtils():
 
 
 
+    def write_track_lengths(curFm, keys: tuple, names: tuple, tracks: list[tuple], service: str) -> None:
+        """writes the lengths of an album's tracks [(track name, seconds)] without committing, see save_track_lengths; keys: (artist key, album key), names: (artist, album)"""
+        column, factor = TRACK_LENGTH_COLUMNS[service]
+        for track_full, seconds in [("", 0)] + list(tracks):
+            track_key = utl_m.track_key(track_full) if track_full else ""
+            if track_full and (not track_key or not 0 < seconds <= TRACK_LENGTH_MAX):
+                continue
+            MusicInfoUtils.add_track_row(curFm, (*keys, track_key), (*names, track_full))
+            if track_key:
+                curFm.execute(f"UPDATE info_tracks SET {column} = ? WHERE artist_key = ? AND album_key = ? AND track_key = ?", (round(seconds * factor), *keys, track_key))
+
+
+
     def save_track_lengths(artist_full: str, album_full: str, tracks: list[tuple], service: str, artist_key: str = None, album_key: str = None) -> None:
         """saves the lengths of an album's tracks [(track name, seconds)] found by a service in info_tracks (one row per album and track),
         and the album's marker row (track_key ''), which shows that its track list was looked up (also if nothing was found)"""
@@ -84,17 +97,9 @@ class MusicInfoUtils():
         album_key  = album_key or utl_m.album_key(album_full)
         if not artist_key or not album_key:
             return
-        column, factor = TRACK_LENGTH_COLUMNS[service]
         try:
             conFm = utl_m.fm_connection()
-            curFm = conFm.cursor()
-            for track_full, seconds in [("", 0)] + list(tracks):
-                track_key = utl_m.track_key(track_full) if track_full else ""
-                if track_full and (not track_key or not 0 < seconds <= TRACK_LENGTH_MAX):
-                    continue
-                MusicInfoUtils.add_track_row(curFm, (artist_key, album_key, track_key), (artist_full, album_full, track_full))
-                if track_key:
-                    curFm.execute(f"UPDATE info_tracks SET {column} = ? WHERE artist_key = ? AND album_key = ? AND track_key = ?", (round(seconds * factor), artist_key, album_key, track_key))
+            MusicInfoUtils.write_track_lengths(conFm.cursor(), (artist_key, album_key), (artist_full, album_full), tracks, service)
             conFm.commit()
         except Exception as e:
             utl_s.debug(f"Error while saving track lengths of {artist_full} - {album_full}: {e}")

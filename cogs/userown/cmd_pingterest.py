@@ -49,14 +49,20 @@ class Pingable_Interests(commands.Cog):
 
     @commands.command(name='joinpi', aliases=['joinpingterest'])
     async def _joinpi(self, ctx, *, args: str = ""):
-        """Join pingable interest"""
+        """Join pingable interest
+
+        `<prefix>joinpi <name>`
+        """
         await fnc_pi.join(ctx, args)
 
 
 
     @commands.command(name='leavepi', aliases=['leavepingterest'])
     async def _leavepi(self, ctx, *, args: str = ""):
-        """Leave pingable interest"""
+        """Leave pingable interest
+
+        `<prefix>leavepi <name>`
+        """
         await fnc_pi.leave(ctx, args)
 
 
@@ -104,7 +110,10 @@ class Pingable_Interests(commands.Cog):
     @commands.command(name='clearpi', aliases=['clearpingterest'])
     @commands.check(check_pingterest_admin)
     async def _clearpi(self, ctx, *, args: str = ""):
-        """🔒 Removes given pingterest"""
+        """🔒 Removes given pingterest
+
+        `<prefix>clearpi <name>`
+        """
         await fnc_pi.clear(ctx, args)
 
 

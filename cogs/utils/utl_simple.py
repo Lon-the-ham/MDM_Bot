@@ -17,6 +17,11 @@ except ImportError:
 
 
 
+ON_ARGS  = ["on", "true", "t", "yes", "y", "enable", "enabled"]
+OFF_ARGS = ["off", "false", "f", "no", "n", "disable", "disabled"]
+
+
+
 class SimpleUtils():
 
     # CONSOLE OUTPUT: log for what always shows (commands, events, scrobble updates), error for errors worth checking later (always shown), debug for everything else (only with 'debug = on' in .env)
@@ -120,6 +125,13 @@ class SimpleUtils():
 
     def on_off_from_bool(b: bool) -> str:
         return "on" if b else "off"
+
+
+
+    def on_off_arg(text: str):
+        """True/False for an on/off argument of a command, None for anything else"""
+        text = text.lower().replace("`", "").replace("'", "").strip()
+        return True if text in ON_ARGS else False if text in OFF_ARGS else None
 
 
 

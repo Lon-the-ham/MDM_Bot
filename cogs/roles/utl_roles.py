@@ -85,21 +85,16 @@ class RoleUtils():
 
 
 
-    def has_extra_permissions(bot, server, role) -> bool:
-        return len(RoleUtils.extra_permissions(role, RoleUtils.baseline_permissions(bot, server))) > 0
-
-
-
-    def self_assignable(bot, server, role, rows: dict, special: list[int]) -> bool:
+    def self_assignable(role, rows: dict, special: list[int], baseline: set) -> bool:
         """whether members can give themselves this role (role command, reaction roles)"""
         return (rows.get(role.id, {}).get("assignable", False) and role.id not in special and not role.managed and not role.is_default()
-                and not RoleUtils.has_extra_permissions(bot, server, role))
+                and not RoleUtils.extra_permissions(role, baseline))
 
 
 
-    def radio_removable(bot, server, role, special: list[int]) -> bool:
+    def radio_removable(role, special: list[int], baseline: set) -> bool:
         """roles a radiobutton choice may take away (other roles of the category): never special roles, integration roles or roles with extra permissions"""
-        return role.id not in special and not role.managed and not role.is_default() and not RoleUtils.has_extra_permissions(bot, server, role)
+        return role.id not in special and not role.managed and not role.is_default() and not RoleUtils.extra_permissions(role, baseline)
 
 
 
@@ -160,9 +155,9 @@ class RoleUtils():
 
 
 
-    def assignable_behind_wall(bot, server, role, rows: dict, special: list[int]) -> bool:
+    def assignable_behind_wall(server, role, rows: dict, special: list[int], baseline: set) -> bool:
         """self-assignable and doesn't let members behind the access wall see any more channels (members there should only see the access wall area until verified)"""
-        return RoleUtils.self_assignable(bot, server, role, rows, special) and not RoleUtils.revealed_channels(server, role)
+        return RoleUtils.self_assignable(role, rows, special, baseline) and not RoleUtils.revealed_channels(server, role)
 
 
 
@@ -172,8 +167,9 @@ class RoleUtils():
             return []
         rows       = RoleUtils.get_role_rows(server.id)
         special    = RoleUtils.special_role_ids(server.id)
+        baseline   = RoleUtils.baseline_permissions(bot, server)
         categories = [setting["category"] for setting in RoleUtils.get_reaction_settings(server.id) if setting["access_wall"]]
-        return [role for role in server.roles if rows.get(role.id, {}).get("category") in categories and RoleUtils.assignable_behind_wall(bot, server, role, rows, special)]
+        return [role for role in server.roles if rows.get(role.id, {}).get("category") in categories and RoleUtils.assignable_behind_wall(server, role, rows, special, baseline)]
 
 
 

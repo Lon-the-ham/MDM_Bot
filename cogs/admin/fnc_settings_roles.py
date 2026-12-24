@@ -14,8 +14,6 @@ from cogs.utils.utl_trans      import TransformationUtils as utl_t
 PROTECTION_LEVELS = {0: "none", 1: "soft", 2: "hard"}
 SORTINGS          = {"rank": "by rank", "byrank": "by rank", "hierarchy": "by rank", "alphabetical": "alphabetical", "alpha": "alphabetical", "abc": "alphabetical"}
 BUTTONTYPES       = {"f": False, "free": False, "r": True, "radio": True, "radiobutton": True}
-TRUE_ARGS         = ["true", "t", "yes", "y", "on"]
-FALSE_ARGS        = ["false", "f", "no", "n", "off"]
 
 COLOUR_SUCCESS = 0x5DBB63
 COLOUR_WARNING = 0xFFF200
@@ -207,14 +205,14 @@ class SettingsRoleFunctions():
 
     async def set_reactrole_accesswall(ctx, args: list[str]) -> None:
         """marks a reaction role category for the access wall role channel (members behind the access wall can give themselves its roles there)"""
-        if len(args) < 2 or args[-1].lower() not in TRUE_ARGS + FALSE_ARGS:
+        marked = utl_s.on_off_arg(args[-1]) if len(args) >= 2 else None
+        if marked is None:
             await ctx.send("Error: Command needs 1st arg category name and 2nd arg `on` or `off`.")
             return
 
         server   = ctx.guild
         prefix   = ctx.bot.prfx
         category = '_'.join(args[:-1]).lower()
-        marked   = args[-1].lower() in TRUE_ARGS
         if not SettingsRoleFunctions.category_exists(server.id, category):
             await ctx.send("Error: Could not find such a reaction role category.")
             return
@@ -501,16 +499,6 @@ class SettingsRoleFunctions():
     #########################################################################################################
 
 
-    def parse_assignability(text: str):
-        text = text.lower().replace("`", "").replace("'", "").strip()
-        if text in TRUE_ARGS:
-            return True
-        if text in FALSE_ARGS:
-            return False
-        return None
-
-
-
     def change_assignability(bot, server, roles: list, assignable: bool) -> tuple[list, list]:
         """sets assignability of given roles, returns (changed roles, skipped roles)
         roles with higher permissions than the reference role and special roles are never made assignable"""
@@ -549,7 +537,7 @@ class SettingsRoleFunctions():
 
 
     async def set_assignability(ctx, args: list[str]) -> None:
-        assignable = SettingsRoleFunctions.parse_assignability(args[-1]) if len(args) >= 2 else None
+        assignable = utl_s.on_off_arg(args[-1]) if len(args) >= 2 else None
         if assignable is None:
             await ctx.send("Error: Command needs 1st arg role ID/mention/name or role category name, and 2nd argument `true` or `false`.")
             return
@@ -590,7 +578,7 @@ class SettingsRoleFunctions():
 
 
     async def set_assignability_below(ctx, args: list[str]) -> None:
-        assignable = SettingsRoleFunctions.parse_assignability(args[-1]) if len(args) >= 2 else None
+        assignable = utl_s.on_off_arg(args[-1]) if len(args) >= 2 else None
         role       = utl_r.find_role(ctx.guild, ' '.join(args[:-1])) if len(args) >= 2 else None
         if assignable is None or role is None:
             await ctx.send("Error: Command needs 1st arg role ID/mention/name, and 2nd argument `true` or `false`.")

@@ -182,7 +182,7 @@ class General_Utility(commands.Cog):
 
 
 
-    @commands.group(name="remind", aliases = ["remindme"], invoke_without_command=True)
+    @commands.group(name="remind", aliases = ["remindme"], invoke_without_command=True, case_insensitive=True)
     @commands.guild_only()
     async def _remind(self, ctx, *, args: str = ""):
         """Sets a reminder
@@ -191,6 +191,7 @@ class General_Utility(commands.Cog):
         `<prefix>remind at <UNIX timestamp> <text>`
 
         `<prefix>reminders` shows and removes your reminders.
+        With manage server permission `<prefix>remind <@user> in 5 hours <text>` reminds someone else.
         """
         await fnc_rem.remind(ctx, args)
 
@@ -212,7 +213,7 @@ class General_Utility(commands.Cog):
 
 
 
-    @commands.group(name="reminders", aliases = ["reminder"], invoke_without_command=True)
+    @commands.group(name="reminders", aliases = ["reminder"], invoke_without_command=True, case_insensitive=True)
     @commands.guild_only()
     async def _reminders(self, ctx):
         """Show the reminders you have in this channel
@@ -265,7 +266,7 @@ class General_Utility(commands.Cog):
     async def _selfmute(self, ctx, *, args: str = ""):
         """Mutes you for given amount of time
 
-        i.e. `<prefix>selfmute 2 hours`
+        e.g. `<prefix>selfmute 2 hours`
         """
         await fnc_srv.selfmute(ctx, args)
 
@@ -290,7 +291,7 @@ class General_Utility(commands.Cog):
 
 
 
-    @commands.group(name="timezone", aliases = ["time","tz"], invoke_without_command=True)
+    @commands.group(name="timezone", aliases = ["time","tz"], invoke_without_command=True, case_insensitive=True)
     async def _timezone_by_location(self, ctx, *, args: str = ""):
         """Show time of given location
 
@@ -303,7 +304,7 @@ class General_Utility(commands.Cog):
 
 
 
-    @commands.group(name="weather", aliases = ["we","wth", "ww"], invoke_without_command=True)
+    @commands.group(name="weather", aliases = ["we","wth", "ww"], invoke_without_command=True, case_insensitive=True)
     async def _weather_by_location(self, ctx, *, args: str = ""):
         """Show weather of given location
 

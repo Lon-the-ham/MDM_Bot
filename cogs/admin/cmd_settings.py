@@ -53,7 +53,7 @@ class Administration_of_Settings(commands.Cog):
 
 
 
-    @commands.group(name="set", invoke_without_command=True)
+    @commands.group(name="set", invoke_without_command=True, case_insensitive=True)
     @commands.check(SERVER_OR_BOT_MASTER)
     async def _set(self, ctx):
         """🔒 tweak settings
@@ -454,7 +454,7 @@ class Administration_of_Settings(commands.Cog):
 
 
 
-    @_set.group(name="inactivityfilter", aliases = ["userfilter", "userinactivityfilter"], invoke_without_command=True, extras=FEATURE)
+    @_set.group(name="inactivityfilter", aliases = ["userfilter", "userinactivityfilter"], invoke_without_command=True, case_insensitive=True, extras=FEATURE)
     @commands.check(SERVER)
     async def _set_inactivityfilter(self, ctx, *, args: str = ""):
         """🔒 Enable/disable inactivity filter
@@ -469,6 +469,8 @@ class Administration_of_Settings(commands.Cog):
     @commands.check(SERVER)
     async def _set_inactivityfilter_days(self, ctx, *, args: str = ""):
         """🔒 Sets the amount of days people can be inactive without being put into inactivity/slumber channel (if the user inactivity filter is enabled)
+
+        `<prefix>set inactivityfilter days <number>` (at least 7)
         """
         await fnc_set.set_inactivity_days(ctx, args.split())
 
@@ -670,7 +672,7 @@ class Administration_of_Settings(commands.Cog):
 
 
 
-    @_set.group(name="rolecat", aliases = ["rolecategory"], invoke_without_command=True, extras=ROLES)
+    @_set.group(name="rolecat", aliases = ["rolecategory"], invoke_without_command=True, case_insensitive=True, extras=ROLES)
     @commands.check(SERVER)
     async def _set_rolecat(self, ctx, *, args: str = ""):
         """🔒 Set category for roles
@@ -703,7 +705,7 @@ class Administration_of_Settings(commands.Cog):
 
 
 
-    @_set.group(name="assignability", aliases = ["roleassignability"], invoke_without_command=True, extras=ROLES)
+    @_set.group(name="assignability", aliases = ["roleassignability"], invoke_without_command=True, case_insensitive=True, extras=ROLES)
     @commands.check(SERVER)
     async def _set_assignability(self, ctx, *, args: str = ""):
         """🔒 Set assignability of roles

@@ -3,11 +3,12 @@ import os
 import shutil
 import zipfile
 
-from cogs.utils.utl_discord  import DiscordUtils      as utl_d
-from cogs.utils.utl_general  import GeneralUtils      as utl_g
-from cogs.utils.utl_simple   import SimpleUtils       as utl_s
-from cogs.utils.prc_bootload import BootLoadFunctions as blf
+from cogs.utils.utl_discord   import DiscordUtils        as utl_d
+from cogs.utils.utl_general   import GeneralUtils        as utl_g
+from cogs.utils.utl_simple    import SimpleUtils         as utl_s
+from cogs.utils.prc_bootload  import BootLoadFunctions   as blf
 
+from cogs.admin.fnc_cloud     import CloudFunctions      as fnc_clo
 from cogs.admin.utl_admin     import AdministrationUtils as utl_a
 from cogs.admin.utl_backup    import BackupUtils         as utl_bu
 from cogs.admin.utl_activity  import ActivityUtils       as utl_act
@@ -335,10 +336,7 @@ class AdministrationFunctions():
             return
         try:
             await AdministrationFunctions.wait_for_cloud_upload(ctx.bot, reference_time)
-            report = await asyncio.to_thread(utl_bu.cloud_download, False)
-            if report.startswith("Loaded"):
-                blf.create_necessary_databases(ctx.bot) # tables missing in an upload of an older version
-                utl_m.artist_tags_changed() # (another fm.db: the genre tag index is rebuilt within a minute)
+            report = await fnc_clo.download(ctx.bot, False)
         except Exception as e:
             utl_s.debug(f"Error while loading scrobble data from cloud: {e}")
             report = f"Error while trying to sync with cloud data.```{e}```"

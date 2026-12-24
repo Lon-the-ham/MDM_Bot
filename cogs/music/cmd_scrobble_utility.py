@@ -9,6 +9,7 @@ from   cogs.music.fnc_scrobble_stats  import StatsFunctions          as fnc_st
 from   cogs.music.fnc_scrobble_user   import UserStatsFunctions      as fnc_us
 from   cogs.music.fnc_year_review     import YearReviewFunctions     as fnc_yr
 from   cogs.music.fnc_scrobble_info   import ScrobbleInfoFunctions   as fnc_si
+from   cogs.music.fnc_recommend       import RecommendFunctions      as fnc_rec
 from   cogs.music.fnc_scrobble_admin  import ScrobbleAdminFunctions  as fnc_sa
 
 # COG FOR THE SCROBBLE DATABASE (UPDATES, STATISTICS, WHO KNOWS, CROWNS, ALIASES)
@@ -165,7 +166,10 @@ class Music_Scrobbling(commands.Cog):
     @commands.guild_only()
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
     async def _firstartist(self, ctx, *, args: str = ""):
-        """List of users who scrobbled this artist the earliest"""
+        """List of users who scrobbled this artist the earliest
+
+        `<prefix>fwk <artist>` (without: your current artist)
+        """
         await fnc_wk.first_scrobblers(ctx, args, "artist")
 
 
@@ -233,7 +237,7 @@ class Music_Scrobbling(commands.Cog):
 
 
 
-    @commands.group(name='peek', aliases = ["crownpeek"], invoke_without_command=True)
+    @commands.group(name='peek', aliases = ["crownpeek"], invoke_without_command=True, case_insensitive=True)
     @commands.guild_only()
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
     async def _crownpeek(self, ctx, *, args: str = ""):
@@ -481,7 +485,7 @@ class Music_Scrobbling(commands.Cog):
 
 
 
-    @commands.group(name='streak', aliases = ["str"], invoke_without_command=True)
+    @commands.group(name='streak', aliases = ["str"], invoke_without_command=True, case_insensitive=True)
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
     async def _streak(self, ctx, *, args: str = ""):
         """Shows your current streak
@@ -523,6 +527,18 @@ class Music_Scrobbling(commands.Cog):
 
 
 
+    @commands.command(name='rec', aliases = ["recommend"])
+    @commands.check(utl_c.check_is_import_scrobbles_enabled)
+    async def _recommend(self, ctx, *, args: str = ""):
+        """Recommends albums you haven't scrobbled yet
+
+        Well rated RateYourMusic albums of your genres, e.g. `<prefix>rec g:black metal 90s new`, mention a user for theirs.
+        `<prefix>rec niche` for lesser known albums, `<prefix>rec curveball` for unusual genre combinations.
+        """
+        await fnc_rec.recommend(ctx, args.split())
+
+
+
     #########################################################################################################
     ##                                      database info and genres                                       ##
     #########################################################################################################
@@ -532,7 +548,10 @@ class Music_Scrobbling(commands.Cog):
     @commands.command(name='as', aliases = ["da", "dba", "databaseartist", "artistspelling", "spelling"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
     async def _databaseartist(self, ctx, *, args: str = ""):
-        """All ways an artist is spelled in your scrobbles"""
+        """All ways an artist is spelled in your scrobbles
+
+        `<prefix>as <artist>` (without: your current artist)
+        """
         await fnc_si.spellings(ctx, args.split(), "artist")
 
 
@@ -540,7 +559,10 @@ class Music_Scrobbling(commands.Cog):
     @commands.command(name='abs', aliases = ["dab", "dbab", "databasealbum", "albumspelling"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
     async def _databasealbum(self, ctx, *, args: str = ""):
-        """All ways an album is spelled in your scrobbles"""
+        """All ways an album is spelled in your scrobbles
+
+        `<prefix>abs <artist> - <album>` or just `<album>` (without: your current album)
+        """
         await fnc_si.spellings(ctx, args.split(), "album")
 
 
@@ -548,7 +570,10 @@ class Music_Scrobbling(commands.Cog):
     @commands.command(name='ts', aliases = ["dt", "dbt", "dat", "databasetrack", "trackspelling"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
     async def _databasetrack(self, ctx, *, args: str = ""):
-        """All ways a track is spelled in your scrobbles"""
+        """All ways a track is spelled in your scrobbles
+
+        `<prefix>ts <artist> - <track>` or just `<track>` (without: your current track)
+        """
         await fnc_si.spellings(ctx, args.split(), "track")
 
 
@@ -599,7 +624,10 @@ class Music_Scrobbling(commands.Cog):
     @commands.check(utl_c.check_is_main_server)
     @commands.check(MUSIC_SETTINGS)
     async def _crownunban(self, ctx, *, args: str = ""):
-        """🔒 Unban users from gaining crowns"""
+        """🔒 Unban users from gaining crowns
+
+        `<prefix>crownunban <users>` (mentions, IDs or last.fm names)
+        """
         await fnc_cr.set_ban(ctx, args.split(), "crown_banned", False)
 
 
@@ -624,6 +652,7 @@ class Music_Scrobbling(commands.Cog):
     async def _whoknowsban(self, ctx, *, args: str = ""):
         """🔒 Ban users from being displayed on who knows lists
 
+        `<prefix>wkban <users>` (mentions, IDs or last.fm names)
         Also removes their crowns, and they can't gain new ones. In global who knows they're shown as 'private user'.
         """
         await fnc_cr.set_ban(ctx, args.split(), "wk_banned", True)
@@ -635,7 +664,10 @@ class Music_Scrobbling(commands.Cog):
     @commands.check(utl_c.check_is_main_server)
     @commands.check(MUSIC_SETTINGS)
     async def _whoknowsunban(self, ctx, *, args: str = ""):
-        """🔒 Unban users from being displayed on who knows lists"""
+        """🔒 Unban users from being displayed on who knows lists
+
+        `<prefix>wkunban <users>` (mentions, IDs or last.fm names)
+        """
         await fnc_cr.set_ban(ctx, args.split(), "wk_banned", False)
 
 
@@ -647,6 +679,7 @@ class Music_Scrobbling(commands.Cog):
     async def _scrobbleban(self, ctx, *, args: str = ""):
         """🔒 Ban users from having their scrobbles saved in this bot's database
 
+        `<prefix>scban <users>` (mentions, IDs or last.fm names)
         Deletes their scrobbles and crowns (after confirmation). Their now playing commands still work.
         """
         await fnc_cr.set_ban(ctx, args.split(), "scrobble_banned", True)
@@ -658,7 +691,10 @@ class Music_Scrobbling(commands.Cog):
     @commands.check(utl_c.check_is_main_server)
     @commands.check(MUSIC_SETTINGS)
     async def _scrobbleunban(self, ctx, *, args: str = ""):
-        """🔒 Unban users from having their scrobbles saved in this bot's database"""
+        """🔒 Unban users from having their scrobbles saved in this bot's database
+
+        `<prefix>scunban <users>` (mentions, IDs or last.fm names)
+        """
         await fnc_cr.set_ban(ctx, args.split(), "scrobble_banned", False)
 
 
@@ -733,7 +769,10 @@ class Music_Scrobbling(commands.Cog):
     @commands.command(name='showalias', aliases = ["alias"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
     async def _show_alias(self, ctx, *, args: str = ""):
-        """Show artist name aliases/redirects of an artist"""
+        """Show artist name aliases/redirects of an artist
+
+        `<prefix>showalias <artist>`
+        """
         await fnc_sa.show_alias(ctx, args)
 
 

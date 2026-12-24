@@ -18,7 +18,7 @@ class Help(commands.Cog):
 
 
 
-    @commands.group(name='help', aliases = ['halp'], invoke_without_command=True)
+    @commands.group(name='help', aliases = ['halp'], invoke_without_command=True, case_insensitive=True)
     async def _help(self, ctx, *, args: str = ""):
         """shows command info
 

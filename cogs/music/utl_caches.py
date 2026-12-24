@@ -6,7 +6,7 @@ from cogs.music.utl_music      import MusicUtils as utl_m, INFO_CHANGES
 from cogs.music.utl_scrobbles  import MIN_VALID_TIME
 from cogs.utils.utl_general    import GeneralUtils as utl_g
 
-# GENRE CACHES (host setting 'genre caches', default off), built and kept up to date by the time loops (see fnc_maintenance.genre_caches):
+# GENRE CACHES (host setting 'genre caches', default off), built and kept up to date by the time loops (see fnc_music_maintenance.genre_caches):
 # - plays_month in fm.db: plays per user, artist and month, kept exact by triggers on scrobbles (every insert, delete and update),
 #   so totals and month/year graphs of an artist or genre don't read single scrobbles (costs up to ~80% more time per scrobble insert, about 0.5 ms on a slow disk)
 # - genre tag index in memory: cleaned tag -> keys of the artists with it, so finding a genre's artists doesn't scan and clean info_artists,

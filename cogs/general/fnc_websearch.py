@@ -1,7 +1,5 @@
-import asyncio
 import discord
 import os
-import requests
 
 from cogs.utils.utl_discord import DiscordUtils        as utl_d
 from cogs.utils.utl_general import GeneralUtils        as utl_g
@@ -37,12 +35,12 @@ class WebSearchFunctions():
         headers = utl_g.bot_headers(ctx.bot)
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        response = await asyncio.to_thread(requests.get, url, headers=headers, params=params, timeout=15)
+        response = await utl_g.api_get(url, headers, params)
         if token and response.status_code in [401, 403]:
             # invalid or expired token: the request also works without
             utl_s.debug(f"Request with token refused ({response.status_code}), retrying without token")
             headers.pop("Authorization")
-            response = await asyncio.to_thread(requests.get, url, headers=headers, params=params, timeout=15)
+            response = await utl_g.api_get(url, headers, params)
         if as_json:
             return response.json()
         return response
