@@ -337,6 +337,19 @@ class Administration_of_Settings(commands.Cog):
 
 
 
+    @_set.command(name="nsfw", aliases = ["nsfwpictures", "nsfwimages", "nsfwcovers"], extras=FEATURE)
+    @commands.check(SERVER)
+    async def _set_nsfw(self, ctx, *, args: str = ""):
+        """🔒 Set how album covers marked as NSFW are shown
+
+        `enable`: shown normally
+        `blur` (default): image charts and `<prefix>cover` behind a spoiler, a placeholder picture as thumbnail
+        `disable`: always the placeholder picture
+        """
+        await fnc_set.set_nsfw_mode(ctx, args.split())
+
+
+
     @_set.command(name="pingterest", aliases = ["pingterests", "pingableinterests"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_pingterest(self, ctx, *, args: str = ""):

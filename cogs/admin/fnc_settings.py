@@ -7,7 +7,7 @@ from cogs.admin.utl_inactivity import InactivityUtils     as utl_ia
 from cogs.admin.utl_moderation import ModerationUtils     as utl_mod
 from cogs.roles.utl_roles      import RoleUtils           as utl_r
 from cogs.utils.utl_checks     import ComCheckUtils       as utl_c
-from cogs.utils.utl_defaults   import DEFAULT_ACCESS_WALL, DEFAULT_PERMISSIONS, DEFAULT_WELCOME, DEFAULT_WELCOME_VERIFIED, FUNCTIONALITIES, NOTIFICATIONS, SPECIAL_CHANNELS, SPECIAL_ROLES
+from cogs.utils.utl_defaults   import DEFAULT_ACCESS_WALL, DEFAULT_PERMISSIONS, DEFAULT_WELCOME, DEFAULT_WELCOME_VERIFIED, FUNCTIONALITIES, NOTIFICATIONS, NSFW_MODES, SPECIAL_CHANNELS, SPECIAL_ROLES
 from cogs.utils.utl_discord    import DiscordUtils        as utl_d
 from cogs.utils.utl_general    import GeneralUtils        as utl_g
 from cogs.utils.utl_simple     import SimpleUtils         as utl_s
@@ -53,6 +53,16 @@ class SettingsFunctions():
         utl_g.set_functionality(ctx.guild.id, name, active=active)
         await ctx.send(f"{FUNCTIONALITIES[name][0]} turned {utl_s.on_off_from_bool(active)}!")
         return active
+
+
+
+    async def set_nsfw_mode(ctx, args: list[str]) -> None:
+        mode = NSFW_MODES.get(args[0].lower()) if args else None
+        if mode is None:
+            await ctx.send(f"Argument needs to be `enable`, `blur` or `disable`. Currently: `{utl_g.nsfw_mode(ctx.guild.id)}`")
+            return
+        utl_g.set_functionality(ctx.guild.id, "nsfw pictures", param_1=mode)
+        await ctx.send(f"NSFW pictures set to `{mode}`!")
 
 
 
@@ -472,6 +482,9 @@ class SettingsFunctions():
                 extra = f" (trigger: {param_1 or '⚠️ not set'}, action: `{action}`)"
             elif name == "turing test ban":
                 continue # shown as action of the turing test
+            elif name == "nsfw pictures":
+                lines.append(f"{display}: `{utl_g.nsfw_mode(server_id)}`")
+                continue
             lines.append(f"{display}: `{utl_s.on_off_from_bool(active)}`{extra}")
         return lines
 

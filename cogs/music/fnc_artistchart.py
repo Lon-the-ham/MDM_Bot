@@ -176,14 +176,14 @@ class ArtistChartFunctions():
 
             async def album_lookup(album: str):
                 async with limit:
-                    return await utl_ch.album_image(ctx, artist, album), await asyncio.to_thread(utl_m.is_nsfw, artist, album)
+                    return await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, artist, album, await utl_ch.album_image(ctx, artist, album))
 
             # the artist image and the covers are looked up in parallel
             # (the image via artist_image, not the one of find_target: the same saved image, but with spotify searched again when outdated)
             top_albums = albums[:ALBUM_SLOTS]
             image, *covers = await asyncio.gather(artist_lookup(), *(album_lookup(album) for album, _ in top_albums))
             items      = [([utl_m.addendum_filter(album, "album").strip() or album, f"{plays} plays"], cover) for (album, plays), (cover, _) in zip(top_albums, covers)]
-            nsfw       = any(album_nsfw for _, album_nsfw in covers)
+            spoiler    = any(album_spoiler for _, album_spoiler in covers)
             if not image and items:
                 image = items[0][1] # cover of the top album if there is no artist image
 
@@ -210,5 +210,5 @@ class ArtistChartFunctions():
                 await utl_d.safe_reply(ctx, f"Error while creating the chart image: {e}")
                 return
 
-        filename = ("SPOILER_" if nsfw else "") + f"{scope}_artist_album_chart.jpg"
+        filename = ("SPOILER_" if spoiler else "") + f"{scope}_artist_album_chart.jpg"
         await utl_d.safe_reply(ctx, file=discord.File(io.BytesIO(picture), filename=filename))

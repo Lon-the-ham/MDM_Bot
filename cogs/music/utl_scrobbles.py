@@ -7,6 +7,7 @@ import pytz
 from collections import Counter
 
 from cogs.music.utl_music   import MusicUtils          as utl_m, LastfmAccountError, LastfmKeyError, LastfmUnavailable
+from cogs.music.utl_nsfw    import NsfwUtils           as utl_ns, SUGGESTION_TABLE
 from cogs.utils.utl_discord import DiscordUtils        as utl_d
 from cogs.utils.utl_general import GeneralUtils        as utl_g
 from cogs.utils.utl_simple  import SimpleUtils         as utl_s
@@ -513,7 +514,8 @@ class ScrobbleUtils():
             return 0
 
         changed = 0
-        for table in ARTIST_TABLES:
+        suggestions = [SUGGESTION_TABLE] if utl_ns.has_table(conFm) else [] # (only exists once -nsfwcheck was used)
+        for table in ARTIST_TABLES + suggestions:
             albums  = table != "info_artists" # (the other tables have album_key and album_full)
             changes = []
             for row in curFm.execute(f"SELECT rowid, artist_key, artist_full{', album_key, album_full' if albums else ''} FROM {table}" + condition, keys or []).fetchall():
@@ -543,6 +545,8 @@ class ScrobbleUtils():
             for table in ["custom_images", "nsfw_releases"]:
                 curFm.execute(f"""DELETE FROM {table} WHERE EXISTS (SELECT 1 FROM {table} AS other WHERE other.artist_key = {table}.artist_key AND other.album_key = {table}.album_key
                                   AND (other.utc_timestamp > {table}.utc_timestamp OR (other.utc_timestamp = {table}.utc_timestamp AND other.rowid > {table}.rowid)))""")
+            if suggestions:
+                utl_ns.merge(curFm)
         conFm.commit()
         if changed:
             utl_m.artist_tags_changed()

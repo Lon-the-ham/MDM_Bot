@@ -250,6 +250,25 @@ class GeneralUtils():
 
 
 
+    def nsfw_mode(server_id: int) -> str:
+        """how the server shows covers marked as NSFW: 'enable', 'blur' (default, also in DMs) or 'disable'"""
+        if server_id is None or not GeneralUtils.is_moderated(server_id):
+            return "blur" # (a server whose moderation was turned off keeps its settings, but can't change them)
+        return GeneralUtils.get_functionality(server_id, "nsfw pictures")[1] or "blur"
+
+
+
+    def is_moderated(server_id: int) -> bool:
+        """whether moderation is enabled on the server (from the database, where no bot object is at hand)"""
+        try:
+            conB = sqlite3.connect('databases/botsettings.db')
+            return conB.cursor().execute("SELECT 1 FROM bot_settings WHERE name = ? AND value = ?", ("server id", str(server_id))).fetchone() is not None
+        except Exception as e:
+            utl_s.debug(f"Error while checking whether server {server_id} is moderated: {e}")
+            return False
+
+
+
     def set_functionality(server_id: int, name: str, active: bool = None, param_1: str = None, param_2: str = None) -> None:
         """changes the given values of a functionality (None: keep current/default value)"""
         current_active, current_param_1, current_param_2 = GeneralUtils.get_functionality(server_id, name)

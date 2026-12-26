@@ -6,6 +6,7 @@ import sqlite3
 import threading
 import time
 
+from cogs.music.utl_charts    import ChartUtils          as utl_ch
 from cogs.music.utl_crowns    import CROWN_MIN_PLAYS
 from cogs.music.utl_music     import MusicUtils          as utl_m
 from cogs.music.utl_music     import TAG_SEPARATOR
@@ -27,6 +28,7 @@ SUGGEST_SIMILARITY   = 0.85 # minimum Jaro-Winkler similarity of the name keys f
 SUGGEST_CANDIDATES   = 25   # most similar names checked for plays of the participants
 SUGGEST_WAIT_SEC     = 3    # the "no one listened" answer waits this long for the suggestion to send both at once (with millions of scrobbles about 1s, the first one after a restart longer: SuggestionKeys)
 SUGGEST_MAX_SEC      = 10   # a suggestion that took longer is dropped (it would come too late to be helpful)
+IMAGE_WAIT_SEC       = 5    # who knows waits this long for an artist image from spotify
 SUGGEST_TIMEOUT_SEC  = 60  # the ✅ of a suggestion can be clicked this long
 SUGGEST_EMOJI        = "✅"
 SUGGEST_KEYS_MAX_AGE = DAY # the keys in memory are read again from scratch after this long (keys of removed scrobbles stay until then)
@@ -463,6 +465,17 @@ class WhoKnowsFunctions():
 
 
 
+    async def thumbnail(target: dict, listeners: int) -> str:
+        """image of the target; for an artist without a saved one spotify is searched (at most IMAGE_WAIT_SEC, the result is saved), but not without listeners (e.g. misspelled names)"""
+        if target["type"] == "artist" and not target["image"] and listeners > 0:
+            try:
+                target["image"] = await asyncio.wait_for(utl_ch.artist_image(target["artist"]), IMAGE_WAIT_SEC)
+            except asyncio.TimeoutError:
+                utl_s.debug(f"Spotify image search of {target['artist']} took longer than {IMAGE_WAIT_SEC}s")
+        return utl_tg.thumbnail(target)
+
+
+
     async def whoknows(ctx, argument: str, wk_type: str, scope: str = "server", suggest: bool = True) -> None:
         """suggest: without listeners a possibly misspelled name gets a 'Did you mean' with the closest spelling the participants scrobbled"""
         search = None
@@ -522,8 +535,9 @@ class WhoKnowsFunctions():
                     footer += f"\n{note}"
             if footer.strip():
                 embed.set_footer(text=footer.strip()[:2048])
-            if utl_tg.thumbnail(target):
-                embed.set_thumbnail(url=utl_tg.thumbnail(target))
+            thumbnail = await WhoKnowsFunctions.thumbnail(target, listeners)
+            if thumbnail:
+                embed.set_thumbnail(url=thumbnail)
             if search is not None:
                 await asyncio.wait({search}, timeout=SUGGEST_WAIT_SEC) # (a quick search: answer and suggestion at once, otherwise the answer first)
         await ctx.send(embed=embed)
@@ -555,6 +569,7 @@ class WhoKnowsFunctions():
             note   = utl_tg.match_note(target)
             footer = utl_tg.matches_footer(kind, artists, stats, 2048 - len(note) - 1) or f"{kind} - {stats}"
             embed.set_footer(text=footer + (f"\n{note}" if note else ""))
-            if utl_tg.thumbnail(target):
-                embed.set_thumbnail(url=utl_tg.thumbnail(target))
+            thumbnail = await WhoKnowsFunctions.thumbnail(target, len(firsts))
+            if thumbnail:
+                embed.set_thumbnail(url=thumbnail)
         await ctx.send(embed=embed)

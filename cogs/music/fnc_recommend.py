@@ -210,14 +210,14 @@ class RecommendFunctions():
 
 
 
-    def pages(member, results: list[dict], data: dict, profile: dict, footer: str, familiar: list[tuple], unusual=None) -> list[discord.Embed]:
+    def pages(server, member, results: list[dict], data: dict, profile: dict, footer: str, familiar: list[tuple], unusual=None) -> list[discord.Embed]:
         sd, pages = utl_rec.rating_sd(), []
         for start in range(0, len(results), ALBUMS_PER_PAGE):
             shown = results[start:start + ALBUMS_PER_PAGE]
             text  = "\n\n".join(RecommendFunctions.entry(place, result, data, profile, familiar, sd, unusual(result["index"]) if unusual else None) for place, result in enumerate(shown, start + 1))
             embed = discord.Embed(title=utl_m.user_header(member, "album recommendations"), description=text[:4096], color=member.colour)
             cover = "" if utl_m.is_rym_placeholder(shown[0]["cover"]) else utl_rym.full_url(shown[0]["cover"])
-            cover = utl_m.thumbnail_cover(shown[0]["artist"], shown[0]["album"], cover) # (custom covers, none if marked as NSFW)
+            cover = utl_m.thumbnail_cover(server, shown[0]["artist"], shown[0]["album"], cover) # (custom covers, the NSFW picture if marked as NSFW)
             if cover:
                 embed.set_thumbnail(url=cover)
             embed.set_footer(text=footer)
@@ -279,7 +279,7 @@ class RecommendFunctions():
                 results, *more = await asyncio.to_thread(RecommendFunctions.fetch, member.id, lfm_name, options)
                 if not results:
                     raise ValueError("No fitting albums found with these options that haven't been scrobbled yet.")
-                pages = await asyncio.to_thread(RecommendFunctions.pages, member, results, *more)
+                pages = await asyncio.to_thread(RecommendFunctions.pages, ctx.guild, member, results, *more)
         except ValueError as e:
             await utl_d.safe_reply(ctx, str(e))
             return

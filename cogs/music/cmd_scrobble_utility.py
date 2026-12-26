@@ -20,11 +20,11 @@ MUSIC_SETTINGS = utl_c.check_mod_permission("music_settings")
 
 
 
-def MUSIC_DATA(ctx) -> bool:
-    """bot-wide music data overviews: bot masters anywhere, else music_settings permission on the main server"""
-    if utl_c.is_bot_master(ctx):
-        return True
-    return utl_c.check_is_main_server(ctx) and MUSIC_SETTINGS(ctx)
+def main_server_mods_or(allowed_anywhere):
+    """command check for bot-wide music data: music_settings permission on the main server, or anywhere if allowed_anywhere(ctx)"""
+    def predicate(ctx) -> bool:
+        return allowed_anywhere(ctx) or (utl_c.check_is_main_server(ctx) and MUSIC_SETTINGS(ctx))
+    return predicate
 
 
 
@@ -706,7 +706,7 @@ class Music_Scrobbling(commands.Cog):
 
 
     @commands.command(name='tagstats', aliases = ["musicinfostats"])
-    @commands.check(MUSIC_DATA)
+    @commands.check(main_server_mods_or(utl_c.is_bot_master))
     async def _tagstats(self, ctx):
         """🔒 Shows how much music info the bot has saved
 
@@ -722,7 +722,7 @@ class Music_Scrobbling(commands.Cog):
     async def _setnsfw(self, ctx, *, args: str = ""):
         """🔒 Mark album covers as NSFW
 
-        `<prefix>setnsfw <artist> - <album>` (several separated by semicolons), `<prefix>cover` then spoilers it.
+        `<prefix>setnsfw <artist> - <album>` (several separated by semicolons), `<prefix>set nsfw` changes how they are shown.
         """
         await fnc_sa.set_nsfw(ctx, args, True)
 
@@ -737,6 +737,18 @@ class Music_Scrobbling(commands.Cog):
         `<prefix>setsfw <artist> - <album>` (several separated by semicolons)
         """
         await fnc_sa.set_nsfw(ctx, args, False)
+
+
+
+    @commands.command(name='nsfwcheck', aliases = ["possiblensfw"])
+    @commands.check(main_server_mods_or(utl_c.is_host))
+    async def _nsfwcheck(self, ctx, *, args: str = ""):
+        """🔒 List of album covers that might be NSFW
+
+        Albums whose cover is blocked on RateYourMusic, most played first (the first time, collecting them can take a few minutes).
+        `<prefix>nsfwcheck mark <numbers>` marks them as NSFW, `<prefix>nsfwcheck dismiss <numbers>` removes them from the list.
+        """
+        await fnc_sa.nsfw_check(ctx, args.replace(",", " ").split())
 
 
 

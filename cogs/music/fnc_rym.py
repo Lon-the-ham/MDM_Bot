@@ -223,7 +223,7 @@ class RymFunctions():
         description += f"\n**Rating Avg.:** `{rating}` (rated by {count})"
 
         embed = discord.Embed(title="RateYourMusic Album Info", description=description[:4096], url=album_url, color=RYM_COLOUR)
-        cover = utl_m.thumbnail_cover(artist, album, cover) # covers marked as NSFW are left out (thumbnails can't be spoilered)
+        cover = utl_m.thumbnail_cover(ctx.guild, artist, album, cover) # (the NSFW picture for covers marked as NSFW)
         if cover:
             embed.set_thumbnail(url=utl_rym.full_url(cover))
         await ctx.send(embed=embed)

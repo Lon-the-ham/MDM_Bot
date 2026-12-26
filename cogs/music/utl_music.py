@@ -24,6 +24,8 @@ except ImportError:
 
 LFM_API_URL     = 'https://ws.audioscrobbler.com/2.0/'
 LFM_UNREACHABLE = "last.fm is currently not reachable" # (start of the user messages where last.fm itself is needed: now playing, scrobble updates)
+NSFW_FILE       = "other/resources/nsfw_placeholder.jpg"
+NSFW_IMAGE      = f"https://raw.githubusercontent.com/Lon-the-ham/MDM_Bot/main/{NSFW_FILE}" # (embeds need an address, not a file)
 LFM_KEY_ERRORS  = [4, 10, 26] # authentication failed, invalid API key, suspended API key: not retried, affect every user
 TAG_SEPARATOR   = " ‧ "
 
@@ -738,7 +740,7 @@ class MusicUtils():
             curFm = conFm.cursor()
             keys  = (MusicUtils.artist_key(artist), MusicUtils.album_key(album))
             for cover, updated in [("lfm_cover", "lfm_cover_updated"), ("spotify_cover", "spotify_cover_updated")]: # (column names only come from code)
-                found = curFm.execute(f"SELECT {cover}, {updated} FROM info_releases WHERE artist_key = ? AND album_key = ? AND {cover} IS NOT NULL AND {cover} != '' ORDER BY {updated} DESC", keys).fetchone()
+                found = curFm.execute(f"SELECT {cover}, {updated} FROM info_releases WHERE artist_key = ? AND album_key = ? AND {cover} != '' AND {cover} NOT LIKE ? ORDER BY {updated} DESC", keys + (f"%{LFM_DEFAULT_IMAGE}%",)).fetchone() # (last.fm's placeholder isn't a cover)
                 if found and (any_age or utl_s.force_integer(found[1]) > utl_s.utcnow() - MusicUtils.cover_max_age()):
                     return str(found[0])
             for (cover,) in curFm.execute("SELECT rym_cover FROM info_releases WHERE artist_key = ? AND album_key = ? AND rym_cover IS NOT NULL AND rym_cover != ''", keys).fetchall():
@@ -776,8 +778,8 @@ class MusicUtils():
 
 
 
-    def track_cover(artist: str, track: str) -> str:
-        """saved cover (any age) of the album the track was scrobbled with most often, empty string if none"""
+    def track_album(artist: str, track: str) -> str:
+        """album the track was scrobbled with most often, empty string if none"""
         try:
             conFm = MusicUtils.fm_connection()
             found = conFm.cursor().execute("SELECT album_full FROM scrobbles WHERE artist_key = ? AND track_key = ? AND album_key != '' GROUP BY album_key ORDER BY COUNT(*) DESC LIMIT 1",
@@ -785,7 +787,14 @@ class MusicUtils():
         except Exception as e:
             utl_s.debug(f"Error while fetching the album of a track from database: {e}")
             return ""
-        return MusicUtils.database_cover(artist, str(found[0]), True) if found and found[0] else ""
+        return str(found[0]) if found and found[0] else ""
+
+
+
+    def track_cover(artist: str, track: str) -> tuple[str, str]:
+        """(saved cover of any age, album) of the album the track was scrobbled with most often, empty strings if none"""
+        album = MusicUtils.track_album(artist, track)
+        return (MusicUtils.database_cover(artist, album, True) if album else ""), album
 
 
 
@@ -801,7 +810,7 @@ class MusicUtils():
 
 
     def custom_cover(artist: str, album: str) -> str:
-        """album cover set by mods (-setcover): it comes before every other cover (some bands' covers are never uploaded to last.fm), empty string if none"""
+        """album cover set by mods (-setimage): it comes before every other cover (some bands' covers are never uploaded to last.fm), empty string if none"""
         if not album:
             return ""
         try:
@@ -814,15 +823,28 @@ class MusicUtils():
 
 
 
-    def thumbnail_cover(artist: str, album: str, url: str) -> str:
-        """cover url for an embed thumbnail: the custom cover of the album if mods set one, otherwise the given one,
-        empty string for covers marked as NSFW (thumbnails can't be spoilered)"""
-        if not album:
-            return url or ""
-        url = MusicUtils.custom_cover(artist, album) or url
-        if not url:
-            return ""
-        return "" if MusicUtils.is_nsfw(artist, album) else url
+    def cover_mode(server, artist: str, album: str) -> str:
+        """how to show the cover of the album on the server (None in DMs): 'enable' unless it's marked as NSFW, else as set there ('enable', 'blur' or 'disable')"""
+        if not album or not MusicUtils.is_nsfw(artist, album):
+            return "enable"
+        return utl_g.nsfw_mode(server.id if server else None)
+
+
+
+    def thumbnail_cover(server, artist: str, album: str, url: str) -> str:
+        """cover url for an embed thumbnail: the NSFW picture for albums marked as NSFW unless the server enabled them (thumbnails can't be spoilered),
+        else the custom cover of the album if mods set one, otherwise the given one"""
+        if MusicUtils.cover_mode(server, artist, album) != "enable":
+            return NSFW_IMAGE
+        return MusicUtils.custom_cover(artist, album) or url or ""
+
+
+
+    def spoiler_cover(server, artist: str, album: str, url: str) -> tuple[str, bool]:
+        """(cover url, whether to spoiler it) for pictures that can be spoilered: covers marked as NSFW are shown, spoilered or replaced as set on the server
+        (replaced also if there is no cover)"""
+        mode = MusicUtils.cover_mode(server, artist, album)
+        return (NSFW_IMAGE, False) if mode == "disable" else (url, mode == "blur" and bool(url))
 
 
 

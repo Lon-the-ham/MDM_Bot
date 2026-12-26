@@ -8,7 +8,9 @@ from discord.ext import commands
 from cogs.music.utl_genre_data import GenreDataUtils as utl_gd
 from cogs.music.utl_genre_data import SOURCE_WORDS, MODE_WORDS
 from cogs.music.utl_genres     import DEFAULT_ENTITY_MODE
+from cogs.music.utl_metallum   import MetallumUtils  as utl_ma
 from cogs.music.utl_music      import MusicUtils     as utl_m
+from cogs.music.utl_music      import NSFW_FILE, NSFW_IMAGE
 from cogs.music.utl_music_info import MusicInfoUtils as utl_mi
 from cogs.music.utl_scrobbles  import ScrobbleUtils  as utl_sc
 from cogs.music.utl_targets    import TargetUtils    as utl_tg
@@ -181,7 +183,8 @@ class ChartUtils():
 
 
     def stored_artist_image(artist_key: str) -> tuple[str, bool]:
-        """(saved image or '', whether spotify should be searched): a custom image first (never searched), then spotify's, then last.fm's
+        """(saved image or '', whether spotify should be searched): a custom image first (never searched), then spotify's, then last.fm's,
+        then the photo of its Metal Archives band (not searched either)
         spotify is searched again once its last search (also one without result) is older than 'music cover days', as with the album covers"""
         conFm  = utl_m.fm_connection()
         curFm  = conFm.cursor()
@@ -192,6 +195,9 @@ class ChartUtils():
         if found is None:
             return "", True
         image = next((str(x) for x in found[:2] if x and not utl_m.is_placeholder_image(str(x))), "")
+        photo = "" if image else utl_ma.band_photo(artist_key)
+        if photo:
+            return photo, False
         return image, utl_s.force_integer(found[2]) < utl_s.utcnow() - utl_m.cover_max_age()
 
 
@@ -226,7 +232,7 @@ class ChartUtils():
             return lfm_image
         if not lookup: # (an old saved cover is better than none: as when last.fm can't be asked)
             return await asyncio.to_thread(utl_m.database_cover, artist, album, True)
-        cover, _ = await utl_tg.album_cover(ctx, artist, album, cooldown=False, database_checked=True)
+        cover, _, _ = await utl_tg.album_cover(ctx, artist, album, cooldown=False, database_checked=True)
         return cover
 
 
@@ -235,6 +241,9 @@ class ChartUtils():
         if not url or not url.startswith("http"):
             return None
         try:
+            if url == NSFW_IMAGE:
+                with open(NSFW_FILE, "rb") as file:
+                    return file.read()
             response = requests.get(url, headers=BROWSER_HEADERS, timeout=10)
             return response.content if response.status_code == 200 else None
         except Exception as e:

@@ -1,6 +1,7 @@
 import asyncio
 
 from cogs.music.utl_current_track import CurrentTrackUtils as utl_ct
+from cogs.music.utl_metallum      import MetallumUtils     as utl_ma
 from cogs.music.utl_music         import MusicUtils        as utl_m
 from cogs.music.utl_music_info    import MusicInfoUtils    as utl_mi
 from cogs.utils.utl_simple        import SimpleUtils       as utl_s
@@ -45,31 +46,33 @@ class TargetUtils():
 
 
     async def album_cover(ctx, artist: str, album: str, track: str = "", cooldown: bool = True, database_checked: bool = False):
-        """(cover url, last.fm tags) from the database or last.fm (album.getInfo, or track.getInfo without album), what last.fm sends is saved
+        """(cover url, last.fm tags, album the cover belongs to) from the database or last.fm (album.getInfo, or track.getInfo without album), what last.fm sends is saved
         cooldown False for bulk requests (e.g. charts): one cooldown per lookup would make them take minutes
         database_checked: the caller already found no recent saved cover (no second query)"""
         if album:
             cover = "" if database_checked else await asyncio.to_thread(utl_m.database_cover, artist, album)
             if cover:
-                return cover, []
+                return cover, [], album
             try:
-                return await utl_mi.lastfm_album(ctx, artist, album, cooldown=cooldown)
+                cover, tags = await utl_mi.lastfm_album(ctx, artist, album, cooldown=cooldown)
+                return cover or await asyncio.to_thread(utl_m.database_cover, artist, album, True), tags, album
             except Exception as e:
                 utl_s.debug(f"last.fm album.getInfo of {artist} - {album} failed, saved cover instead: {e}")
-                return await asyncio.to_thread(utl_m.database_cover, artist, album, True), []
+                return await asyncio.to_thread(utl_m.database_cover, artist, album, True), [], album
         if not track:
-            return "", []
+            return "", [], ""
         info  = await TargetUtils.lfm_info(ctx, "track.getInfo", {"artist": artist, "track": track}, cooldown)
         await asyncio.to_thread(utl_mi.save_lastfm_track_length, artist, track, info.get("track"))
         if not isinstance(info.get("track"), dict): # (last.fm failed or doesn't know it: the saved cover of its album)
-            return await asyncio.to_thread(utl_m.track_cover, artist, track), []
-        data  = info.get("track", {}).get("album", {}) if isinstance(info.get("track"), dict) else {}
+            cover, album = await asyncio.to_thread(utl_m.track_cover, artist, track)
+            return cover, [], album
+        data  = info["track"].get("album") or {}
         cover = utl_mi.lastfm_cover(data)
         album_name  = str(data.get('title') or data.get('name') or "")
         artist_name = str(data.get('artist') or artist) if isinstance(data.get('artist'), str) else artist
         if album_name: # (only the cover counts as tried: the album's tags aren't in the track info)
             await asyncio.to_thread(utl_mi.save_album_lookup, artist_name, album_name, {"lfm_cover": cover}, ["lfm_cover_updated"])
-        return cover, []
+        return cover, [], album_name or await asyncio.to_thread(utl_m.track_album, artist, track)
 
 
 
@@ -90,12 +93,12 @@ class TargetUtils():
 
 
     async def lookup(ctx, argument: str, wk_type: str, artist_from: list[list[str]] = None, fetch_tags: bool = True) -> dict:
-        """what to rank: {type, artist, artist_key, name, name_key, header, image, tags, artist_matches}
+        """what to rank: {type, artist, artist_key, name, name_key, header, image, tags, artist_matches, server}
         type is 'artist', 'album', 'track', 'album without artist' or 'track without artist'
         artist_from: groups of lfm names, an album/track given without artist is assigned to the artist these users scrobbled it most of
         (the next group is only used if the previous one has no matches), without it (or without matches) the type stays '... without artist'"""
         argument = argument.strip()
-        target   = {"type": wk_type, "artist": "", "artist_key": "", "name": "", "name_key": "", "image": "", "tags": [], "artist_matches": 0}
+        target   = {"type": wk_type, "artist": "", "artist_key": "", "name": "", "name_key": "", "image": "", "tags": [], "artist_matches": 0, "server": ctx.guild}
         resolved = None
         playing_album = "" # (album of the current track: its custom cover counts for a track too)
 
@@ -105,7 +108,8 @@ class TargetUtils():
             artist, name = data["artist"], (data["album"] if wk_type == "album" else data["song"])
             if wk_type != "artist" and not name:
                 raise ValueError(f"Could not find the {wk_type} you are listening to.")
-            target["image"] = data["cover"] if wk_type != "artist" else ""
+            if wk_type != "artist" and not utl_m.is_placeholder_image(data["cover"]):
+                target["image"] = data["cover"]
         elif wk_type == "artist":
             artist, name = argument, ""
         else:
@@ -140,29 +144,42 @@ class TargetUtils():
                     tags = await utl_mi.lastfm_artist(ctx, artist, artist_key, cooldown=True) or tags
                 except Exception as e:
                     utl_s.debug(f"last.fm artist.getInfo of {artist} failed: {e}")
+            image = image or await asyncio.to_thread(utl_ma.band_photo, artist_key)
             target.update({"image": image, "tags": tags, "header": utl_m.addendum_filter(artist, "artist").strip()})
 
         elif wk_type == "album":
             # a cover set by mods comes first (some bands' covers are never uploaded to last.fm), then the player's, then saved/last.fm
             custom = await asyncio.to_thread(utl_m.custom_cover, artist, name)
-            cover, tags = (custom or target["image"], []) if custom or target["image"] else await TargetUtils.album_cover(ctx, artist, name)
+            cover, tags = (custom or target["image"], []) if custom or target["image"] else (await TargetUtils.album_cover(ctx, artist, name))[:2]
             target.update({"image": cover, "tags": tags, "header": f"{utl_m.addendum_filter(artist, 'artist').strip()} - {utl_m.addendum_filter(name, 'album').strip()}"})
 
         else:
             info = await TargetUtils.lfm_info(ctx, "track.getInfo", {"artist": artist, "track": name})
             await asyncio.to_thread(utl_mi.save_lastfm_track_length, artist, name, info.get("track"))
+            album_data  = info['track'].get('album') if isinstance(info.get("track"), dict) else None
+            lfm_album   = str(album_data.get('title') or "") if isinstance(album_data, dict) else ""
+            image_album = playing_album # (album the image belongs to, for the NSFW check in thumbnail)
             if not target["image"]:
+                image_album = lfm_album
                 try:
                     target["image"] = str(info['track']['album']['image'][-1]['#text'])
                 except (KeyError, IndexError, TypeError):
                     pass
-            if not target["image"] and not isinstance(info.get("track"), dict): # (last.fm failed or doesn't know it: the saved cover of its album)
-                target["image"] = await asyncio.to_thread(utl_m.track_cover, artist, name)
-            album_data = info['track'].get('album') if isinstance(info.get("track"), dict) else None
-            album_name = playing_album or (str(album_data.get('title') or "") if isinstance(album_data, dict) else "")
+            album_name = playing_album or lfm_album
+            if utl_m.is_placeholder_image(target["image"]): # (none from last.fm: the saved cover of this album, else of the one it was scrobbled with most often)
+                target["image"] = await asyncio.to_thread(utl_m.database_cover, artist, album_name, True) if album_name else ""
+                image_album     = album_name
+                if not target["image"]:
+                    cover, album = await asyncio.to_thread(utl_m.track_cover, artist, name)
+                    if cover:
+                        target["image"], image_album = cover, album
             custom     = await asyncio.to_thread(utl_m.custom_cover, artist, album_name) if album_name else ""
-            target["image"] = custom or target["image"]
-            target.update({"tags": [tag.lower() for tag in utl_mi.lastfm_tag_names(info.get("track") or {}, "toptags")],
+            if custom:
+                target["image"], image_album = custom, album_name
+            if not image_album:
+                image_album = album_name or await asyncio.to_thread(utl_m.track_album, artist, name)
+            target.update({"image_album": image_album,
+                           "tags": [tag.lower() for tag in utl_mi.lastfm_tag_names(info.get("track") or {}, "toptags")],
                            "header": f"{utl_m.addendum_filter(artist, 'artist').strip()} - {utl_m.addendum_filter(name, 'track').strip()}"})
 
         if utl_m.is_placeholder_image(target["image"]):
@@ -223,10 +240,9 @@ class TargetUtils():
 
 
     def thumbnail(target: dict) -> str:
-        """image of the target for an embed thumbnail, empty for album covers marked as NSFW"""
-        if target["type"] == "album":
-            return utl_m.thumbnail_cover(target["artist"], target["name"], target["image"])
-        return target["image"]
+        """image of the target for an embed thumbnail, the NSFW picture for album covers (also those of tracks) marked as NSFW (depends on the server)"""
+        album = target["name"] if target["type"] == "album" else target.get("image_album", "")
+        return utl_m.thumbnail_cover(target.get("server"), target["artist"], album, target["image"])
 
 
 

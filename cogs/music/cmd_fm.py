@@ -101,6 +101,7 @@ class Music_NowPlaying(commands.Cog):
     async def _applemusic(self, ctx, *, args: str = ""):
         """NowPlaying for Apple Music
 
+        Cover and song link come from the iTunes search, if it finds the song.
         Use `<prefix>apx` to get your customisable tags and info to the track you're playing.
         """
         await fnc_np.now_playing(ctx, args.split(), "applemusic", True, False)

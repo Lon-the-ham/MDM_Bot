@@ -316,8 +316,8 @@ class UserStatsFunctions():
         async with ctx.typing():
             item = await asyncio.to_thread(UserStatsFunctions.nth_scrobble, lfm_name, index)
             artist, album, track, uts = [str(x or "") for x in item[:3]] + [utl_s.force_integer(item[3])]
-            cover, _ = await utl_tg.album_cover(ctx, artist, album, track)
-            cover = utl_m.thumbnail_cover(artist, album, cover)
+            cover, _, cover_album = await utl_tg.album_cover(ctx, artist, album, track)
+            cover = utl_m.thumbnail_cover(ctx.guild, artist, cover_album, cover)
 
         text = f"**{utl_t.clean_text_escape_markdown(track)}**\nby {utl_t.clean_text_escape_markdown(artist)}"
         if album.strip():
@@ -446,8 +446,8 @@ class UserStatsFunctions():
                 await UserStatsFunctions.no_scrobbles(ctx, member)
                 return
             artist, album, track, artist_count, album_count, track_count, start = result
-            cover, _ = await utl_tg.album_cover(ctx, artist, album, track)
-            cover = utl_m.thumbnail_cover(artist, album, cover)
+            cover, _, cover_album = await utl_tg.album_cover(ctx, artist, album, track)
+            cover = utl_m.thumbnail_cover(ctx.guild, artist, cover_album, cover)
 
         text = f"`Artist:` {UserStatsFunctions.name(artist)} - *{artist_count} play{'s' if artist_count != 1 else ''}*"
         if album_count > 1 and album:

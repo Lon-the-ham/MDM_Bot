@@ -5,6 +5,7 @@ import unicodedata
 
 from cogs.music.utl_music      import MusicUtils     as utl_m
 from cogs.music.utl_music_info import MusicInfoUtils as utl_mi, TRACK_LENGTH_COLUMNS, TRACK_LENGTH_MAX
+from cogs.music.utl_nsfw       import NsfwUtils      as utl_ns
 from cogs.music.utl_scrobbles  import ScrobbleUtils  as utl_sc
 
 # RATEYOURMUSIC DATABASE (plan: other/plans/rym_plan.md)
@@ -352,15 +353,15 @@ class RymUtils():
 
 
 
-    def save_releases(conFm, con, matched: dict, counts: dict) -> None:
-        """writes the values of the matched albums (all editions) and empties the wrong ones"""
-        curFm, last, done = conFm.cursor(), 0, set()
+    def save_releases(conFm, con, matched: dict, counts: dict) -> dict:
+        """writes the values of the matched albums (all editions) and empties the wrong ones, returns the albums whose cover RYM blocks: keys -> (artist, album)"""
+        curFm, last, done, blocked = conFm.cursor(), 0, set(), {}
         has_tracks = bool(RymUtils.table_columns(con, "tracks"))
         query      = f"SELECT rowid, artist_key, album_key, artist_full, album_full, {', '.join(RELEASE_COLUMNS)} FROM info_releases WHERE rowid > ? ORDER BY rowid LIMIT ?"
         while True:
             rows = curFm.execute(query, (last, MATCH_BATCH)).fetchall()
             if not rows:
-                return
+                return blocked
             last     = rows[-1][0]
             releases = RymUtils.rows_by_id(con, "releases", "rym_id", RELEASE_VALUES, {matched["albums"][row[1:3]] for row in rows if row[1:3] in matched["albums"]})
             for row in rows:
@@ -384,6 +385,8 @@ class RymUtils():
                     counts["new"] += 1
                 if page > known:
                     RymUtils.save_tracks(curFm, con, release["rym_id"], pair, (row[3] or "", row[4] or ""))
+                if release and utl_ns.is_blocked(release["cover"]):
+                    blocked[pair] = (row[3], row[4])
                 if release or wrong:
                     done.add(pair)
             conFm.commit()
@@ -421,7 +424,9 @@ class RymUtils():
             matched       = RymUtils.match(con, utl_sc.artist_alias_dict(), pairs, saved_albums, saved_artists, old_votes)
             counts        = {"albums": len(matched["albums"]), "artists": len(matched["artists"]), "left_out": matched["left_out"], "new": 0, "album_rows": 0, "artist_rows": 0, "emptied": 0}
             RymUtils.add_missing_rows(conFm, matched["albums"])
-            RymUtils.save_releases(conFm, con, matched, counts)
+            blocked = RymUtils.save_releases(conFm, con, matched, counts)
+            if blocked and utl_ns.has_table(conFm): # (only once -nsfwcheck was used)
+                utl_ns.add(conFm, blocked)
             if RymUtils.save_artists(conFm, con, matched, counts): # (the genre index only has the artists' tags)
                 utl_m.artist_tags_changed()
             return counts

@@ -37,8 +37,33 @@ class NowPlayingFunctions():
     #########################################################################################################
 
 
-    async def applemusic_cover(ctx, data: dict) -> str:
-        if not bs4_enabled or not await utl_d.cooldown_check(ctx, "applemusic", notify=False):
+    async def itunes_search(data: dict) -> tuple[str, str]:
+        """(cover url, Apple Music link of the song) from the iTunes search, only of the same artist and album (without album: same artist and song), '' if not found"""
+        def key(name) -> str:
+            name = str(name or "").lower().removesuffix(" - ep").removesuffix(" - single")
+            return utl_s.alphanum(name) or name.strip() # (names without letters and digits, e.g. '!!!')
+
+        try:
+            term     = ' '.join(s for s in [data["artist"], data["album"], data["song"]] if s)
+            response = await utl_m.web_get("https://itunes.apple.com/search", params={"term": term, "entity": "song", "limit": 25})
+            results  = [r for r in response.json()["results"] if key(r.get("artistName")) == key(data["artist"]) and r.get("artworkUrl100")]
+            songs    = [r for r in results if key(r.get("trackName")) == key(data["song"])]
+            if data["album"]:
+                results, songs = [[r for r in found if key(r.get("collectionName")) == key(data["album"])] for found in (results, songs)]
+                found = (songs or results)[:1]
+            else:
+                found = songs[:1]
+            if found:
+                return found[0]["artworkUrl100"].replace("/100x100bb", "/600x600bb"), str(found[0].get("trackViewUrl") or "") if songs else ""
+        except Exception as e:
+            utl_s.debug(f"Error while searching iTunes: {e}")
+        return "", ""
+
+
+
+    async def applemusic_page_cover(data: dict) -> str:
+        """cover from the search page of Apple Music"""
+        if not bs4_enabled:
             return ""
         try:
             term = ' '.join(''.join(c for c in s if c.isalnum() or c == " ") for s in [data["artist"], data["album"], data["song"]])
@@ -56,6 +81,15 @@ class NowPlayingFunctions():
         except Exception as e:
             utl_s.debug(f"Error while trying to fetch album cover from Apple Music: {e}")
         return ""
+
+
+
+    async def applemusic_cover(ctx, data: dict) -> tuple[str, str]:
+        """(cover url, link of the song) from the iTunes search, else the cover from Apple Music's search page"""
+        if not await utl_d.cooldown_check(ctx, "applemusic", notify=False):
+            return "", ""
+        cover, url = await NowPlayingFunctions.itunes_search(data)
+        return cover or await NowPlayingFunctions.applemusic_page_cover(data), url
 
 
 
@@ -296,6 +330,14 @@ class NowPlayingFunctions():
 
     async def build_embed(ctx, member, data: dict, show_tags: bool, custom: bool, called: list[str]):
         await utl_ct.save_length(data)
+        # album of the cover: the one the track was scrobbled with most often if the player doesn't send one (for saved, custom and NSFW covers)
+        artist      = utl_m.first_artist(data["artist"])
+        cover_album = data["album"] or (await asyncio.to_thread(utl_m.track_album, artist, data["song"]) if data["song"] else "")
+        if data["service"] == "applemusic":
+            cover, url    = await NowPlayingFunctions.applemusic_cover(ctx, data)
+            cover         = cover or await asyncio.to_thread(utl_m.database_cover, artist, cover_album, True)
+            data["cover"] = cover or data["cover"] or "https://i.imgur.com/4Ims0Ed.png"
+            data["url"]   = url or data["url"]
         description = f"[{utl_t.escape_link_text(data['song'])}]({data['url']})" if data["url"] and data["song"] else utl_t.clean_text_escape_markdown(data["song"] or "")
         description += f"\nby **{utl_t.clean_text_escape_markdown(data['artist'])}**" + (f" | {utl_t.clean_text_escape_markdown(data['album'])}" if data["album"] else "")
         embed = discord.Embed(description=description.strip()[:4096], color=data["colour"])
@@ -303,11 +345,9 @@ class NowPlayingFunctions():
 
         # cover: player image, or for last.fm without cover the database/default image
         cover = data["cover"]
-        if data["service"] == "applemusic":
-            cover = await NowPlayingFunctions.applemusic_cover(ctx, data) or cover or "https://i.imgur.com/4Ims0Ed.png"
         if data["service"] == "lastfm" and utl_m.is_placeholder_image(cover):
-            cover = utl_m.database_cover(data["artist"], data["album"]) or cover
-        cover = utl_m.thumbnail_cover(data["artist"], data["album"], cover)
+            cover = utl_m.database_cover(artist, data["album"]) or cover
+        cover = utl_m.thumbnail_cover(ctx.guild, artist, cover_album, cover)
         if cover:
             embed.set_thumbnail(url=cover)
 

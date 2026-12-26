@@ -1006,6 +1006,8 @@ aliases: `apple`, `am`, `itunes`
 
 NowPlaying for Apple Music
 
+Cover and song link come from the iTunes search, if it finds the song. Otherwise the cover comes from Apple Music's search page, the bot's saved covers (last.fm, Spotify, RateYourMusic) or your player, and the link opens the Apple Music search.
+
 Use [`-apx`](#%EF%B8%8F-apx) to get your customisable tags and info to the track you're playing.
 
 ### ▶️ apx
@@ -1493,6 +1495,20 @@ Shows scrobble/milestone
 
 Mention a user to see their scrobbles.
 
+### ▶️ nsfwcheck
+
+aliases: `possiblensfw`
+
+🔒 List of album covers that might be NSFW
+
+Albums whose cover is blocked on RateYourMusic (RYM), as suggestions for [`-setnsfw`](#%EF%B8%8F-setnsfw). RYM also blocks covers with e.g. blood or violence, so nothing is marked automatically. Only for moderators of the main server (`music_settings` permission) and the host, because the marks count for all servers.
+
+- `-nsfwcheck` lists the albums no one has decided on yet, most played first. The names link to the cover (or to the album on last.fm), the pictures themselves aren't shown.
+- `-nsfwcheck mark <numbers>` marks albums as NSFW, e.g. `-nsfwcheck mark 1 3 5`
+- `-nsfwcheck dismiss <numbers>` removes albums from the list for good
+
+An album keeps its number, also when others are marked or dismissed. The list is collected when the command is used for the first time, which can take a few minutes. After that, new RYM data adds the newly blocked covers. The plays are from the time an album was added to the list.
+
 ### ▶️ o
 
 aliases: `overview`
@@ -1662,7 +1678,7 @@ aliases: `marknsfw`
 
 🔒 Mark album covers as NSFW
 
-`-setnsfw <artist> - <album>` sets an album cover as Not Safe For Work, several pairs separated by semicolons. You can leave out special characters (especially hyphens, as they might confuse the parser). This makes [`-cover`](#%EF%B8%8F-cover) spoiler the image.
+`-setnsfw <artist> - <album>` sets an album cover as Not Safe For Work, several pairs separated by semicolons. You can leave out special characters (especially hyphens, as they might confuse the parser). The bot notes if no one has scrobbled the album (e.g. a misspelled name). [`-nsfwcheck`](#%EF%B8%8F-nsfwcheck) lists candidates. The marks count for all servers, how marked covers are shown is set per server with [`-set nsfw`](#%EF%B8%8F-set-nsfw): by default [`-cover`](#%EF%B8%8F-cover) and image charts spoiler them, and thumbnails (e.g. now playing, who knows) show a placeholder picture instead.
 
 ### ▶️ setsfw
 
@@ -1750,7 +1766,7 @@ aliases: `musicinfostats`
 
 🔒 Shows how much music info the bot has saved
 
-Counts the artists, albums and tracks in the scrobble database and in the info tables, and how many of them have tags, images (artists), covers (albums) and lengths (tracks) from last.fm, MusicBrainz, RateYourMusic, Spotify and custom images. Counting goes through all scrobbles, so it can take a while with a large database.
+Counts the artists, albums and tracks in the scrobble database and in the info tables, and how many of the scrobbled ones have tags, images (artists), covers (albums) and lengths (tracks) from last.fm, MusicBrainz, RateYourMusic, Spotify and custom images. Counting goes through all scrobbles, so it can take a while with a large database.
 
 Needs `music_settings` permission on the main server, or bot master permissions.
 
@@ -1812,6 +1828,8 @@ aliases: `w`, `whoknows`, `whoknowsartist`
 List of users with most scrobbles of an artist
 
 `-wk <artist>`, without argument uses the artist you are listening to. If no one listened to it, the bot suggests the closest spelling the server scrobbled.
+
+The picture is the custom image of the artist ([`-setimage`](#%EF%B8%8F-setimage)), else the one from Spotify, else the band photo from Metal Archives.
 
 The top listener with at least 30 plays gets the crown of this artist on this server. Crowns always go by the plays of all time, but you can add a [timeframe](#about-timeframes) or a calendar year like `2023` to count only those plays.
 
@@ -2109,7 +2127,7 @@ aliases: `co`, `cov`, `albumart`, `albumcover`
 
 Shows an album cover
 
-`-cover <artist> - <album>`, or just `-cover <album>` (the album of the artist with the most plays of it on this server), or without argument for the album you are listening to. Covers marked with [`-setnsfw`](#%EF%B8%8F-setnsfw) are spoilered.
+`-cover <artist> - <album>`, or just `-cover <album>` (the album of the artist with the most plays of it on this server), or without argument for the album you are listening to. Covers marked with [`-setnsfw`](#%EF%B8%8F-setnsfw) are spoilered (or as set with [`-set nsfw`](#%EF%B8%8F-set-nsfw)).
 
 ### ▶️ membertimeline
 
@@ -2454,7 +2472,7 @@ aliases: `moderate`
 |---|---|
 | channels | [`botspamchannel`](#%EF%B8%8F-set-botspamchannel), [`generalchannel`](#%EF%B8%8F-set-generalchannel), [`rolechannel`](#%EF%B8%8F-set-rolechannel), [`accesswallchannel`](#%EF%B8%8F-set-accesswallchannel), [`accesswallrolechannel`](#%EF%B8%8F-set-accesswallrolechannel), [`turingchannel`](#%EF%B8%8F-set-turingchannel), [`inactivitychannel`](#%EF%B8%8F-set-inactivitychannel), [`genretagchannel`](#%EF%B8%8F-set-genretagchannel) |
 | special roles | [`accesswallrole`](#%EF%B8%8F-set-accesswallrole), [`botdisplayrole`](#%EF%B8%8F-set-botdisplayrole), [`communityrole`](#%EF%B8%8F-set-communityrole), [`inactivityrole`](#%EF%B8%8F-set-inactivityrole), [`timeoutrole`](#%EF%B8%8F-set-timeoutrole), [`verifiedrole`](#%EF%B8%8F-set-verifiedrole), [`modrole`](#%EF%B8%8F-set-modrole) |
-| feature on/off switches | [`accesswall`](#%EF%B8%8F-set-accesswall), [`accesswallroles`](#%EF%B8%8F-set-accesswallroles), [`autorole`](#%EF%B8%8F-set-autorole), [`botroleswitch`](#%EF%B8%8F-set-botroleswitch), [`customresponse`](#%EF%B8%8F-set-customresponse), [`genretagreminder`](#%EF%B8%8F-set-genretagreminder), [`inactivityfilter`](#%EF%B8%8F-set-inactivityfilter), [`memo`](#%EF%B8%8F-set-memo), [`pingterest`](#%EF%B8%8F-set-pingterest), [`reactionroles`](#%EF%B8%8F-set-reactionroles), [`reminders`](#%EF%B8%8F-set-reminders), [`suppressbotspam`](#%EF%B8%8F-set-suppressbotspam), [`timeout`](#%EF%B8%8F-set-timeout), [`turingtest`](#%EF%B8%8F-set-turingtest), [`turingaction`](#%EF%B8%8F-set-turingaction), [`turingbanmsg`](#%EF%B8%8F-set-turingbanmsg), [`turingmsg`](#%EF%B8%8F-set-turingmsg), [`welcome`](#%EF%B8%8F-set-welcome) |
+| feature on/off switches | [`accesswall`](#%EF%B8%8F-set-accesswall), [`accesswallroles`](#%EF%B8%8F-set-accesswallroles), [`autorole`](#%EF%B8%8F-set-autorole), [`botroleswitch`](#%EF%B8%8F-set-botroleswitch), [`customresponse`](#%EF%B8%8F-set-customresponse), [`genretagreminder`](#%EF%B8%8F-set-genretagreminder), [`inactivityfilter`](#%EF%B8%8F-set-inactivityfilter), [`memo`](#%EF%B8%8F-set-memo), [`nsfw`](#%EF%B8%8F-set-nsfw), [`pingterest`](#%EF%B8%8F-set-pingterest), [`reactionroles`](#%EF%B8%8F-set-reactionroles), [`reminders`](#%EF%B8%8F-set-reminders), [`suppressbotspam`](#%EF%B8%8F-set-suppressbotspam), [`timeout`](#%EF%B8%8F-set-timeout), [`turingtest`](#%EF%B8%8F-set-turingtest), [`turingaction`](#%EF%B8%8F-set-turingaction), [`turingbanmsg`](#%EF%B8%8F-set-turingbanmsg), [`turingmsg`](#%EF%B8%8F-set-turingmsg), [`welcome`](#%EF%B8%8F-set-welcome) |
 | notification on/off switches | [`penaltynotifier`](#%EF%B8%8F-set-penaltynotifier), [`detailederrorreporting`](#%EF%B8%8F-set-detailederrorreporting), [`channelnotification`](#%EF%B8%8F-set-channelnotification), [`threadnotification`](#%EF%B8%8F-set-threadnotification), [`rolenotification`](#%EF%B8%8F-set-rolenotification), [`assignnotification`](#%EF%B8%8F-set-assignnotification), [`vcnotification`](#%EF%B8%8F-set-vcnotification), [`joinleavenotification`](#%EF%B8%8F-set-joinleavenotification), [`editnotification`](#%EF%B8%8F-set-editnotification), [`usernamenotification`](#%EF%B8%8F-set-usernamenotification), [`eventnotification`](#%EF%B8%8F-set-eventnotification), [`invitenotification`](#%EF%B8%8F-set-invitenotification), [`modsmodsmodsnotification`](#%EF%B8%8F-set-modsmodsmodsnotification) |
 | text customisation | [`welcometext`](#%EF%B8%8F-set-welcometext), [`accesswalltext`](#%EF%B8%8F-set-accesswalltext), [`turingbantext`](#%EF%B8%8F-set-turingbantext) |
 | roles and reaction roles | [`rolecat`](#%EF%B8%8F-set-rolecat), [`rolemoji`](#%EF%B8%8F-set-rolemoji), [`assignability`](#%EF%B8%8F-set-assignability), [`reactrolecat`](#%EF%B8%8F-set-reactrolecat), [`reactroleorder`](#%EF%B8%8F-set-reactroleorder), [`reactrolesorting`](#%EF%B8%8F-set-reactrolesorting), [`reactroletype`](#%EF%B8%8F-set-reactroletype), [`accesswallcat`](#%EF%B8%8F-set-accesswallcat), [`reactroleembed`](#%EF%B8%8F-set-reactroleembed) |
@@ -2757,6 +2775,20 @@ aliases: `moderatorrole`, `tierrole`, `modtier`
 aliases: `modsmodsmods`
 
 🔒 Enable/disable notifications for when users write 'mods mods mods'
+
+### ▶️ set nsfw
+
+aliases: `nsfwpictures`, `nsfwimages`, `nsfwcovers`
+
+🔒 Set how album covers marked as NSFW are shown
+
+`-set nsfw enable`, `blur` (default) or `disable`, without argument shows the current setting. In DMs and on servers without moderation it's always `blur`. Covers are marked with [`-setnsfw`](#%EF%B8%8F-setnsfw).
+
+| Setting | Image charts and [`-cover`](#%EF%B8%8F-cover) | Thumbnails (e.g. now playing, who knows) |
+|---|---|---|
+| `enable` | shown normally | shown normally |
+| `blur` | behind a spoiler | placeholder picture (thumbnails can't be blurred) |
+| `disable` | placeholder picture | placeholder picture |
 
 ### ▶️ set penaltynotifier
 
@@ -3079,7 +3111,7 @@ aliases: `hostset`
 | `rym min votes` | number of RateYourMusic ratings an album needs to be recommended by [`-rec`](#%EF%B8%8F-rec) (default: 25) |
 | `rym rating sd` | assumed standard deviation of an album's single ratings, from 0.3 to 2.0 (default: 0.8): the higher, the more [`-rec`](#%EF%B8%8F-rec) distrusts albums with few ratings |
 | `metallum scraping` | `on` or `off`, see [`-ma`](#%EF%B8%8F-metal) |
-| `metallum data` | `on` or `off`: the saved Metal Archives genre tags in the genre features and now playing, no requests (default: on) |
+| `metallum data` | `on` or `off`: the saved Metal Archives genre tags in the genre features and now playing, and the band photos as artist images, no requests (default: on) |
 | `metallum import` | the path of a Metal Archives CSV dump on the bot's machine (its zip file or the folder with `metal_bands.csv` and `all_bands_discography.csv`): imports the bands and releases, then matches the scrobbled artists (by their MusicBrainz link, else by name if they already have a metal tag; several bands of that name: by country) |
 | `metallum match` | only matches the scrobbled artists again (also done daily) |
 | `scrobbling` | `on` or `off` |

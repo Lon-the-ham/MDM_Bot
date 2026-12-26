@@ -116,7 +116,7 @@ class ChartFunctions():
 
 
     async def entry_item(ctx, entry: tuple, args: dict, charttype: str, lfm_names: list[str], from_api: bool, limit: asyncio.Semaphore):
-        """(caption, image url or '', corner label, nsfw) of one chart entry (artist, album or '', plays, last.fm image)
+        """(caption, image url or '', corner label, spoiler) of one chart entry (artist, album or '', plays, last.fm image)
         limit: how many lookups run at the same time (the last.fm and spotify lookups of a chart run in parallel)"""
         artist, album, plays, lfm_image = entry
         async with limit:
@@ -133,9 +133,8 @@ class ChartFunctions():
                 # with 'skip' and last.fm data: no extra last.fm request if the top albums list already had no cover
                 caption = f"{artist_shown}\n{utl_m.addendum_filter(album, 'album').strip()}"
                 image   = await utl_ch.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
-            # (no NSFW check for entries that 'skip' leaves out)
-            nsfw = bool(album and image) and await asyncio.to_thread(utl_m.is_nsfw, artist, album)
-            return caption, image, label, nsfw
+            image, spoiler = await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, artist, album, image)
+            return caption, image, label, spoiler
 
 
 
@@ -312,17 +311,17 @@ class ChartFunctions():
 
             # lookups in parallel, in rounds of as many entries as places are still free
             # (with 'skip' the later candidates are only looked up if earlier ones had no image)
-            items, nsfw, skipped, position = [], False, 0, 0
+            items, spoiler, skipped, position = [], False, 0, 0
             limit = asyncio.Semaphore(LOOKUP_PARALLEL)
             while len(items) < args["top"] and position < len(entries):
                 batch     = entries[position:position + args["top"] - len(items)]
                 position += len(batch)
                 results   = await asyncio.gather(*(ChartFunctions.entry_item(ctx, entry, args, charttype, lfm_names, from_api, limit) for entry in batch))
-                for caption, image, label, entry_nsfw in results:
+                for caption, image, label, entry_spoiler in results:
                     if args["skip"] and not image:
                         skipped += 1
                         continue
-                    nsfw = nsfw or entry_nsfw
+                    spoiler = spoiler or entry_spoiler
                     items.append((caption, image, label))
             if not items:
                 await utl_d.safe_reply(ctx, "No entries with an image found in this timeframe. :(")
@@ -341,6 +340,6 @@ class ChartFunctions():
             timestring = "`all time`" if args["timecut"] < MIN_VALID_TIME else f"<t:{args['timecut']}:R> **up to now**"
         source   = "`[from last.fm api]`" if from_api else "`[from local database]`"
         kind     = "artist" if charttype == "artists" else "album"
-        filename = ("SPOILER_" if nsfw else "") + "chart.jpg"
+        filename = ("SPOILER_" if spoiler else "") + "chart.jpg"
         extra    = f" `[{skipped} without image skipped]`" if skipped else ""
         await utl_d.safe_reply(ctx, f"**{discord.utils.escape_markdown(name)}'s top {len(items)} {kind} chart from** {timestring} {source}{extra}", file=discord.File(io.BytesIO(picture), filename=filename))

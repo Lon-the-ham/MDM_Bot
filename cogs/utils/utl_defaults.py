@@ -15,6 +15,7 @@ FUNCTIONALITIES = {
     "custom responses":                 ("Custom response functionality",   False),
     "genre tag reminder":               ("Genre tag reminder",              False), # param_2: channel ids separated by ;;
     "inactivity filter":                ("Inactivity filter",               False), # param_1: days, param_2: start of counting (UNIX timestamp)
+    "nsfw pictures":                    ("NSFW pictures",                   True),  # param_1: value of NSFW_MODES (always active)
     "pingable interests functionality": ("Pingable interests functionality", True),
     "reaction roles":                   ("Reaction role system",            False), # param_1: sorting
     "reminder functionality":           ("Custom reminder functionality",   True),
@@ -25,6 +26,9 @@ FUNCTIONALITIES = {
     "turing test ban":                  ("Turing test bans (instead of kicks)", False),
     "welcome message":                  ("Welcome message",                 False), # param_1: text without access wall, param_2: text with access wall
 }
+
+# album covers marked as NSFW: shown normally, behind a spoiler (default) or replaced by the NSFW picture (thumbnails can't be spoilered: replaced for blur too)
+NSFW_MODES = {"enable": "enable", "enabled": "enable", "on": "enable", "blur": "blur", "blurred": "blur", "spoiler": "blur", "disable": "disable", "disabled": "disable", "off": "disable"}
 
 # texts used if a server has none of its own (parsed like those, see custom_text_parse)
 DEFAULT_WELCOME          = "Welcome @user! emoji:yay"

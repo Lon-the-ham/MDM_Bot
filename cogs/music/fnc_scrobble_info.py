@@ -5,7 +5,7 @@ from cogs.music.utl_charts     import ChartUtils          as utl_ch
 from cogs.music.utl_genre_data import GenreDataUtils      as utl_gd
 from cogs.music.utl_genres     import GenreUtils          as utl_ge
 from cogs.music.utl_music      import MusicUtils          as utl_m
-from cogs.music.utl_music      import TAG_SEPARATOR, LFM_UNREACHABLE, LastfmKeyError, LastfmUnavailable
+from cogs.music.utl_music      import NSFW_IMAGE, TAG_SEPARATOR, LFM_UNREACHABLE, LastfmKeyError, LastfmUnavailable
 from cogs.music.utl_music_info import MusicInfoUtils      as utl_mi
 from cogs.music.utl_scrobbles  import ScrobbleUtils       as utl_sc
 from cogs.music.utl_targets    import TargetUtils         as utl_tg
@@ -108,12 +108,12 @@ class ScrobbleInfoFunctions():
         if "without artist" in target["type"]:
             await ctx.send(f"Could not find this album in the scrobbles {'of this server' if ctx.guild else 'of this bot'}. Please specify the album as `<artist> - <album>`.")
             return
-        if not target["image"]:
+        image, spoiler = await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, target["artist"], target["name"], target["image"])
+        if not image:
             await ctx.send(f"`was unable to find an album cover (on last.fm or saved in the bot)` {utl_g.emoji('disappointed')}")
             return
-        nsfw = await asyncio.to_thread(utl_m.is_nsfw, target["artist"], target["name"])
-        await ctx.send(f"||{target['image']}||" if nsfw else target["image"])
-        extra = "\n`(cover is marked as NSFW)`" if nsfw else ""
+        await ctx.send(f"||{image}||" if spoiler else image)
+        extra = "\n`(cover is marked as NSFW)`" if spoiler or image == NSFW_IMAGE else ""
         await ctx.send(embed=discord.Embed(description=f"{utl_t.clean_text_escape_markdown(target['artist'])} - {utl_t.clean_text_escape_markdown(target['name'])}{extra}", color=INFO_COLOUR))
 
 

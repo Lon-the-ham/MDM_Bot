@@ -17,7 +17,7 @@ from cogs.utils.utl_trans   import TransformationUtils as utl_t
 # the MA bands and releases in their own database (metallum.db, not backed up: it can be imported again), filled from a CSV dump (host command
 # '-hostsetting metallum import <path>') and later from the pages -ma scrapes; the scrobbled artists are matched to MA bands and get the genre tags
 # (info_artists.ma_tags, the tag source 'metallum') and the release types of their albums (info_releases.ma_release_type, ma_year) copied into fm.db,
-# so the commands never read metallum.db themselves
+# so the commands don't read metallum.db themselves (except for -ma and the band photos)
 # matching: the MA link of the artist's MusicBrainz page, else the name if the artist already has a metal tag of another source
 # (one MA band of that name, or exactly one of them from the artist's country), else none; manual matches stay
 
@@ -592,6 +592,24 @@ class MetallumUtils():
             utl_s.debug(f"Error while reading the Metal Archives tags of {artist}: {e}")
             return []
         return list(dict.fromkeys(tag for (text,) in rows for tag in utl_m.split_tags(text)))
+
+
+
+    def band_photo(artist_key: str) -> str:
+        """photo of the MA band the artist is matched to, '' without or if the host setting 'metallum data' is off"""
+        if not os.path.isfile(MA_DB) or not MetallumUtils.data_enabled():
+            return ""
+        try:
+            found = utl_m.fm_connection().execute("SELECT ma_id FROM info_artists WHERE artist_key = ? AND ma_id > 0", (artist_key,)).fetchone()
+            if found is None:
+                return ""
+            con   = MetallumUtils.connection()
+            photo = con.execute("SELECT photo_url FROM ma_bands WHERE ma_id = ? AND photo_url LIKE '%metal-archives.com/%' ORDER BY source = 'page' DESC LIMIT 1", found).fetchone() # (not -ma's default picture)
+            con.close()
+        except sqlite3.Error as e:
+            utl_s.debug(f"Error while reading the Metal Archives photo of {artist_key}: {e}")
+            return ""
+        return photo[0] if photo else ""
 
 
 

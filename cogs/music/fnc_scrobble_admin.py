@@ -1,18 +1,27 @@
 import asyncio
 
-from cogs.music.utl_crowns    import CrownUtils          as utl_cr
-from cogs.music.utl_music     import MusicUtils          as utl_m
-from cogs.music.utl_scrobbles import ScrobbleUtils       as utl_sc
-from cogs.utils.utl_discord   import DiscordUtils        as utl_d
-from cogs.utils.utl_general   import GeneralUtils        as utl_g
-from cogs.utils.utl_simple    import SimpleUtils         as utl_s
-from cogs.utils.utl_trans     import TransformationUtils as utl_t
+from cogs.music.utl_crowns        import CrownUtils          as utl_cr
+from cogs.music.utl_current_track import CurrentTrackUtils   as utl_ct
+from cogs.music.utl_music         import MusicUtils          as utl_m
+from cogs.music.utl_nsfw          import NsfwUtils           as utl_ns
+from cogs.music.utl_scrobbles     import ScrobbleUtils       as utl_sc
+from cogs.utils.utl_discord       import DiscordUtils        as utl_d
+from cogs.utils.utl_general       import GeneralUtils        as utl_g
+from cogs.utils.utl_simple        import SimpleUtils         as utl_s
+from cogs.utils.utl_trans         import TransformationUtils as utl_t
 
 # BOT-WIDE MUSIC DATA MANAGEMENT: NSFW covers, artist aliases (name redirects) and custom artist/album images
 # all of it lives in databases/music/fm.db and applies to every server
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 IMPORT_MAX_LINES = 10000
+
+# -nsfwcheck (10 albums need to fit into the 4,096 characters of a page)
+NSFW_COLOUR      = 0x880000
+NSFW_PAGE_LENGTH = 10
+NSFW_NAME_LENGTH = 60
+NSFW_LINK_LENGTH = 220
+NSFW_BUILD_LOCK  = asyncio.Lock() # (the table is only built once)
 
 # tag stats (-tagstats): per info table the saved data (field -> service -> SQL condition 'has it'), services without such a column are left out
 def has_text(*columns: str) -> str:
@@ -56,7 +65,7 @@ class ScrobbleAdminFunctions():
 
     def info_stats() -> dict:
         """kind ('artists', 'albums', 'tracks') -> {'scrobbled': distinct ones in the scrobbles, 'without info': of those without info row (None for tracks),
-        'info': info entries, 'fields': {field ('tags', 'image', 'cover', 'length'): {service: number with it}}, 'tried': scrobbled ones already looked up (see info_tried)}: one entry per key (album editions and
+        'info': info entries, 'fields': {field ('tags', 'image', 'cover', 'length'): {service: number of scrobbled ones with it}}, 'tried': scrobbled ones already looked up (see info_tried)}: one entry per key (album editions and
         ambiguous artists merged), tracks per artist and track name (album rows of info_tracks without track left out), 'any' also with the custom images"""
         conFm  = utl_m.fm_connection() # (a new connection: the temp tables below are only on it)
         result = {}
@@ -75,19 +84,22 @@ class ScrobbleAdminFunctions():
                 scrobbled = f"SELECT DISTINCT {key_list} FROM stat_scrobbled WHERE {filled}"
                 count     = conFm.execute(f"SELECT COUNT(*) FROM ({scrobbled})").fetchone()[0]
                 without   = None if kind == "tracks" else conFm.execute(f"SELECT COUNT(*) FROM ({scrobbled} EXCEPT SELECT {key_list} FROM stat_info)").fetchone()[0]
-                row       = conFm.execute(f"SELECT COUNT(*), {', '.join(f'SUM(c{i})' for i in range(len(pairs)))} FROM stat_info").fetchone()
+                info      = conFm.execute("SELECT COUNT(*) FROM stat_info").fetchone()[0]
+                # the numbers per service only count scrobbled ones (album lookups also save the tracks nobody played)
+                conFm.execute(f"DELETE FROM stat_info WHERE ({key_list}) NOT IN ({scrobbled})")
+                row       = conFm.execute(f"SELECT {', '.join(f'SUM(c{i})' for i in range(len(pairs)))} FROM stat_info").fetchone()
                 fields    = {field: {} for field in INFO_STAT_COLUMNS[kind]}
                 for i, (field, service, _) in enumerate(pairs):
-                    fields[field][service] = row[1 + i] or 0
+                    fields[field][service] = row[i] or 0
                 # any source (custom images also of entries without info row)
                 for field in INFO_STAT_COLUMNS[kind]:
                     query = f"SELECT {key_list} FROM stat_info WHERE any_{field}"
                     if field in INFO_STAT_CUSTOM:
-                        custom = f"SELECT DISTINCT {key_list} FROM custom_images WHERE {filled} AND {INFO_STAT_CUSTOM[field]}"
+                        custom = f"SELECT DISTINCT {key_list} FROM custom_images WHERE {filled} AND {INFO_STAT_CUSTOM[field]} AND ({key_list}) IN ({scrobbled})"
                         fields[field]["custom"] = conFm.execute(f"SELECT COUNT(*) FROM ({custom})").fetchone()[0]
                         query += f" UNION {custom}"
                     fields[field]["any"] = conFm.execute(f"SELECT COUNT(*) FROM ({query})").fetchone()[0]
-                result[kind] = {"scrobbled": count or 0, "without info": without, "info": row[0] or 0, "fields": fields, "tried": ScrobbleAdminFunctions.info_tried(conFm, kind, scrobbled)}
+                result[kind] = {"scrobbled": count or 0, "without info": without, "info": info, "fields": fields, "tried": ScrobbleAdminFunctions.info_tried(conFm, kind, scrobbled)}
         finally:
             conFm.close()
         return result
@@ -101,7 +113,7 @@ class ScrobbleAdminFunctions():
             looked_up = f"""SELECT DISTINCT artist_key, track_key FROM stat_scrobbled WHERE artist_key != '' AND track_key != ''
                             AND (artist_key, album_key) IN (SELECT artist_key, album_key FROM info_tracks WHERE track_key = '')
                             UNION SELECT artist_key, track_key FROM info_tracks WHERE artist_key != '' AND track_key != ''"""
-            return conFm.execute(f"SELECT COUNT(*) FROM ({scrobbled} INTERSECT {looked_up})").fetchone()[0]
+            return conFm.execute(f"SELECT COUNT(*) FROM ({scrobbled} INTERSECT SELECT * FROM ({looked_up}))").fetchone()[0] # (own subquery: INTERSECT and UNION are done from left to right)
         table, keys = INFO_STAT_TABLES[kind]
         columns     = [str(column[1]) for column in conFm.execute(f"PRAGMA table_info({table})").fetchall() if "tags" in str(column[1]) and str(column[1]).endswith("_updated")]
         if not columns:
@@ -166,11 +178,20 @@ class ScrobbleAdminFunctions():
 
 
 
+    def is_scrobbled(artist: str, album: str) -> bool:
+        curFm = utl_m.fm_connection().cursor()
+        return curFm.execute("SELECT 1 FROM scrobbles WHERE artist_key = ? AND album_key = ? LIMIT 1", (utl_m.artist_key(artist), utl_m.album_key(album))).fetchone() is not None
+
+
+
     async def set_nsfw(ctx, text: str, nsfw: bool) -> None:
         """marks (or unmarks) semicolon-separated 'artist - album' pairs"""
-        emoji = utl_g.emoji("nsfw" if nsfw else "sfw")
-        for argument in [a.strip() for a in text.split(";") if a.strip()]:
-            pair = utl_m.split_pair(argument.strip())
+        emoji     = utl_g.emoji("nsfw" if nsfw else "sfw")
+        arguments = [a.strip() for a in text.split(";") if a.strip()]
+        if not arguments:
+            await ctx.send("Command needs `artist - album` as argument (several separated by semicolons).")
+        for argument in arguments:
+            pair = utl_m.split_pair(argument)
             if pair is None:
                 await ctx.send(f"Error with {ScrobbleAdminFunctions.code(argument)}: Command needs hyphen-separated `artist - album` arguments.")
                 continue
@@ -178,9 +199,59 @@ class ScrobbleAdminFunctions():
             shown   = ScrobbleAdminFunctions.code(f"{artist} - {album}")
             changed = await asyncio.to_thread(ScrobbleAdminFunctions.mark_nsfw, artist, album, nsfw, ctx.author.name)
             if nsfw:
-                await ctx.send(f"Successfully marked the {shown} album cover as NSFW. {emoji}" if changed else f"{shown} album cover already marked as NSFW. {emoji}")
+                note = "" if await asyncio.to_thread(ScrobbleAdminFunctions.is_scrobbled, artist, album) else "\n(Note: no one has scrobbled this album, check the spelling.)"
+                await ctx.send((f"Successfully marked the {shown} album cover as NSFW. {emoji}" if changed else f"{shown} album cover already marked as NSFW. {emoji}") + note)
             else:
                 await ctx.send(f"Successfully set the {shown} album cover to SFW. {emoji}" if changed else f"{shown} album cover is not marked as NSFW. No action taken. {emoji}")
+
+
+
+    def nsfw_line(number: int, artist: str, album: str, plays: int, cover: str) -> str:
+        """entry of the list, linked to the cover (or the album on last.fm), so the picture itself isn't shown"""
+        link   = cover or utl_ct.lfm_link(artist, album=album)
+        escape = utl_t.escape_link_text if len(link) <= NSFW_LINK_LENGTH else utl_t.clean_text_escape_markdown
+        name   = " - ".join(escape(utl_s.shorten(x, NSFW_NAME_LENGTH)) for x in [artist, album])
+        return f"`{number}.` " + (f"[{name}]({link})" if len(link) <= NSFW_LINK_LENGTH else name) + f" - {plays:,} play{'' if plays == 1 else 's'}"
+
+
+
+    async def nsfw_check(ctx, args: list[str]) -> None:
+        """albums blocked on RYM that mods haven't decided on yet, 'mark' or 'dismiss' with their numbers (the first call creates the table)"""
+        action, numbers = args[0].lower() if args else "", args[1:]
+        if args and (action not in ["mark", "dismiss"] or not numbers or not all(n.isdecimal() for n in numbers)):
+            await ctx.send(f"Use `{ctx.bot.prfx}nsfwcheck` for the list, `{ctx.bot.prfx}nsfwcheck mark <numbers>` or `{ctx.bot.prfx}nsfwcheck dismiss <numbers>`.")
+            return
+
+        async with ctx.typing(), NSFW_BUILD_LOCK:
+            if not await asyncio.to_thread(lambda: utl_ns.has_table(utl_m.fm_connection())):
+                await ctx.send("Collecting the albums with covers blocked on RateYourMusic, this is only needed once and can take a few minutes...")
+                await asyncio.to_thread(utl_ns.build)
+                if args: # (no one has seen the numbers yet)
+                    await ctx.send(f"Nothing {'marked' if action == 'mark' else 'dismissed'}, the list was only created now. Check the numbers with `{ctx.bot.prfx}nsfwcheck` first.")
+                    return
+            suggestions = await asyncio.to_thread(utl_ns.open_suggestions)
+
+        if not args:
+            if not suggestions:
+                await ctx.send("There are no undecided albums with covers blocked on RateYourMusic.")
+                return
+            lines  = [ScrobbleAdminFunctions.nsfw_line(number, *entry) for number, entry in suggestions.items()]
+            footer = f"{len(lines):,} albums blocked on RYM - {ctx.bot.prfx}nsfwcheck mark/dismiss <numbers>"
+            await utl_d.embed_pages(ctx, "Possibly NSFW album covers", utl_d.line_pages(lines, NSFW_PAGE_LENGTH), NSFW_COLOUR, footer, True)
+            return
+
+        numbers = list(dict.fromkeys(int(n) for n in numbers))
+        chosen  = [n for n in numbers if n in suggestions]
+        unknown = [str(n) for n in numbers if n not in suggestions]
+        if action == "mark":
+            for n in chosen:
+                await asyncio.to_thread(ScrobbleAdminFunctions.mark_nsfw, *suggestions[n][:2], True, ctx.author.name)
+        else:
+            await asyncio.to_thread(utl_ns.dismiss, chosen, ctx.author.name)
+        lines = [f"{'Marked as NSFW' if action == 'mark' else 'Dismissed'}:"] + [f"`{n}.` {ScrobbleAdminFunctions.code(' - '.join(suggestions[n][:2]))}" for n in chosen] if chosen else []
+        if unknown:
+            lines.append(f"Not on the list (anymore): {', '.join(unknown)}")
+        await ctx.send(utl_s.shorten('\n'.join(lines), 2000))
 
 
 

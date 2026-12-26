@@ -666,8 +666,9 @@ class StatsFunctions():
             if artists:
                 embed.set_footer(text=utl_tg.matches_footer(target["type"], artists))
         else:
-            if utl_tg.thumbnail(target):
-                embed.set_thumbnail(url=utl_tg.thumbnail(target))
+            thumbnail = utl_tg.thumbnail(target)
+            if thumbnail:
+                embed.set_thumbnail(url=thumbnail)
             note = utl_tg.match_note(target)
             if note:
                 embed.set_footer(text=note)
