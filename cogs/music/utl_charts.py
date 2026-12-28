@@ -14,7 +14,7 @@ from cogs.music.utl_music      import NSFW_FILE, NSFW_IMAGE
 from cogs.music.utl_music_info import MusicInfoUtils as utl_mi
 from cogs.music.utl_scrobbles  import ScrobbleUtils  as utl_sc
 from cogs.music.utl_targets    import TargetUtils    as utl_tg
-from cogs.utils.utl_defaults   import BROWSER_HEADERS
+from cogs.utils.utl_defaults   import IMAGE_HEADERS
 from cogs.utils.utl_simple     import SimpleUtils    as utl_s
 from cogs.utils.utl_time       import TimeUtils      as utl_tm
 from cogs.utils.utl_time       import DAY, TIMEFRAMES
@@ -186,12 +186,10 @@ class ChartUtils():
         """(saved image or '', whether spotify should be searched): a custom image first (never searched), then spotify's, then last.fm's,
         then the photo of its Metal Archives band (not searched either)
         spotify is searched again once its last search (also one without result) is older than 'music cover days', as with the album covers"""
-        conFm  = utl_m.fm_connection()
-        curFm  = conFm.cursor()
-        custom = curFm.execute("SELECT image_url FROM custom_images WHERE artist_key = ? AND album_key = ''", (artist_key,)).fetchone()
-        if custom and custom[0]:
-            return str(custom[0]), False
-        found = curFm.execute("SELECT spotify_image, lfm_image, spotify_image_updated FROM info_artists WHERE artist_key = ?", (artist_key,)).fetchone()
+        custom = utl_m.custom_image(artist_key)
+        if custom:
+            return custom, False
+        found = utl_m.fm_connection().execute("SELECT spotify_image, lfm_image, spotify_image_updated FROM info_artists WHERE artist_key = ?", (artist_key,)).fetchone()
         if found is None:
             return "", True
         image = next((str(x) for x in found[:2] if x and not utl_m.is_placeholder_image(str(x))), "")
@@ -244,7 +242,7 @@ class ChartUtils():
             if url == NSFW_IMAGE:
                 with open(NSFW_FILE, "rb") as file:
                     return file.read()
-            response = requests.get(url, headers=BROWSER_HEADERS, timeout=10)
+            response = requests.get(url, headers=IMAGE_HEADERS, timeout=10)
             return response.content if response.status_code == 200 else None
         except Exception as e:
             utl_s.debug(f"Error while downloading chart image {url}: {e}")

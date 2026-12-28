@@ -185,3 +185,4 @@ LIBRE_TRANSLATE_MIRRORS = ["translate.terraprint.co", "trans.zillyhuhn.com", "tr
 
 # headers of a regular browser, for web pages that refuse bot requests (scraping, image downloads)
 BROWSER_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8", "Accept-Language": "en-US;q=0.8,en;q=0.7"}
+IMAGE_HEADERS   = dict(BROWSER_HEADERS, Accept="image/avif,image/webp,image/*,*/*;q=0.8") # (for images: with text/html imgur sends its web page instead)

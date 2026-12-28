@@ -1,10 +1,12 @@
 import asyncio
 
-from cogs.music.utl_current_track import CurrentTrackUtils as utl_ct
-from cogs.music.utl_metallum      import MetallumUtils     as utl_ma
-from cogs.music.utl_music         import MusicUtils        as utl_m
-from cogs.music.utl_music_info    import MusicInfoUtils    as utl_mi
-from cogs.utils.utl_simple        import SimpleUtils       as utl_s
+from cogs.music.utl_current_track import CurrentTrackUtils   as utl_ct
+from cogs.music.utl_metallum      import MetallumUtils       as utl_ma
+from cogs.music.utl_music         import MusicUtils          as utl_m
+from cogs.music.utl_music_info    import MusicInfoUtils      as utl_mi
+from cogs.utils.utl_discord       import DiscordUtils        as utl_d
+from cogs.utils.utl_simple        import SimpleUtils         as utl_s
+from cogs.utils.utl_trans         import TransformationUtils as utl_t
 
 # TARGETS: the artist, album or track a command is about (from its argument or what is playing), its names, cover and similar spellings of the artist
 
@@ -76,15 +78,44 @@ class TargetUtils():
 
 
 
+    async def drop_broken_image(bot, target: dict) -> None:
+        """removes the custom image (-setimage) of the artist or album if its link is broken, with a message in the bot channel"""
+        try:
+            keys = (target["artist_key"], target["name_key"])
+            url  = await asyncio.to_thread(utl_m.custom_image, *keys)
+            if not url or not await utl_m.is_broken_image(url) or not await asyncio.to_thread(utl_m.remove_broken_image, *keys, url):
+                return
+            name = utl_t.clean_text(f"{target['artist']} - {target['name']}" if target["name"] else target["artist"])
+            utl_s.log(f"removed the custom image of {name}, its link is broken: {url}") # (also if the message can't be sent)
+            await utl_d.notification_send(bot, None, "Custom Image", f"Removed the image of `{name}`, its link is broken: {url}\nA new one can be set with `setimage`.")
+        except Exception as e:
+            utl_s.debug(f"Error while checking the custom image of {target['artist']} - {target['name']}: {e}")
+
+
+
+    async def saved_or_new_cover(ctx, target: dict, check_image: bool) -> tuple[str, list[str]]:
+        """(cover, last.fm tags) of an album: saved, else from last.fm (with check_image not if its link is broken: last.fm may still have the one that was removed)"""
+        artist, album = target["artist"], target["name"]
+        cover = await asyncio.to_thread(utl_m.database_cover, artist, album)
+        if cover:
+            return cover, []
+        cover, tags, _ = await TargetUtils.album_cover(ctx, artist, album, database_checked=True)
+        if check_image and cover and await utl_m.is_broken_image(cover):
+            await asyncio.to_thread(utl_m.remove_broken_image, target["artist_key"], target["name_key"], cover)
+            cover = ""
+        return cover, tags
+
+
+
     #########################################################################################################
     ##                                                lookup                                               ##
     #########################################################################################################
 
 
-    async def find_target(ctx, argument: str, wk_type: str, artist_from: list[list[str]] = None, fetch_tags: bool = True):
+    async def find_target(ctx, argument: str, wk_type: str, artist_from: list[list[str]] = None, fetch_tags: bool = True, check_image: bool = True):
         """lookup with the error sent to the user (nothing for rate limits, they are reported by the cooldown), None if not found"""
         try:
-            return await TargetUtils.lookup(ctx, argument, wk_type, artist_from, fetch_tags)
+            return await TargetUtils.lookup(ctx, argument, wk_type, artist_from, fetch_tags, check_image)
         except Exception as e:
             if str(e) != "rate limit":
                 await ctx.send(f"Error: {e}")
@@ -92,11 +123,12 @@ class TargetUtils():
 
 
 
-    async def lookup(ctx, argument: str, wk_type: str, artist_from: list[list[str]] = None, fetch_tags: bool = True) -> dict:
+    async def lookup(ctx, argument: str, wk_type: str, artist_from: list[list[str]] = None, fetch_tags: bool = True, check_image: bool = True) -> dict:
         """what to rank: {type, artist, artist_key, name, name_key, header, image, tags, artist_matches, server}
         type is 'artist', 'album', 'track', 'album without artist' or 'track without artist'
         artist_from: groups of lfm names, an album/track given without artist is assigned to the artist these users scrobbled it most of
-        (the next group is only used if the previous one has no matches), without it (or without matches) the type stays '... without artist'"""
+        (the next group is only used if the previous one has no matches), without it (or without matches) the type stays '... without artist'
+        check_image: removes a custom image with a broken link (False: the caller doesn't show the image)"""
         argument = argument.strip()
         target   = {"type": wk_type, "artist": "", "artist_key": "", "name": "", "name_key": "", "image": "", "tags": [], "artist_matches": 0, "server": ctx.guild}
         resolved = None
@@ -136,6 +168,8 @@ class TargetUtils():
         artist = db_artist or artist
         name   = (db_album if wk_type == "album" else db_track) or name
         target.update({"artist": artist, "artist_key": artist_key, "name": name, "name_key": name_key})
+        if check_image and wk_type != "track":
+            await TargetUtils.drop_broken_image(ctx.bot, target)
 
         if wk_type == "artist":
             image, tags, updated = await asyncio.to_thread(utl_m.stored_artist_info, artist_key)
@@ -150,7 +184,7 @@ class TargetUtils():
         elif wk_type == "album":
             # a cover set by mods comes first (some bands' covers are never uploaded to last.fm), then the player's, then saved/last.fm
             custom = await asyncio.to_thread(utl_m.custom_cover, artist, name)
-            cover, tags = (custom or target["image"], []) if custom or target["image"] else (await TargetUtils.album_cover(ctx, artist, name))[:2]
+            cover, tags = (custom or target["image"], []) if custom or target["image"] else await TargetUtils.saved_or_new_cover(ctx, target, check_image)
             target.update({"image": cover, "tags": tags, "header": f"{utl_m.addendum_filter(artist, 'artist').strip()} - {utl_m.addendum_filter(name, 'album').strip()}"})
 
         else:

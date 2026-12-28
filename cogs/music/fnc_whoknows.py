@@ -1,9 +1,6 @@
 import asyncio
 import discord
-import math
-import re
 import sqlite3
-import threading
 import time
 
 from cogs.music.utl_charts    import ChartUtils          as utl_ch
@@ -12,10 +9,12 @@ from cogs.music.utl_music     import MusicUtils          as utl_m
 from cogs.music.utl_music     import TAG_SEPARATOR
 from cogs.music.utl_scrobbles import ScrobbleUtils       as utl_sc
 from cogs.music.utl_scrobbles import MIN_VALID_TIME
+from cogs.music.utl_suggest   import SuggestionKeys
+from cogs.music.utl_suggest   import SuggestUtils        as utl_su
 from cogs.music.utl_targets   import TargetUtils         as utl_tg
 from cogs.utils.utl_general   import GeneralUtils        as utl_g
 from cogs.utils.utl_simple    import SimpleUtils         as utl_s
-from cogs.utils.utl_time      import DAY, TIMEFRAMES
+from cogs.utils.utl_time      import TIMEFRAMES
 from cogs.utils.utl_trans     import TransformationUtils as utl_t
 
 # WHO KNOWS (ranking of users by plays of an artist/album/track) AND CROWNS
@@ -24,159 +23,11 @@ from cogs.utils.utl_trans     import TransformationUtils as utl_t
 WK_COLOUR            = 0x800000
 WK_LIST_LENGTH       = 15
 FIRST_LIST_LENGTH    = 3
-SUGGEST_SIMILARITY   = 0.85 # minimum Jaro-Winkler similarity of the name keys for a "Did you mean" suggestion
-SUGGEST_CANDIDATES   = 25   # most similar names checked for plays of the participants
 SUGGEST_WAIT_SEC     = 3    # the "no one listened" answer waits this long for the suggestion to send both at once (with millions of scrobbles about 1s, the first one after a restart longer: SuggestionKeys)
 SUGGEST_MAX_SEC      = 10   # a suggestion that took longer is dropped (it would come too late to be helpful)
 IMAGE_WAIT_SEC       = 5    # who knows waits this long for an artist image from spotify
 SUGGEST_TIMEOUT_SEC  = 60  # the ✅ of a suggestion can be clicked this long
 SUGGEST_EMOJI        = "✅"
-SUGGEST_KEYS_MAX_AGE = DAY # the keys in memory are read again from scratch after this long (keys of removed scrobbles stay until then)
-
-
-
-class SuggestionKeys():
-    """the distinct artist/album/track keys of all scrobbles in memory: the candidates of the spelling suggestions
-    a full read takes 10-20s with millions of scrobbles, so it runs once in the background, then only scrobbles added since are read
-    (keys of removed scrobbles stay until the next full read: every candidate is checked for plays anyway)
-    stored per (length, first character) as one newline-joined string: takes far less memory and can be searched at once (see candidates)"""
-    COLUMNS    = ("artist_key", "album_key", "track_key")
-    lock       = threading.Lock() # the fields below
-    build_lock = threading.Lock() # one full read at a time
-    buckets    = {}    # column -> {(length, first character): keys joined by newlines}
-    added      = {}    # column -> set of keys of scrobbles added since the full read
-    chars      = set() # every character of the keys
-    rowid      = 0     # highest rowid read
-    last_row   = None  # (user, time) of the scrobble with this rowid (if it changed, scrobbles were removed and their rowids given out again)
-    built      = 0.0   # time.monotonic() of the full read, 0 if there is none
-
-
-
-    def newest(conFm):
-        """(highest rowid, (user, time) of its scrobble) of the scrobbles
-        (not the keys: fmdebug and reloaddbs change them in place, that's no removed scrobble)"""
-        found = conFm.execute("SELECT rowid, lfm_name, utc_time FROM scrobbles ORDER BY rowid DESC LIMIT 1").fetchone()
-        return (utl_s.force_integer(found[0]), tuple(found[1:])) if found else (0, None)
-
-
-
-    def read_all():
-        """(buckets, characters, highest rowid, its scrobble) of all scrobbles
-        each key found by an index search for the next higher one (skip-scan): about twice as fast as a DISTINCT, which reads every scrobble's index entry"""
-        conFm           = utl_m.fm_connection()
-        rowid, last_row = SuggestionKeys.newest(conFm)
-        buckets, chars  = {}, set()
-        for column in SuggestionKeys.COLUMNS:
-            grouped = {}
-            query = f"""WITH RECURSIVE k(x) AS (SELECT MIN({column}) FROM scrobbles
-                        UNION ALL SELECT (SELECT MIN({column}) FROM scrobbles WHERE {column} > x) FROM k WHERE x IS NOT NULL)
-                        SELECT x FROM k WHERE x IS NOT NULL"""
-            for (key,) in conFm.execute(query):
-                key = str(key)
-                if key and "\n" not in key:
-                    grouped.setdefault((len(key), key[0]), []).append(key)
-            buckets[column] = {group: "\n".join(keys) for group, keys in grouped.items()}
-            for text in buckets[column].values():
-                chars.update(text)
-        chars.discard("\n")
-        return buckets, chars, rowid, last_row
-
-
-
-    def build(again: bool = False) -> None:
-        """reads all keys, again: also if they were read before (otherwise a thread that waited for another one's first read uses that)"""
-        with SuggestionKeys.build_lock:
-            if SuggestionKeys.built and not again:
-                return
-            buckets, chars, rowid, last_row = SuggestionKeys.read_all()
-            with SuggestionKeys.lock:
-                SuggestionKeys.buckets, SuggestionKeys.chars, SuggestionKeys.rowid, SuggestionKeys.last_row = buckets, chars, rowid, last_row
-                SuggestionKeys.added = {column: set() for column in SuggestionKeys.COLUMNS}
-                SuggestionKeys.built = time.monotonic()
-
-
-
-    def build_in_background(again: bool = True) -> None:
-        """full read in a daemon thread, unless one is running already"""
-        def target():
-            try:
-                SuggestionKeys.build(again)
-            except Exception as e:
-                utl_s.debug(f"Could not read the scrobble keys for spelling suggestions: {e}")
-        if not SuggestionKeys.build_lock.locked():
-            threading.Thread(target=target, daemon=True).start()
-
-
-
-    def warm_up() -> None:
-        """starts the first full read (at the first who knows: the keys are ready when a suggestion is needed)"""
-        if not SuggestionKeys.built:
-            SuggestionKeys.build_in_background(again=False)
-
-
-
-    def refresh() -> None:
-        """brings the keys up to date: reads the scrobbles added since, everything at the first call, once a day (in the background)
-        and if the newest scrobble read was removed (its rowid is given out again, so new scrobbles would be missed)"""
-        if not SuggestionKeys.built:
-            SuggestionKeys.build()
-        elif time.monotonic() - SuggestionKeys.built > SUGGEST_KEYS_MAX_AGE:
-            SuggestionKeys.build_in_background()
-        conFm = utl_m.fm_connection()
-        with SuggestionKeys.lock:
-            known, known_row = SuggestionKeys.rowid, SuggestionKeys.last_row
-        found = conFm.execute("SELECT lfm_name, utc_time FROM scrobbles WHERE rowid = ?", (known,)).fetchone() if known else None
-        if (tuple(found) if found else None) != known_row:
-            SuggestionKeys.build(again=True)
-        with SuggestionKeys.lock:
-            rowid, last_row = SuggestionKeys.newest(conFm)
-            if rowid > SuggestionKeys.rowid:
-                for row in conFm.execute(f"SELECT {', '.join(SuggestionKeys.COLUMNS)} FROM scrobbles WHERE rowid > ? AND rowid <= ?", (SuggestionKeys.rowid, rowid)):
-                    for column, key in zip(SuggestionKeys.COLUMNS, row):
-                        if key and "\n" not in str(key):
-                            SuggestionKeys.added[column].add(str(key))
-                            SuggestionKeys.chars.update(str(key))
-                SuggestionKeys.rowid, SuggestionKeys.last_row = rowid, last_row
-
-
-
-    def min_matches(jaro: float, length_a: int, length_b: int) -> int:
-        """fewest matching characters two strings of these lengths need for this Jaro similarity (jaro <= (m/la + m/lb + 1) / 3)"""
-        return math.ceil((3 * jaro - 1) / (1 / length_a + 1 / length_b) - 1e-9)
-
-
-
-    def candidates(column: str, query: str):
-        """the keys in memory that might be SUGGEST_SIMILARITY similar to the query (the others can't reach it), call refresh before
-        that similarity needs a minimum number of matching characters, at most the characters of the key that are in the query:
-        counted for a whole bucket at once (translate removes the others, a regex finds the long enough lines)"""
-        if not query:
-            return
-        with SuggestionKeys.lock:
-            buckets, added, chars = SuggestionKeys.buckets.get(column, {}), set(SuggestionKeys.added.get(column, set())), set(SuggestionKeys.chars)
-        length, first = len(query), query[0]
-        counts = {char: query.count(char) for char in set(query)}
-        others = str.maketrans({char: None for char in chars if char not in counts})
-        loose  = (SUGGEST_SIMILARITY - 0.4) / 0.6 # jaro needed with the same first character (Jaro-Winkler: jaro + prefix * 0.1 * (1 - jaro), prefix up to 4)
-        for (key_length, key_first), text in buckets.items():
-            if utl_s.jaro_winkler_bound(length, key_length) < SUGGEST_SIMILARITY:
-                continue
-            need = SuggestionKeys.min_matches(loose if key_first == first else SUGGEST_SIMILARITY, length, key_length)
-            if need > min(length, key_length):
-                continue
-            kept, index, last = text.translate(others), 0, 0
-            for match in re.finditer(r"^[^\n]{%d,}$" % max(need, 1), kept, re.M):
-                index += kept.count("\n", last, match.start())
-                last   = match.start()
-                # (the characters of the key that are in the query, minus those more often in the key than in the query: an upper bound of the matches)
-                found, spare = match.group(), match.end() - match.start() - need
-                for char, count in counts.items():
-                    spare -= max(found.count(char) - count, 0)
-                    if spare < 0:
-                        break
-                else:
-                    yield text[index * (key_length + 1) : index * (key_length + 1) + key_length] # (all keys of a bucket have the same length)
-        yield from added
 
 
 
@@ -230,101 +81,6 @@ class WhoKnowsFunctions():
     #########################################################################################################
     ##                                   spelling suggestions (did you mean)                               ##
     #########################################################################################################
-
-
-    def closest_keys(query: str, candidates, limit: int) -> list[str]:
-        """the candidate keys most similar to the query (Jaro-Winkler, at least SUGGEST_SIMILARITY), best first"""
-        scored, length = {}, len(query)
-        for candidate in candidates:
-            if not candidate or candidate in scored or utl_s.jaro_winkler_bound(length, len(candidate)) < SUGGEST_SIMILARITY:
-                continue
-            scored[candidate] = utl_s.jaro_winkler(query, candidate)
-        best = sorted((-score, candidate) for candidate, score in scored.items() if score >= SUGGEST_SIMILARITY)
-        return [candidate for _, candidate in best[:limit]]
-
-
-
-    def scrobbled(cur, condition: str, params: list, lfm_names: list[str] = None) -> bool:
-        """whether there are scrobbles matching the condition (of these users, of anyone with None)"""
-        if lfm_names is None:
-            return cur.execute(f"SELECT 1 FROM scrobbles WHERE {condition} LIMIT 1", params).fetchone() is not None
-        return any(cur.execute(f"SELECT 1 FROM scrobbles WHERE {condition} AND lfm_name IN ({placeholders}) LIMIT 1", params + chunk).fetchone() is not None
-                   for placeholders, chunk in utl_m.name_chunks(lfm_names))
-
-
-
-    def similar_artists(cur, artist_key: str, lfm_names: list[str], limit: int) -> list[str]:
-        """artist keys similar to the given one that these users scrobbled, most similar first"""
-        SuggestionKeys.refresh()
-        found = []
-        for key in WhoKnowsFunctions.closest_keys(artist_key, SuggestionKeys.candidates("artist_key", artist_key), SUGGEST_CANDIDATES):
-            if key != artist_key and WhoKnowsFunctions.scrobbled(cur, "artist_key = ?", [key], lfm_names):
-                found.append(key)
-                if len(found) >= limit:
-                    break
-        return found
-
-
-
-    def suggestion(argument: str, wk_type: str, lfm_names: list[str]):
-        """(shown name, command argument) of the closest spelling these users scrobbled, for a who knows without listeners, None if there is none
-        no suggestion if the name was scrobbled by anyone of this bot (spelled correctly, just not listened to by these users)"""
-        argument = argument.strip()
-        if not argument or not lfm_names:
-            return None
-        conFm = utl_m.fm_connection()
-        cur   = conFm.cursor()
-
-        if wk_type == "artist":
-            artist_key = utl_m.artist_key(argument)
-            if not artist_key or WhoKnowsFunctions.scrobbled(cur, "artist_key = ?", [artist_key]):
-                return None
-            found = WhoKnowsFunctions.similar_artists(cur, artist_key, lfm_names, 1)
-            if not found:
-                return None
-            name = utl_tg.display_names(found[0])[0] or found[0]
-            return name, name
-
-        column   = "album_key" if wk_type == "album" else "track_key"
-        name_key = utl_m.album_key if wk_type == "album" else utl_m.track_key
-        pair     = utl_m.split_pair(argument)
-        if pair is not None:
-            artist_key, key = utl_m.artist_key(pair[0]), name_key(pair[1])
-            if not artist_key or not key or WhoKnowsFunctions.scrobbled(cur, f"artist_key = ? AND {column} = ?", [artist_key, key]):
-                return None
-            # the given artist if these users scrobbled it, otherwise the most similar ones (album/track spelling compared within each artist)
-            artist_keys = [artist_key] if WhoKnowsFunctions.scrobbled(cur, "artist_key = ?", [artist_key], lfm_names) else WhoKnowsFunctions.similar_artists(cur, artist_key, lfm_names, 5)
-            for candidate_artist in artist_keys:
-                names = set()
-                for placeholders, chunk in utl_m.name_chunks(lfm_names):
-                    names.update(row[0] for row in cur.execute(f"SELECT DISTINCT {column} FROM scrobbles WHERE artist_key = ? AND lfm_name IN ({placeholders})", [candidate_artist] + chunk))
-                best = WhoKnowsFunctions.closest_keys(key, names, 1)
-                if best:
-                    return WhoKnowsFunctions.suggested_pair(candidate_artist, best[0], wk_type)
-            return None
-
-        # without artist: all album/track names of this bot (kept in memory, SuggestionKeys), the most similar one these users scrobbled,
-        # assigned to the artist they scrobbled it most of (as the who knows does)
-        key = name_key(argument)
-        if not key or WhoKnowsFunctions.scrobbled(cur, f"{column} = ?", [key]):
-            return None
-        SuggestionKeys.refresh()
-        for candidate in WhoKnowsFunctions.closest_keys(key, SuggestionKeys.candidates(column, key), SUGGEST_CANDIDATES):
-            resolved = utl_tg.top_matched_artist({"type": f"{wk_type} without artist", "name_key": candidate}, [lfm_names])
-            if resolved:
-                return WhoKnowsFunctions.suggested_pair(resolved[0], candidate, wk_type)
-        return None
-
-
-
-    def suggested_pair(artist_key: str, key: str, wk_type: str):
-        """('artist - album/track', argument for the rerun) in the most scrobbled spellings
-        the argument leaves out an artist's ' - Topic' (not part of its key), as the rerun splits artist and name at the first ' - '"""
-        artist, album, track = utl_tg.display_names(artist_key, key if wk_type == "album" else None, key if wk_type == "track" else None)
-        artist, name = artist or artist_key, (album if wk_type == 'album' else track) or key
-        argument_artist = artist[:-len(" - Topic")] if artist.endswith(" - Topic") else artist
-        return f"{artist} - {name}", f"{argument_artist} - {name}"
-
 
 
     async def offer_suggestion(ctx, suggested, wk_type: str, scope: str) -> None:
@@ -480,7 +236,7 @@ class WhoKnowsFunctions():
         """suggest: without listeners a possibly misspelled name gets a 'Did you mean' with the closest spelling the participants scrobbled"""
         search = None
         if suggest:
-            SuggestionKeys.warm_up() # (first who knows: the keys for a spelling suggestion are read in the background)
+            SuggestionKeys.warm_up() # (usually done since start-up: the keys for a spelling suggestion)
         async with ctx.typing():
             try:
                 timelength, argument = await asyncio.to_thread(WhoKnowsFunctions.time_option, argument, wk_type)
@@ -506,7 +262,7 @@ class WhoKnowsFunctions():
             kind     = target["type"]
             given, _ = utl_m.split_all_flag(argument)
             if listeners == 0 and suggest and given.strip():
-                search = asyncio.create_task(asyncio.to_thread(WhoKnowsFunctions.suggestion, given, wk_type, list(people)))
+                search = asyncio.create_task(asyncio.to_thread(utl_su.suggestion, given, wk_type, list(people)))
                 search_start = time.monotonic()
 
             if listeners > 0:

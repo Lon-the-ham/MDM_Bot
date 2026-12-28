@@ -5,8 +5,10 @@ import re
 import requests
 import sqlite3
 
+from urllib.parse import urlparse
+
 from cogs.music.utl_genres   import GenreUtils # (utl_genres doesn't import this module)
-from cogs.utils.utl_defaults import BROWSER_HEADERS
+from cogs.utils.utl_defaults import BROWSER_HEADERS, IMAGE_HEADERS
 from cogs.utils.utl_discord  import DiscordUtils        as utl_d
 from cogs.utils.utl_general  import GeneralUtils        as utl_g
 from cogs.utils.utl_simple   import SimpleUtils         as utl_s
@@ -26,6 +28,9 @@ LFM_API_URL     = 'https://ws.audioscrobbler.com/2.0/'
 LFM_UNREACHABLE = "last.fm is currently not reachable" # (start of the user messages where last.fm itself is needed: now playing, scrobble updates)
 NSFW_FILE       = "other/resources/nsfw_placeholder.jpg"
 NSFW_IMAGE      = f"https://raw.githubusercontent.com/Lon-the-ham/MDM_Bot/main/{NSFW_FILE}" # (embeds need an address, not a file)
+IMGUR_REMOVED   = ["https://imgur.com/", "https://i.imgur.com/removed.png"] # where imgur redirects links of removed images to (instead of a 404)
+DISCORD_FILES   = ["cdn.discordapp.com", "media.discordapp.net"] # their links expire outside of Discord, so an error there doesn't mean that the image is gone
+IMAGE_CHECK_SEC = 3 # the check for a broken image link takes at most this long (the image stays then)
 LFM_KEY_ERRORS  = [4, 10, 26] # authentication failed, invalid API key, suspended API key: not retried, affect every user
 TAG_SEPARATOR   = " ‧ "
 
@@ -695,12 +700,11 @@ class MusicUtils():
         """(image, lfm tags, update time of the lfm tags) from fm.db"""
         conFm = MusicUtils.fm_connection()
         curFm = conFm.cursor()
-        custom = curFm.execute("SELECT image_url FROM custom_images WHERE artist_key = ? AND album_key = ''", (artist_key,)).fetchone()
+        custom = MusicUtils.custom_image(artist_key)
         found  = curFm.execute("SELECT spotify_image, lfm_image, lfm_tags, lfm_tags_updated FROM info_artists WHERE artist_key = ?", (artist_key,)).fetchone()
         if found is None:
-            return (str(custom[0]) if custom and custom[0] else ""), [], 0
-        candidates = ([custom[0]] if custom else []) + list(found[:2])
-        image = next((str(x) for x in candidates if x and not MusicUtils.is_placeholder_image(str(x))), "")
+            return custom, [], 0
+        image = next((str(x) for x in [custom, *found[:2]] if x and not MusicUtils.is_placeholder_image(str(x))), "")
         tags  = MusicUtils.split_tags(found[2])
         return image, tags, utl_s.force_integer(found[3])
 
@@ -811,15 +815,90 @@ class MusicUtils():
 
     def custom_cover(artist: str, album: str) -> str:
         """album cover set by mods (-setimage): it comes before every other cover (some bands' covers are never uploaded to last.fm), empty string if none"""
-        if not album:
-            return ""
+        album_key = MusicUtils.album_key(album)
+        return MusicUtils.custom_image(MusicUtils.artist_key(artist), album_key) if album_key else ""
+
+
+
+    def custom_image(artist_key: str, album_key: str = "") -> str:
+        """image set by mods (-setimage) of the album, without album_key of the artist, empty string if none"""
         try:
             conFm  = MusicUtils.fm_connection()
-            custom = conFm.cursor().execute("SELECT image_url FROM custom_images WHERE artist_key = ? AND album_key = ? AND album_key != ''", (MusicUtils.artist_key(artist), MusicUtils.album_key(album))).fetchone()
+            custom = conFm.cursor().execute("SELECT image_url FROM custom_images WHERE artist_key = ? AND album_key = ?", (artist_key, album_key)).fetchone()
         except Exception as e:
-            utl_s.debug(f"Error while fetching custom cover from database: {e}")
+            utl_s.debug(f"Error while fetching custom image from database: {e}")
             return ""
         return str(custom[0]) if custom and custom[0] else ""
+
+
+
+    async def is_broken_image(url: str) -> bool:
+        """whether the site says that the image is gone, False if the site takes too long"""
+        return await MusicUtils.image_problem(url) == "gone"
+
+
+
+    async def image_problem(url: str) -> str:
+        """'gone', 'no image' (e.g. a web page), 'discord' (an attachment, not checked), 'unchecked' (the site didn't confirm that it's an image or takes too long) or ''"""
+        try:
+            return await asyncio.wait_for(asyncio.to_thread(MusicUtils.request_image, url), IMAGE_CHECK_SEC)
+        except asyncio.TimeoutError:
+            utl_s.debug(f"Image check of {url} took longer than {IMAGE_CHECK_SEC}s")
+            return "unchecked"
+
+
+
+    def request_image(url: str) -> str:
+        """see image_problem, 'gone' only if the site says so: a site that is down or blocks the bot doesn't count
+        asked twice, as last.fm may answer 404 for one image format (Accept header) although it has the image"""
+        try:
+            if urlparse(url).netloc.lower() in DISCORD_FILES:
+                return "discord"
+            for headers in [IMAGE_HEADERS, {"User-Agent": IMAGE_HEADERS["User-Agent"]}]:
+                with requests.get(url, headers=headers, timeout=IMAGE_CHECK_SEC, stream=True) as response: # (stream: without downloading the image)
+                    if response.status_code not in [404, 410] and response.url not in IMGUR_REMOVED:
+                        content = str(response.headers.get("Content-Type", "")).lower()
+                        if response.status_code != 200 or not content or "octet-stream" in content: # (octet-stream: any kind of file)
+                            return "unchecked"
+                        return "" if content.startswith("image/") and "svg" not in content else "no image" # (Discord doesn't show svg)
+            return "gone"
+        except Exception as e:
+            utl_s.debug(f"Error while checking image {url}: {e}")
+            return "unchecked"
+
+
+
+    def delete_custom_image(curFm, artist_key: str, album_key: str, url: str = "") -> bool:
+        """deletes the custom image of the artist (album_key '') or album, with url only if it is this one, returns whether there was one"""
+        condition, params = ("artist_key = ? AND album_key = ?" + (" AND image_url = ?" if url else ""), (artist_key, album_key) + ((url,) if url else ()))
+        links   = curFm.execute(f"SELECT image_url FROM custom_images WHERE {condition}", params).fetchall()
+        deleted = curFm.execute(f"DELETE FROM custom_images WHERE {condition}", params).rowcount > 0 # (False if another command was faster)
+        for (link,) in links:
+            MusicUtils.clear_image_link(curFm, artist_key, album_key, link)
+        return deleted
+
+
+
+    def clear_image_link(curFm, artist_key: str, album_key: str, url: str) -> None:
+        """removes the link from the saved last.fm/Spotify image of the artist (album_key '') or album, else it would still be shown (the v3 transfer saved custom images there too)"""
+        if album_key:
+            for column in ["lfm_cover", "spotify_cover"]:
+                curFm.execute(f"UPDATE info_releases SET {column} = '' WHERE artist_key = ? AND album_key = ? AND {column} = ?", (artist_key, album_key, url))
+        else:
+            curFm.execute("UPDATE info_artists SET lfm_image = '' WHERE artist_key = ? AND lfm_image = ?", (artist_key, url))
+            curFm.execute("UPDATE info_artists SET spotify_image = '', spotify_image_updated = 0 WHERE artist_key = ? AND spotify_image = ?", (artist_key, url)) # (searched again)
+
+
+
+    def remove_broken_image(artist_key: str, album_key: str, url: str) -> bool:
+        """removes a broken link of an artist (album_key '') or album: the custom image and the saved last.fm/Spotify image
+        returns whether it was the custom image (not if another command already removed it or mods set another one in the meantime)"""
+        conFm   = MusicUtils.fm_connection()
+        curFm   = conFm.cursor()
+        removed = MusicUtils.delete_custom_image(curFm, artist_key, album_key, url)
+        MusicUtils.clear_image_link(curFm, artist_key, album_key, url) # (it isn't always a custom image)
+        conFm.commit()
+        return removed
 
 
 

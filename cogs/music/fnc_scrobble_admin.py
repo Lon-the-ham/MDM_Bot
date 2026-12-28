@@ -1,4 +1,7 @@
 import asyncio
+import re
+
+from urllib.parse import urlparse
 
 from cogs.music.utl_crowns        import CrownUtils          as utl_cr
 from cogs.music.utl_current_track import CurrentTrackUtils   as utl_ct
@@ -13,8 +16,9 @@ from cogs.utils.utl_trans         import TransformationUtils as utl_t
 # BOT-WIDE MUSIC DATA MANAGEMENT: NSFW covers, artist aliases (name redirects) and custom artist/album images
 # all of it lives in databases/music/fm.db and applies to every server
 
-IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
-IMPORT_MAX_LINES = 10000
+IMAGE_LINK_LENGTH = 2048 # (Discord's limit for links in embeds)
+IMPORT_MAX_LINES  = 10000
+IMPORT_EXAMPLES   = 5 # shown names of imported images no one has scrobbled
 
 # -nsfwcheck (10 albums need to fit into the 4,096 characters of a page)
 NSFW_COLOUR      = 0x880000
@@ -178,9 +182,14 @@ class ScrobbleAdminFunctions():
 
 
 
-    def is_scrobbled(artist: str, album: str) -> bool:
-        curFm = utl_m.fm_connection().cursor()
-        return curFm.execute("SELECT 1 FROM scrobbles WHERE artist_key = ? AND album_key = ? LIMIT 1", (utl_m.artist_key(artist), utl_m.album_key(album))).fetchone() is not None
+    def not_scrobbled(names: list[tuple[str, str]]) -> list[tuple[str, str]]:
+        """those of the (artist, album or '') no one has scrobbled"""
+        curFm, missing = utl_m.fm_connection().cursor(), []
+        for artist, album in names:
+            condition, params = ("artist_key = ? AND album_key = ?", (utl_m.artist_key(artist), utl_m.album_key(album))) if album else ("artist_key = ?", (utl_m.artist_key(artist),))
+            if curFm.execute(f"SELECT 1 FROM scrobbles WHERE {condition} LIMIT 1", params).fetchone() is None:
+                missing.append((artist, album))
+        return missing
 
 
 
@@ -199,7 +208,7 @@ class ScrobbleAdminFunctions():
             shown   = ScrobbleAdminFunctions.code(f"{artist} - {album}")
             changed = await asyncio.to_thread(ScrobbleAdminFunctions.mark_nsfw, artist, album, nsfw, ctx.author.name)
             if nsfw:
-                note = "" if await asyncio.to_thread(ScrobbleAdminFunctions.is_scrobbled, artist, album) else "\n(Note: no one has scrobbled this album, check the spelling.)"
+                note = "\n(Note: no one has scrobbled this album, check the spelling.)" if await asyncio.to_thread(ScrobbleAdminFunctions.not_scrobbled, [(artist, album)]) else ""
                 await ctx.send((f"Successfully marked the {shown} album cover as NSFW. {emoji}" if changed else f"{shown} album cover already marked as NSFW. {emoji}") + note)
             else:
                 await ctx.send(f"Successfully set the {shown} album cover to SFW. {emoji}" if changed else f"{shown} album cover is not marked as NSFW. No action taken. {emoji}")
@@ -436,89 +445,130 @@ class ScrobbleAdminFunctions():
     #########################################################################################################
 
 
-    def parse_image_arguments(text: str):
-        """(artist, album or '', url) from 'artist; url', 'artist; album; url', 'artist - album; url' or 'artist url', None if invalid"""
-        parts = [p.strip() for p in text.split(";")]
-        if len(parts) == 1 and "http" in parts[0]:
-            name, url = parts[0].split("http", 1)
-            parts = [name.strip(), "http" + url]
-        if len(parts) == 2:
-            pair  = utl_m.split_pair(parts[0].strip()) if " - " in parts[0] else None
-            parts = [pair[0], pair[1], parts[1]] if pair else [parts[0], "", parts[1]]
-        if len(parts) != 3 or not parts[0] or not parts[2]:
+    def parse_image_name(text: str):
+        """(artist, album or '') from 'artist', 'artist;' (an artist with ' - ' in the name), 'artist; album' (the album may contain semicolons) or 'artist - album', None if invalid"""
+        parts = [p.strip("; ") for p in text.split(";", 1)]
+        if len(parts) == 1 and " - " in parts[0] and not parts[0].endswith(" - Topic"): # (' - Topic' belongs to the artist)
+            parts = list(utl_m.split_pair(parts[0]) or parts)
+        if not parts[0]:
             return None
-        return parts[0], parts[1], parts[2]
+        return parts[0], (parts[1] if len(parts) == 2 else "")
 
 
 
-    def save_image(artist: str, album: str, url: str, author: str) -> bool:
-        """returns True if an existing image was replaced"""
-        artist_key, album_key = utl_m.artist_key(artist), (utl_m.album_key(album) if album else "")
-        conFm = utl_m.fm_connection()
-        curFm = conFm.cursor()
-        replaced = curFm.execute("DELETE FROM custom_images WHERE artist_key = ? AND album_key = ?", (artist_key, album_key)).rowcount > 0
-        curFm.execute("INSERT INTO custom_images VALUES (?,?,?,?,?,?,?)", (artist_key, album_key, url, artist, album, f"by {author}", utl_s.utcnow()))
+    def image_link(text: str) -> str:
+        """the link without <>, '' if Discord couldn't use it (it refuses the whole message then)"""
+        url = text.strip().removeprefix("<").removesuffix(">")
+        try:
+            parsed = urlparse(url)
+            valid  = parsed.scheme in ["http", "https"] and re.fullmatch(r"([\w-]+\.)+[\w-]+", parsed.hostname or "") and parsed.port != 0
+        except ValueError: # (also if the port isn't a number)
+            return ""
+        return parsed.geturl() if valid and len(url) <= IMAGE_LINK_LENGTH and url.isprintable() and not re.search(r"[\s<>]", url) else "" # (isprintable: no invisible characters)
+
+
+
+    def parse_image_arguments(text: str):
+        """(artist, album or '', link or '' if unusable) from a name (see parse_image_name) and a link, with or without semicolon in between, None if invalid"""
+        start = re.search(r"<?https?://", text, re.I) # (everything from here on is the link, it may contain semicolons)
+        if start is None:
+            return None
+        name = ScrobbleAdminFunctions.parse_image_name(text[:start.start()].strip().removesuffix(";").strip())
+        return name and (*name, ScrobbleAdminFunctions.image_link(text[start.start():]))
+
+
+
+    def image_keys(artist: str, album: str) -> tuple[str, str]:
+        return utl_m.artist_key(artist), (utl_m.album_key(album) if album else "")
+
+
+
+    def save_images(images: list[tuple[str, str, str]], author: str) -> tuple[int, list[tuple[str, str]]]:
+        """(number of saved images, (artist, album) of those that didn't replace one) of (artist, album or '', link), the last one of each artist or album counts"""
+        entries = {ScrobbleAdminFunctions.image_keys(artist, album): (url, artist, album) for artist, album, url in images}
+        conFm   = utl_m.fm_connection()
+        curFm   = conFm.cursor()
+        added   = []
+        for keys, values in entries.items():
+            if not utl_m.delete_custom_image(curFm, *keys):
+                added.append(values[1:])
+            curFm.execute("INSERT INTO custom_images VALUES (?,?,?,?,?,?,?)", (*keys, *values, f"by {author}", utl_s.utcnow()))
         conFm.commit()
-        return replaced
+        return len(entries), added
 
 
 
     async def set_image(ctx, text: str) -> None:
         parsed = ScrobbleAdminFunctions.parse_image_arguments(text)
         if parsed is None:
-            await utl_d.safe_reply(ctx, "This command needs 2 semicolon-separated arguments to set an artist image (`artist; url`), and 3 to set an album image (`artist; album; url`).")
+            await utl_d.safe_reply(ctx, "This command needs a name and a link (starting with `https://`), separated by semicolons: `artist; link` for an artist image, `artist; album; link` for an album image.")
             return
         artist, album, url = parsed
-        if not url.startswith(("http://", "https://")):
-            await utl_d.safe_reply(ctx, "The last argument needs to be a link (starting with `https://`).")
+        if not url:
+            await utl_d.safe_reply(ctx, "This link can't be used. It has to be the last argument and complete, without spaces or invisible characters.")
             return
-        note = "" if url.split("?")[0].lower().endswith(IMAGE_EXTENSIONS) else "\n(Note: the link doesn't end with a typical image file extension, make sure it links directly to an image.)"
-        replaced = await asyncio.to_thread(ScrobbleAdminFunctions.save_image, artist, album, url, ctx.author.name)
+        problem = await utl_m.image_problem(url)
+        if problem in ["gone", "no image"]:
+            await utl_d.safe_reply(ctx, "This link is broken: the site says that there is no such image." if problem == "gone" else "This link leads to something else than an image Discord can show, e.g. a web page. Use the address of the image itself.")
+            return
+        _, added = await asyncio.to_thread(ScrobbleAdminFunctions.save_images, [(artist, album, url)], ctx.author.name)
+        kind   = "album" if album else "artist"
         target = ScrobbleAdminFunctions.code(f"{artist} - {album}" if album else artist)
-        await utl_d.safe_reply(ctx, f"Successfully {'replaced' if replaced else 'added'} the image of {target}.{note}")
+        note   = f"\n(Note: no one has scrobbled this {kind}, check the spelling.)" if await asyncio.to_thread(ScrobbleAdminFunctions.not_scrobbled, [(artist, album)]) else ""
+        note  += {"discord":   "\n(Note: links to Discord attachments expire, so the image might disappear. Better use another image host.)",
+                  "unchecked": "\n(Note: the site didn't confirm that this is an image, check whether the link works.)"}.get(problem, "")
+        await utl_d.safe_reply(ctx, f"Successfully {'added' if added else 'replaced'} the {kind} image of {target}.{note}")
 
 
 
     def delete_image(artist: str, album: str) -> bool:
         """returns False if there was no such image"""
-        artist_key, album_key = utl_m.artist_key(artist), (utl_m.album_key(album) if album else "")
         conFm   = utl_m.fm_connection()
-        removed = conFm.execute("DELETE FROM custom_images WHERE artist_key = ? AND album_key = ?", (artist_key, album_key)).rowcount > 0
+        removed = utl_m.delete_custom_image(conFm.cursor(), *ScrobbleAdminFunctions.image_keys(artist, album))
         conFm.commit()
         return removed
 
 
 
     async def remove_image(ctx, text: str) -> None:
-        parts = [p.strip() for p in text.split(";") if p.strip()]
-        if len(parts) == 1 and " - " in parts[0]:
-            parts = list(utl_m.split_pair(parts[0].strip()) or parts)
-        if len(parts) not in [1, 2]:
-            await utl_d.safe_reply(ctx, "This command needs 1 argument to remove an artist image, and 2 semicolon-separated arguments to remove an album image.")
+        name = ScrobbleAdminFunctions.parse_image_name(text)
+        if name is None:
+            await utl_d.safe_reply(ctx, "This command needs a name: `artist` for an artist image, `artist; album` for an album image.")
             return
-        artist, album = parts[0], (parts[1] if len(parts) == 2 else "")
+        artist, album = name
         removed = await asyncio.to_thread(ScrobbleAdminFunctions.delete_image, artist, album)
+        kind    = "album" if album else "artist"
         target  = ScrobbleAdminFunctions.code(f"{artist} - {album}" if album else artist)
         if removed:
-            await utl_d.safe_reply(ctx, f"Successfully removed the custom image of {target}.")
+            await utl_d.safe_reply(ctx, f"Successfully removed the custom {kind} image of {target}.")
         else:
-            await utl_d.safe_reply(ctx, f"There is no custom image of {target}. {utl_g.emoji('think')}")
+            await utl_d.safe_reply(ctx, f"There is no custom {kind} image of {target}. {utl_g.emoji('think')}")
 
 
 
     async def import_images(ctx) -> None:
-        """rows: artist, album (empty for artist images), url"""
-        rows = await utl_d.read_table_attachment(ctx, IMPORT_MAX_LINES, 3)
-        if rows is None:
-            return
-        added, skipped = 0, 0
-        for artist, album, url in [row[:3] for row in rows]:
-            if not artist or not url.startswith(("http://", "https://")):
-                skipped += 1
-                continue
-            await asyncio.to_thread(ScrobbleAdminFunctions.save_image, artist, album, url, ctx.author.name)
-            added += 1
-        await ctx.send(f"Imported {added} images." + (f" Skipped {skipped} invalid lines." if skipped else ""))
+        """rows: artist, album (empty for artist images), link (not requested: there can be thousands)
+        rows with more columns are invalid: in a .csv file it's the rest of a link with a semicolon"""
+        async with ctx.typing():
+            rows = await utl_d.read_table_attachment(ctx, IMPORT_MAX_LINES)
+            if rows is None:
+                return
+            images  = [(row[0], row[1], ScrobbleAdminFunctions.image_link(row[2])) for row in rows if len(row) >= 3 and not any(row[3:])]
+            images  = [image for image in images if image[0] and image[2]]
+            skipped = len(rows) - len(images)
+            saved, added = await asyncio.to_thread(ScrobbleAdminFunctions.save_images, images, ctx.author.name)
+            unknown = await asyncio.to_thread(ScrobbleAdminFunctions.not_scrobbled, added)
+        text = f"Imported {saved} images ({saved - len(added)} of them replaced an existing one)."
+        if saved:
+            text += " The links weren't checked."
+        if len(images) > saved:
+            text += f"\n{len(images) - saved} lines were for the same artist or album as a later one."
+        if unknown:
+            examples = [ScrobbleAdminFunctions.code(utl_s.shorten(f"{artist} - {album}" if album else artist, 100)) for artist, album in unknown[:IMPORT_EXAMPLES]]
+            text += f"\nNo one has scrobbled {len(unknown)} of the new ones, check the spelling: {', '.join(examples)}{' ...' if len(unknown) > len(examples) else ''}"
+        if skipped:
+            text += f"\nSkipped {skipped} invalid lines: each one needs exactly an artist, an album (can be empty) and a complete link, separated by {'semicolons' if ctx.message.attachments[0].filename.lower().endswith('.csv') else 'TABs'}."
+        await ctx.send(text)
 
 
 

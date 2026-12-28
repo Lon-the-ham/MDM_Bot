@@ -8,6 +8,7 @@ from cogs.music.utl_music      import MusicUtils          as utl_m
 from cogs.music.utl_music      import NSFW_IMAGE, TAG_SEPARATOR, LFM_UNREACHABLE, LastfmKeyError, LastfmUnavailable
 from cogs.music.utl_music_info import MusicInfoUtils      as utl_mi
 from cogs.music.utl_scrobbles  import ScrobbleUtils       as utl_sc
+from cogs.music.utl_suggest    import SuggestUtils        as utl_su
 from cogs.music.utl_targets    import TargetUtils         as utl_tg
 from cogs.utils.utl_discord    import DiscordUtils        as utl_d
 from cogs.utils.utl_general    import GeneralUtils        as utl_g
@@ -73,7 +74,7 @@ class ScrobbleInfoFunctions():
         if lfm_name is None:
             return
         async with ctx.typing():
-            target = await utl_tg.find_target(ctx, ' '.join(rest), wk_type)
+            target = await utl_tg.find_target(ctx, ' '.join(rest), wk_type, check_image=False)
             if target is None:
                 return
             result = await asyncio.to_thread(ScrobbleInfoFunctions.spellings_fetch, lfm_name, target)
@@ -93,20 +94,45 @@ class ScrobbleInfoFunctions():
 
 
 
+    def cover_users(ctx) -> list[list[str]]:
+        """groups of lfm names whose plays decide the artist of an album without artist: the author, this server, all users of this bot"""
+        accounts = utl_m.lfm_accounts()
+        own      = accounts.get(ctx.author.id)
+        groups   = [[own[0]]] if own else []
+        if ctx.guild:
+            groups.append(list(utl_m.server_lfm_members(ctx.guild, ["wk_banned"])))
+        return groups + [[name for name, status in accounts.values() if not status.startswith("scrobble_banned")]]
+
+
+
+    def hyphen_album(argument: str, artist_from: list[list[str]]) -> str:
+        """'artist - album' of an album whose own name has a hyphen (it looks like artist and album), '' if it isn't one"""
+        pair = utl_m.split_pair(argument)
+        key  = utl_m.album_key(argument)
+        if pair is None or utl_su.scrobbled(utl_m.fm_connection().cursor(), "artist_key = ? AND album_key = ?", [utl_m.artist_key(pair[0]), utl_m.album_key(pair[1])]):
+            return ""
+        found = utl_tg.top_matched_artist({"type": "album without artist", "name_key": key}, artist_from)
+        return utl_su.suggested_pair(found[0], key, "album")[1] if found else ""
+
+
+
     async def cover(ctx, args: list[str]) -> None:
-        """album without artist: the album of the artist with the most plays on this server (in DMs: your plays, then all users of this bot)"""
+        """album without artist: the one of the artist with the most plays (see cover_users), without any match: the closest spelling"""
+        argument, closest = ' '.join(args), None
         async with ctx.typing():
-            if ctx.guild:
-                artist_from = [list(utl_m.server_lfm_members(ctx.guild, ["wk_banned"]))]
-            else:
-                accounts = utl_m.lfm_accounts()
-                own = accounts.get(ctx.author.id)
-                artist_from = ([[own[0]]] if own else []) + [[name for name, status in accounts.values() if not status.startswith("scrobble_banned")]]
-            target = await utl_tg.find_target(ctx, ' '.join(args), "album", artist_from)
+            artist_from = await asyncio.to_thread(ScrobbleInfoFunctions.cover_users, ctx)
+            full_name   = await asyncio.to_thread(ScrobbleInfoFunctions.hyphen_album, argument, artist_from)
+            target      = await utl_tg.find_target(ctx, full_name or argument, "album", artist_from)
             if target is None:
                 return
+            if "without artist" in target["type"] or not target["image"]: # (no suggestion if the album was scrobbled: it just has no cover)
+                closest = await asyncio.to_thread(utl_su.suggestion, argument, "album", artist_from[-1], artist_from) if not full_name else None
+                if closest:
+                    target = await utl_tg.find_target(ctx, closest[1], "album")
+                    if target is None:
+                        return
         if "without artist" in target["type"]:
-            await ctx.send(f"Could not find this album in the scrobbles {'of this server' if ctx.guild else 'of this bot'}. Please specify the album as `<artist> - <album>`.")
+            await ctx.send("Could not find this album or a similar one in the scrobbles of this bot. Please specify the album as `<artist> - <album>`.")
             return
         image, spoiler = await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, target["artist"], target["name"], target["image"])
         if not image:
@@ -114,7 +140,10 @@ class ScrobbleInfoFunctions():
             return
         await ctx.send(f"||{image}||" if spoiler else image)
         extra = "\n`(cover is marked as NSFW)`" if spoiler or image == NSFW_IMAGE else ""
-        await ctx.send(embed=discord.Embed(description=f"{utl_t.clean_text_escape_markdown(target['artist'])} - {utl_t.clean_text_escape_markdown(target['name'])}{extra}", color=INFO_COLOUR))
+        embed = discord.Embed(description=f"{utl_t.clean_text_escape_markdown(target['artist'])} - {utl_t.clean_text_escape_markdown(target['name'])}{extra}", color=INFO_COLOUR)
+        if closest:
+            embed.set_footer(text=utl_s.shorten(f"closest match to: {argument}", 2048))
+        await ctx.send(embed=embed)
 
 
 

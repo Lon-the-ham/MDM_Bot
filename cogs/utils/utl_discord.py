@@ -343,6 +343,25 @@ class DiscordUtils():
 
 
 
+    def decode_text(data: bytes) -> str:
+        """text of a file: UTF-8 (with or without BOM), UTF-16 with BOM, else as saved by older Windows programs"""
+        encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig" # (-sig: without the BOM of e.g. Excel files)
+        try:
+            text = data.decode(encoding)
+        except UnicodeDecodeError:
+            text = data.decode("cp1252", errors="replace")
+        return text.replace("\0", "")
+
+
+
+    def csv_cells(line: str) -> list[str]:
+        """cells of a line of a .csv file, a single | belongs to the text (as a quote it would swallow the following cells and lines)"""
+        if line.count("|") % 2:
+            return line.split(";")
+        return next(csv.reader([line], delimiter=";", quotechar='|'), [])
+
+
+
     async def read_table_attachment(ctx, max_rows: int, min_columns: int = 1, max_bytes: int = 5_000_000):
         """rows (cells stripped, empty rows and rows with fewer than min_columns cells left out) of the attached .txt or .csv file,
         None (after sending a message) if not usable"""
@@ -354,11 +373,8 @@ class DiscordUtils():
         if attachment.size > max_bytes:
             await ctx.send("Error: File is too large.")
             return None
-        text = (await attachment.read()).decode("utf-8-sig", errors="replace") # -sig: without the BOM of e.g. Excel files
-        if filename.endswith(".csv"):
-            rows = list(csv.reader(io.StringIO(text), delimiter=";", quotechar='|'))
-        else:
-            rows = [line.split("\t") for line in text.splitlines()]
+        lines = DiscordUtils.decode_text(await attachment.read()).splitlines()
+        rows  = [DiscordUtils.csv_cells(line) if filename.endswith(".csv") else line.split("\t") for line in lines]
         rows = [[cell.strip() for cell in row] for row in rows if len(row) >= min_columns and any(cell.strip() for cell in row)]
         if len(rows) > max_rows:
             await ctx.send(f"Error: File is too large (more than {max_rows} lines).")

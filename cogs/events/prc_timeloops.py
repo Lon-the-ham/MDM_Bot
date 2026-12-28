@@ -10,6 +10,7 @@ from cogs.events.fnc_due_reminders     import DueReminderFunctions      as fnc_d
 from cogs.events.fnc_exchangerates     import ExchangeRateFunctions     as fnc_exr
 from cogs.events.fnc_maintenance       import MaintenanceFunctions      as fnc_mt
 from cogs.events.fnc_music_maintenance import MusicMaintenanceFunctions as fnc_mm
+from cogs.music.utl_suggest            import SuggestionKeys
 from cogs.utils.utl_discord            import DiscordUtils              as utl_d
 from cogs.utils.utl_general            import GeneralUtils              as utl_g
 from cogs.utils.utl_simple             import SimpleUtils               as utl_s
@@ -17,7 +18,7 @@ from cogs.utils.utl_simple             import SimpleUtils               as utl_s
 # COG for tasks that run in regular time intervals
 # minutely: reminders, unmuting | hourly: role check, scrobble auto-update | daily (at the update time): exchange rates, emoji check, inactivity filter, Metal Archives and RYM matching, clean up
 # every few minutes (host setting): automatic music info fetch (artists and albums)
-# every minute (host setting 'genre caches'): building, updating or removing the genre caches
+# every minute (host setting 'genre caches'): building, updating or removing the genre caches; first reading the names for spelling suggestions
 
 
 
@@ -206,6 +207,8 @@ class TimeLoops(commands.Cog):
     @tasks.loop(minutes=1.0) # (every minute: a change of the host setting or new tags take effect right away, a cloud download gets a rebuilt plays cache)
     async def genre_cache_check(self):
         try:
+            if self.bot.is_active():
+                SuggestionKeys.warm_up() # (only until the names are in memory, also on an instance that gets activated later)
             await fnc_mm.genre_caches()
         except Exception as e:
             await self.timeloop_error(e, "genre_cache_check")

@@ -45,10 +45,11 @@ class StatsFunctions():
     #########################################################################################################
 
 
-    async def user_target(ctx, args: list[str], wk_type: str, with_time: bool = False):
+    async def user_target(ctx, args: list[str], wk_type: str, with_time: bool = False, check_image: bool = True):
         """(member, lfm_name, target, timeframe) for a user's plays of an artist/album/track, target None if there is no usable account or nothing was found
         without artist: the artist the user scrobbled it most of (then the server members), with '--all' all matching artists combined
-        with_time: a timeframe can be given besides the name (see split_artist_options), otherwise the timeframe is NOT_GIVEN"""
+        with_time: a timeframe can be given besides the name (see split_artist_options), otherwise the timeframe is NOT_GIVEN
+        check_image: see utl_targets.lookup"""
         argument, combine = utl_m.split_all_flag(' '.join(args))
         member, lfm_name, rest = await utl_m.user_and_lfm(ctx, argument.split())
         if lfm_name is None:
@@ -57,9 +58,9 @@ class StatsFunctions():
         if not combine and wk_type != "genre":
             artist_from = [[lfm_name]] + ([list(utl_m.server_lfm_members(ctx.guild, ["wk_banned"]))] if ctx.guild else [])
         if with_time:
-            timelength, target = await StatsFunctions.plays_target(ctx, rest, wk_type, artist_from)
+            timelength, target = await StatsFunctions.plays_target(ctx, rest, wk_type, artist_from, check_image)
             return member, lfm_name, target, timelength
-        return member, lfm_name, await utl_tg.find_target(ctx, ' '.join(rest), wk_type, artist_from), NOT_GIVEN
+        return member, lfm_name, await utl_tg.find_target(ctx, ' '.join(rest), wk_type, artist_from, check_image=check_image), NOT_GIVEN
 
 
 
@@ -90,7 +91,7 @@ class StatsFunctions():
 
 
 
-    async def plays_target(ctx, args: list[str], wk_type: str, artist_from=None) -> tuple:
+    async def plays_target(ctx, args: list[str], wk_type: str, artist_from=None, check_image: bool = True) -> tuple:
         """(timeframe, target or None) from arguments without user: a genre, or an artist/album/track (see utl_targets.find_target)"""
         options = await StatsFunctions.artist_options(ctx, args, NOT_GIVEN, "c", wk_type, False, True)
         if options is None:
@@ -98,7 +99,7 @@ class StatsFunctions():
         timelength, _, rest = options
         if wk_type == "genre":
             return timelength, await StatsFunctions.genre_target(ctx, rest)
-        return timelength, await utl_tg.find_target(ctx, ' '.join(rest), wk_type, artist_from)
+        return timelength, await utl_tg.find_target(ctx, ' '.join(rest), wk_type, artist_from, check_image=check_image)
 
 
 
@@ -360,7 +361,7 @@ class StatsFunctions():
         timelength, rule, rest = options
 
         async with ctx.typing():
-            target = await utl_tg.find_target(ctx, ' '.join(rest), "artist")
+            target = await utl_tg.find_target(ctx, ' '.join(rest), "artist", check_image=False)
         if target is not None:
             await StatsFunctions.send_server_list(ctx, wk_type, timelength, rule, target)
 
@@ -406,7 +407,7 @@ class StatsFunctions():
         timelength, _, rest = options
         since, until, _ = utl_sc.top_bounds(timelength, utl_s.utcnow())
         async with ctx.typing():
-            target = await utl_tg.find_target(ctx, ' '.join(rest), "artist")
+            target = await utl_tg.find_target(ctx, ' '.join(rest), "artist", check_image=False)
             if target is None:
                 return
             result = await asyncio.to_thread(StatsFunctions.artist_items_fetch, lfm_name, target["artist_key"], wk_type, since, until)
@@ -774,7 +775,7 @@ class StatsFunctions():
         """album without artist: the artist the user scrobbled it most of (or the server members, if the user has no plays)
         with '--all' the tracks of all matching artists combined"""
         async with ctx.typing():
-            member, lfm_name, target, timelength = await StatsFunctions.user_target(ctx, args, "album", with_time=True)
+            member, lfm_name, target, timelength = await StatsFunctions.user_target(ctx, args, "album", with_time=True, check_image=False)
             if target is None:
                 return
             timelength = None if timelength is NOT_GIVEN else timelength

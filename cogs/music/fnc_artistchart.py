@@ -158,7 +158,7 @@ class ArtistChartFunctions():
             return
 
         async with ctx.typing():
-            target = await utl_tg.find_target(ctx, ' '.join(rest), "artist", fetch_tags=False) # (the chart shows no tags: no last.fm request for them)
+            target = await utl_tg.find_target(ctx, ' '.join(rest), "artist", fetch_tags=False, check_image=False) # (the chart shows no tags or artist image: no requests for them)
             if target is None:
                 return
 

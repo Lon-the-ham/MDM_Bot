@@ -1481,7 +1481,7 @@ aliases: `importimages`
 
 🔒 Import custom images from TXT or CSV
 
-Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the first column is the artist, the second the album (empty if the image is for the artist themselves) and the third the URL of the image.
+Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the first column is the artist, the second the album (empty if the image is for the artist themselves) and the third the URL of the image. At most 10,000 lines. Lines without artist or complete link or with more than three columns are skipped (in a .csv file put links and names with semicolons between two `|`). The bot shows how many of the new names no one has scrobbled. Unlike with [`-setimage`](#%EF%B8%8F-setimage) the bot doesn't check whether the links work.
 
 ### ▶️ ms
 
@@ -1600,7 +1600,7 @@ aliases: `delimage`
 
 🔒 Remove custom artist or album image
 
-`-removeimage <artist>` or `-removeimage <artist>; <album>`, with semicolons separating the arguments.
+`-removeimage <artist>` or `-removeimage <artist>; <album>`, with semicolons separating the arguments (`<artist> - <album>` works too). For an artist with ` - ` in the name put a semicolon after it: `-removeimage <artist>;`. Album names with semicolons only work in the form `<artist>; <album>`.
 
 ### ▶️ sa
 
@@ -1670,7 +1670,9 @@ aliases: `addimage`
 
 🔒 Set artist or album image
 
-`-setimage <artist>; <url>` or `-setimage <artist>; <album>; <url>`, with semicolons separating the arguments. Custom images are preferred over images from last.fm or Spotify.
+`-setimage <artist>; <url>` or `-setimage <artist>; <album>; <url>`, with semicolons separating the arguments (`<artist> - <album>; <url>` works too). For an artist with ` - ` in the name use two semicolons: `-setimage <artist>; ; <url>`. Album names with semicolons only work in the form `<artist>; <album>; <url>`. The link has to lead to the image itself, not to a web page. The bot notes if the site didn't confirm that it is an image (e.g. because it is down). The bot notes if no one has scrobbled the artist or album (e.g. a misspelled name). Custom images are preferred over images from last.fm or Spotify.
+
+When [`-cover`](#%EF%B8%8F-cover), [`-wk`](#%EF%B8%8F-wk), [`-wka`](#%EF%B8%8F-wka) or [`-ai`](#%EF%B8%8F-ai) come across a custom image whose link is broken, the bot removes it, with a message in the main server's bot channel. A link that is already broken can't be set. Links to Discord attachments aren't checked, as they expire outside of Discord.
 
 ### ▶️ setnsfw
 
@@ -2127,7 +2129,9 @@ aliases: `co`, `cov`, `albumart`, `albumcover`
 
 Shows an album cover
 
-`-cover <artist> - <album>`, or just `-cover <album>` (the album of the artist with the most plays of it on this server), or without argument for the album you are listening to. Covers marked with [`-setnsfw`](#%EF%B8%8F-setnsfw) are spoilered (or as set with [`-set nsfw`](#%EF%B8%8F-set-nsfw)).
+`-cover <artist> - <album>`, or just `-cover <album>`, or without argument for the album you are listening to. Covers marked with [`-setnsfw`](#%EF%B8%8F-setnsfw) are spoilered (or as set with [`-set nsfw`](#%EF%B8%8F-set-nsfw)).
+
+Without artist, the bot takes the artist you have the most plays of this album from. If you have none, the plays on this server count, then those of all users of this bot. If nobody has scrobbled the album, you get the one with the closest spelling (also for a misspelled `<artist> - <album>` without cover); the footer then says what it was matched to.
 
 ### ▶️ membertimeline
 
