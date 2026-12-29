@@ -3181,7 +3181,7 @@ The database backups (`.zip` files in the bot channel) contain all `.db` files e
 
 ### ▶️ hostsetting
 
-aliases: `hostset`
+aliases: `hostcom`, `hostcommand`, `hostset`
 
 🔒💻 Settings only for the host of a bot instance
 

@@ -88,7 +88,7 @@ class Administration_of_Bot_Instance(commands.Cog):
 
 
 
-    @commands.command(name="hostsetting", aliases = ["hostset"])
+    @commands.command(name="hostsetting", aliases = ["hostcom", "hostcommand", "hostset"])
     async def _hostsetting(self, ctx, *, args: str = ""):
         """🔒💻 Settings only for the host of a bot instance
 
