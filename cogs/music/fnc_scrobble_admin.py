@@ -107,16 +107,18 @@ class ScrobbleAdminFunctions():
         result = {}
         try:
             # one pass over the scrobbles for all three kinds (instead of one sorting pass each): their distinct artist/album/track combinations
-            conFm.execute("CREATE TEMP TABLE stat_scrobbled AS SELECT DISTINCT artist_key, album_key, track_key FROM scrobbles WHERE artist_key != ''")
+            # (INDEXED BY: this index has all three keys, SQLite would choose one without them and look up each scrobble in the table; GROUP BY: sorted, which makes the steps below faster)
+            conFm.execute("""CREATE TEMP TABLE stat_scrobbled AS SELECT artist_key, album_key, track_key FROM scrobbles INDEXED BY scrobbles_user_artist_time
+                             WHERE artist_key != '' GROUP BY artist_key, album_key, track_key""")
             for kind, (table, keys) in INFO_STAT_TABLES.items():
                 key_list = ', '.join(keys)
                 filled   = ' AND '.join(f"{key} != ''" for key in keys)
-                # one pass over the info table: per entry (key) and field/service whether it has it, and per field whether any service has it
+                # one pass over the info table: per entry (key) and field/service whether it has it, and per field whether any service has it (NOT INDEXED: reads the table in one go)
                 pairs    = [(field, service, condition) for field, services in INFO_STAT_COLUMNS[kind].items() for service, condition in services.items()]
                 columns  = [f"MAX({condition}) AS c{i}" for i, (_, _, condition) in enumerate(pairs)]
                 columns += [f"MAX({' OR '.join(services.values())}) AS any_{field}" for field, services in INFO_STAT_COLUMNS[kind].items()]
                 conFm.execute("DROP TABLE IF EXISTS stat_info")
-                conFm.execute(f"CREATE TEMP TABLE stat_info AS SELECT {key_list}, {', '.join(columns)} FROM {table} WHERE {filled} GROUP BY {key_list}")
+                conFm.execute(f"CREATE TEMP TABLE stat_info AS SELECT {key_list}, {', '.join(columns)} FROM {table} NOT INDEXED WHERE {filled} GROUP BY {key_list}")
                 scrobbled = f"SELECT DISTINCT {key_list} FROM stat_scrobbled WHERE {filled}"
                 count     = conFm.execute(f"SELECT COUNT(*) FROM ({scrobbled})").fetchone()[0]
                 without   = None if kind == "tracks" else conFm.execute(f"SELECT COUNT(*) FROM ({scrobbled} EXCEPT SELECT {key_list} FROM stat_info)").fetchone()[0]
