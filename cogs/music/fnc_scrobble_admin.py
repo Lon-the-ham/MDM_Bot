@@ -122,7 +122,8 @@ class ScrobbleAdminFunctions():
                 without   = None if kind == "tracks" else conFm.execute(f"SELECT COUNT(*) FROM ({scrobbled} EXCEPT SELECT {key_list} FROM stat_info)").fetchone()[0]
                 info      = conFm.execute("SELECT COUNT(*) FROM stat_info").fetchone()[0]
                 # the numbers per service only count scrobbled ones (album lookups also save the tracks nobody played)
-                conFm.execute(f"DELETE FROM stat_info WHERE ({key_list}) NOT IN ({scrobbled})")
+                # (no NOT IN with several keys: SQLite would go through all scrobbled ones for each entry that isn't among them, which takes hours)
+                conFm.execute(f"DELETE FROM stat_info WHERE rowid NOT IN (SELECT rowid FROM stat_info WHERE ({key_list}) IN ({scrobbled}))")
                 row       = conFm.execute(f"SELECT {', '.join(f'SUM(c{i})' for i in range(len(pairs)))} FROM stat_info").fetchone()
                 fields    = {field: {} for field in INFO_STAT_COLUMNS[kind]}
                 for i, (field, service, _) in enumerate(pairs):
