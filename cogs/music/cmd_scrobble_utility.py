@@ -1,16 +1,16 @@
-from   discord.ext                    import commands
-from   cogs.admin.fnc_settings        import SettingsFunctions       as fnc_set
-from   cogs.utils.utl_checks          import ComCheckUtils           as utl_c
-from   cogs.utils.utl_general         import GeneralUtils            as utl_g
-from   cogs.music.fnc_scrobble_update import ScrobbleUpdateFunctions as fnc_su
-from   cogs.music.fnc_whoknows        import WhoKnowsFunctions       as fnc_wk
-from   cogs.music.fnc_crowns          import CrownFunctions          as fnc_cr
-from   cogs.music.fnc_scrobble_stats  import StatsFunctions          as fnc_st
-from   cogs.music.fnc_scrobble_user   import UserStatsFunctions      as fnc_us
-from   cogs.music.fnc_year_review     import YearReviewFunctions     as fnc_yr
-from   cogs.music.fnc_scrobble_info   import ScrobbleInfoFunctions   as fnc_si
-from   cogs.music.fnc_recommend       import RecommendFunctions      as fnc_rec
-from   cogs.music.fnc_scrobble_admin  import ScrobbleAdminFunctions  as fnc_sa
+from   discord.ext                                import commands
+from   cogs.admin.fnc_settings                    import SettingsFunctions       as fnc_set
+from   cogs.utils.utl_checks                      import ComCheckUtils           as utl_c
+from   cogs.utils.utl_general                     import GeneralUtils            as utl_g
+from   cogs.music.maintenance.fnc_scrobble_update import ScrobbleUpdateFunctions as fnc_su
+from   cogs.music.stats.fnc_whoknows              import WhoKnowsFunctions       as fnc_wk
+from   cogs.music.stats.fnc_crowns                import CrownFunctions          as fnc_cr
+from   cogs.music.stats.fnc_scrobble_stats        import StatsFunctions          as fnc_st
+from   cogs.music.stats.fnc_scrobble_user         import UserStatsFunctions      as fnc_us
+from   cogs.music.stats.fnc_year_review           import YearReviewFunctions     as fnc_yr
+from   cogs.music.stats.fnc_scrobble_info         import ScrobbleInfoFunctions   as fnc_si
+from   cogs.music.external.fnc_recommend          import RecommendFunctions      as fnc_rec
+from   cogs.music.maintenance.fnc_scrobble_admin  import ScrobbleAdminFunctions  as fnc_sa
 
 # COG FOR THE SCROBBLE DATABASE (UPDATES, STATISTICS, WHO KNOWS, CROWNS, ALIASES)
 # (the plays commands with graphs, ap/abp/atp/gp and their server versions, are in cmd_scrobble_visualization)

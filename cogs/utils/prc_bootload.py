@@ -148,7 +148,7 @@ class BootLoadFunctions():
         # Metal Archives: the matched band, its tags, the release types (see utl_metallum), and the MA data itself in its own database
         utl_g.add_missing_columns('databases/music/fm.db', "info_artists", ["ma_id integer", "ma_match text", "ma_tags text", "ma_tags_updated integer"])
         utl_g.add_missing_columns('databases/music/fm.db', "info_releases", ["ma_release_type text", "ma_year integer", "ma_release_type_updated integer"])
-        from cogs.music.utl_metallum import MetallumUtils as utl_ma # (here: the music utilities aren't needed elsewhere at start-up)
+        from cogs.music.external.utl_metallum import MetallumUtils as utl_ma # (here: the music utilities aren't needed elsewhere at start-up)
         utl_ma.create_database()
 
 
@@ -283,7 +283,7 @@ class BootLoadFunctions():
     def setup_genre_aliases() -> None:
         """loads the admin genre aliases (-genrealias) into utl_genres"""
         try:
-            from cogs.music.utl_music import MusicUtils as utl_m # (here: the music utilities aren't needed elsewhere at start-up)
+            from cogs.music.core.utl_music import MusicUtils as utl_m # (here: the music utilities aren't needed elsewhere at start-up)
             utl_m.load_genre_aliases()
         except Exception as e:
             utl_s.debug("> error while loading genre aliases:", e)

@@ -1,16 +1,16 @@
 import asyncio
 import os
 
-from cogs.music.utl_metallum  import MetallumUtils as utl_ma
-from cogs.music.utl_music     import MusicUtils    as utl_m
-from cogs.music.utl_rym       import RymUtils      as utl_rym
-from cogs.music.utl_scrobbles import ScrobbleUtils as utl_sc
-from cogs.utils.utl_checks    import ComCheckUtils as utl_c
-from cogs.utils.utl_defaults  import MUSIC_INFO_DEFAULTS, YOUTUBE_DOWNLOAD_MODES
-from cogs.utils.utl_general   import GeneralUtils  as utl_g
-from cogs.utils.utl_simple    import SimpleUtils   as utl_s
-from cogs.utils.utl_time      import TimeUtils     as utl_tm
-from cogs.utils.utl_time      import WEEKDAYS
+from cogs.music.core.utl_music        import MusicUtils    as utl_m
+from cogs.music.core.utl_scrobbles    import ScrobbleUtils as utl_sc
+from cogs.music.external.utl_metallum import MetallumUtils as utl_ma
+from cogs.music.external.utl_rym      import RymUtils      as utl_rym
+from cogs.utils.utl_checks            import ComCheckUtils as utl_c
+from cogs.utils.utl_defaults          import MUSIC_INFO_DEFAULTS, YOUTUBE_DOWNLOAD_MODES
+from cogs.utils.utl_general           import GeneralUtils  as utl_g
+from cogs.utils.utl_simple            import SimpleUtils   as utl_s
+from cogs.utils.utl_time              import TimeUtils     as utl_tm
+from cogs.utils.utl_time              import WEEKDAYS
 
 # HOST SETTINGS (hostsetting command): settings of a single instance, in 0host.db
 

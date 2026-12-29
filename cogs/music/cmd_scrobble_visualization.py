@@ -1,13 +1,13 @@
-from   discord.ext                   import commands
-from   cogs.music.fnc_artistchart    import ArtistChartFunctions    as fnc_ac
-from   cogs.music.fnc_chart          import ChartFunctions          as fnc_ch
-from   cogs.music.fnc_genrewheel     import GenreWheelFunctions     as fnc_gw
-from   cogs.music.fnc_listeningclock import ListeningClockFunctions as fnc_lc
-from   cogs.music.fnc_noodles        import NoodleFunctions         as fnc_nd
-from   cogs.music.fnc_racechart      import RaceChartFunctions      as fnc_rc
-from   cogs.music.fnc_scrobble_stats import StatsFunctions          as fnc_st
-from   cogs.music.utl_charts         import ChartUtils              as utl_ch
-from   cogs.utils.utl_checks         import ComCheckUtils           as utl_c
+from   discord.ext                          import commands
+from   cogs.music.charts.fnc_artistchart    import ArtistChartFunctions    as fnc_ac
+from   cogs.music.charts.fnc_chart          import ChartFunctions          as fnc_ch
+from   cogs.music.charts.fnc_genrewheel     import GenreWheelFunctions     as fnc_gw
+from   cogs.music.charts.fnc_listeningclock import ListeningClockFunctions as fnc_lc
+from   cogs.music.charts.fnc_noodles        import NoodleFunctions         as fnc_nd
+from   cogs.music.charts.fnc_racechart      import RaceChartFunctions      as fnc_rc
+from   cogs.music.charts.utl_charts         import ChartUtils              as utl_ch
+from   cogs.music.stats.fnc_scrobble_stats  import StatsFunctions          as fnc_st
+from   cogs.utils.utl_checks                import ComCheckUtils           as utl_c
 
 # COG FOR SCROBBLE VISUALISATIONS (RACE CHARTS, IMAGE CHARTS, LISTENING CLOCK, GENRE NOODLES, GENRE WHEEL, PLAYS GRAPHS)
 # the needed modules (pandas, bar_chart_race, Pillow) are optional, the commands are turned off without them

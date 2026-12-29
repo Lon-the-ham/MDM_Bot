@@ -1,9 +1,9 @@
-from   discord.ext                import commands
-from   cogs.music.fnc_fake_np    import FakeNpFunctions     as fnc_fnp
-from   cogs.music.fnc_fm         import FmFunctions         as fnc_fm
-from   cogs.music.fnc_nowplaying import NowPlayingFunctions as fnc_np
-from   cogs.music.fnc_tags       import TagFunctions        as fnc_tag
-from   cogs.utils.utl_checks     import ComCheckUtils       as utl_c
+from   discord.ext                          import commands
+from   cogs.music.nowplaying.fnc_fake_np    import FakeNpFunctions     as fnc_fnp
+from   cogs.music.nowplaying.fnc_fm         import FmFunctions         as fnc_fm
+from   cogs.music.nowplaying.fnc_nowplaying import NowPlayingFunctions as fnc_np
+from   cogs.music.nowplaying.fnc_tags       import TagFunctions        as fnc_tag
+from   cogs.utils.utl_checks                import ComCheckUtils       as utl_c
 
 # COG FOR NOW PLAYING AND LAST.FM ACCOUNT SETTINGS
 # commands without x use the standard tags, commands with x the user's custom tag settings (see <prefix>tagsettings)

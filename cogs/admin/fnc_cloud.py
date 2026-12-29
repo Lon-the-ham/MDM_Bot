@@ -1,10 +1,10 @@
 import asyncio
 
-from cogs.admin.utl_backup    import BackupUtils       as utl_bu
-from cogs.music.utl_scrobbles import ScrobbleUtils     as utl_sc
-from cogs.music.utl_music     import MusicUtils        as utl_m
-from cogs.utils.prc_bootload  import BootLoadFunctions as blf
-from cogs.utils.utl_discord   import DiscordUtils      as utl_d
+from cogs.admin.utl_backup         import BackupUtils       as utl_bu
+from cogs.music.core.utl_scrobbles import ScrobbleUtils     as utl_sc
+from cogs.music.core.utl_music     import MusicUtils        as utl_m
+from cogs.utils.prc_bootload       import BootLoadFunctions as blf
+from cogs.utils.utl_discord        import DiscordUtils      as utl_d
 
 
 

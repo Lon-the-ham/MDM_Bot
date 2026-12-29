@@ -4,15 +4,15 @@ import io
 import math
 import re
 
-from cogs.music.utl_charts         import ChartUtils          as utl_ch
-from cogs.music.utl_charts         import CHART_PIXELS, MAX_CELL_PIXELS, MAX_SIZE
-from cogs.music.utl_image_requests import ImageRequestUtils   as utl_ir
-from cogs.music.utl_music          import MusicUtils          as utl_m
-from cogs.userown.fnc_memo         import MemoFunctions       as fnc_m
-from cogs.utils.utl_discord        import DiscordUtils        as utl_d
-from cogs.utils.utl_fonts          import FontStack
-from cogs.utils.utl_simple         import SimpleUtils         as utl_s
-from cogs.utils.utl_trans          import TransformationUtils as utl_t
+from cogs.music.charts.utl_charts              import ChartUtils          as utl_ch
+from cogs.music.charts.utl_charts              import CHART_PIXELS, MAX_CELL_PIXELS, MAX_SIZE
+from cogs.music.core.utl_music                 import MusicUtils          as utl_m
+from cogs.music.maintenance.utl_image_requests import ImageRequestUtils   as utl_ir
+from cogs.userown.fnc_memo                     import MemoFunctions       as fnc_m
+from cogs.utils.utl_discord                    import DiscordUtils        as utl_d
+from cogs.utils.utl_fonts                      import FontStack
+from cogs.utils.utl_simple                     import SimpleUtils         as utl_s
+from cogs.utils.utl_trans                      import TransformationUtils as utl_t
 try:
     from PIL import Image, ImageDraw
 except ImportError:

@@ -5,22 +5,22 @@ import pytz
 import time
 import types
 
-from cogs.music.utl_caches         import CacheUtils          as utl_ca
-from cogs.music.utl_genre_data     import GenreDataUtils      as utl_gd
-from cogs.music.utl_image_requests import ImageRequestUtils   as utl_ir
-from cogs.music.utl_metallum       import MetallumUtils       as utl_ma
-from cogs.music.utl_music          import MusicUtils          as utl_m
-from cogs.music.utl_music          import LastfmKeyError, LastfmUnavailable
-from cogs.music.utl_music_info     import MusicInfoUtils      as utl_mi
-from cogs.music.utl_music_info     import ALBUM_TIMES, ARTIST_TIMES, MusicBrainzBusy
-from cogs.music.utl_rym            import RymUtils            as utl_rym, RymDatabaseError
-from cogs.music.utl_scrobbles      import ScrobbleUtils       as utl_sc
-from cogs.utils.utl_defaults       import IMAGE_REPORT_TIME, MUSIC_INFO_DEFAULTS
-from cogs.utils.utl_general        import GeneralUtils        as utl_g
-from cogs.utils.utl_simple         import SimpleUtils         as utl_s
-from cogs.utils.utl_time           import DAY
-from cogs.utils.utl_time           import TimeUtils           as utl_tm
-from cogs.utils.utl_trans          import TransformationUtils as utl_t
+from cogs.music.core.utl_caches                import CacheUtils          as utl_ca
+from cogs.music.core.utl_genre_data            import GenreDataUtils      as utl_gd
+from cogs.music.core.utl_music                 import MusicUtils          as utl_m
+from cogs.music.core.utl_music                 import LastfmKeyError, LastfmUnavailable
+from cogs.music.core.utl_music_info            import MusicInfoUtils      as utl_mi
+from cogs.music.core.utl_music_info            import ALBUM_TIMES, ARTIST_TIMES, MusicBrainzBusy
+from cogs.music.core.utl_scrobbles             import ScrobbleUtils       as utl_sc
+from cogs.music.external.utl_metallum          import MetallumUtils       as utl_ma
+from cogs.music.external.utl_rym               import RymUtils            as utl_rym, RymDatabaseError
+from cogs.music.maintenance.utl_image_requests import ImageRequestUtils   as utl_ir
+from cogs.utils.utl_defaults                   import IMAGE_REPORT_TIME, MUSIC_INFO_DEFAULTS
+from cogs.utils.utl_general                    import GeneralUtils        as utl_g
+from cogs.utils.utl_simple                     import SimpleUtils         as utl_s
+from cogs.utils.utl_time                       import DAY
+from cogs.utils.utl_time                       import TimeUtils           as utl_tm
+from cogs.utils.utl_trans                      import TransformationUtils as utl_t
 
 # REGULAR MAINTENANCE TASKS OF THE MUSIC FEATURES (called by the time loops, the other tasks: fnc_maintenance)
 

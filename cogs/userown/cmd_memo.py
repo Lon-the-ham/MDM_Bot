@@ -1,9 +1,9 @@
-from   discord.ext                import commands
-from   cogs.music.utl_charts      import ChartUtils         as utl_ch
-from   cogs.utils.utl_checks      import ComCheckUtils      as utl_c
-from   cogs.utils.utl_general     import GeneralUtils       as utl_g
-from   cogs.userown.fnc_memo      import MemoFunctions      as fnc_m
-from   cogs.userown.fnc_memochart import MemoChartFunctions as fnc_mc
+from   discord.ext                  import commands
+from   cogs.music.charts.utl_charts import ChartUtils         as utl_ch
+from   cogs.utils.utl_checks        import ComCheckUtils      as utl_c
+from   cogs.utils.utl_general       import GeneralUtils       as utl_g
+from   cogs.userown.fnc_memo        import MemoFunctions      as fnc_m
+from   cogs.userown.fnc_memochart   import MemoChartFunctions as fnc_mc
 
 # COG FOR THE MEMO/BACKLOG
 # memos are saved per user (not per server), so they work on all servers and in DMs

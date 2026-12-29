@@ -10,7 +10,7 @@ from cogs.events.fnc_due_reminders     import DueReminderFunctions      as fnc_d
 from cogs.events.fnc_exchangerates     import ExchangeRateFunctions     as fnc_exr
 from cogs.events.fnc_maintenance       import MaintenanceFunctions      as fnc_mt
 from cogs.events.fnc_music_maintenance import MusicMaintenanceFunctions as fnc_mm
-from cogs.music.utl_suggest            import SuggestionKeys
+from cogs.music.core.utl_suggest       import SuggestionKeys
 from cogs.utils.utl_discord            import DiscordUtils              as utl_d
 from cogs.utils.utl_general            import GeneralUtils              as utl_g
 from cogs.utils.utl_simple             import SimpleUtils               as utl_s
