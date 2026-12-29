@@ -496,7 +496,7 @@ class DiscordUtils():
         if error_code == 12:
             return f"Command on cooldown, please wait a bit. {utl_g.emoji('shy')}"
         if error_code == 21:
-            return f"We are being rate limited ({service}). {utl_g.emoji('shy')}"
+            return f"Too many requests at the moment ({service}), please try again in a minute. {utl_g.emoji('shy')}"
         if error_code > 0:
             return f"Error with 3rd party service request ({service}): cooldown error {error_code}. {utl_g.emoji('panic')}"
         return ""

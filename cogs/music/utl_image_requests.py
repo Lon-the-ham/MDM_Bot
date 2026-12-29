@@ -161,7 +161,7 @@ class ImageRequestUtils():
 
 
 
-    def deny_user(user_id: int, numbers: list[int]) -> tuple[int, int]:
+    def remove_user(user_id: int, numbers: list[int]) -> tuple[int, int]:
         """removes the user from the requests, and the ones no one else made completely (not saved as denied: others can still request these images)
         returns the number of removed requests and of the ones that stay for others"""
         removed, left = 0, 0
@@ -180,7 +180,9 @@ class ImageRequestUtils():
 
 
     def merge(cur) -> None:
-        """one request per artist/album and link (after alias changes): lowest number, earliest date and position (only postponed if all of them were), all users, denied if one of them was"""
+        """after alias changes: requests for images that are already set removed, one request per artist/album and link: lowest number, earliest date and position (only postponed if all of them were), all users, denied if one of them was"""
+        for keys in cur.execute("SELECT DISTINCT artist_key, album_key, image_url FROM image_requests JOIN custom_images USING (artist_key, album_key, image_url)").fetchall():
+            ImageRequestUtils.remove_requests(cur, *keys)
         for artist_key, album_key, url, number, added, position, denied_by in cur.execute("""SELECT artist_key, album_key, image_url, MIN(request_id), MIN(utc_timestamp),
                                                                                                     CASE WHEN MAX(queue_timestamp = utc_timestamp) THEN MIN(utc_timestamp) ELSE MIN(queue_timestamp) END, MAX(denied_by)
                                                                                              FROM image_requests GROUP BY artist_key, album_key, image_url HAVING COUNT(*) > 1""").fetchall():

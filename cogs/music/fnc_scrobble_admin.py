@@ -46,6 +46,7 @@ REQUEST_NAME_LENGTH = 200
 QUEUE_COLOUR        = 0x468284
 QUEUE_PAGE_LENGTH   = 10
 QUEUE_NAME_LENGTH   = 60
+QUEUE_RESULT_LENGTH = 50 # names in the answer to approve/deny/postpone (so that the results of all numbers fit in)
 QUEUE_MAX_NUMBERS   = 10 # requests per approve/deny/postpone
 QUEUE_USERS         = 2  # names shown per list line
 QUEUE_BLOCKED       = 10 # shown blocked users
@@ -638,8 +639,8 @@ class ScrobbleAdminFunctions():
     #########################################################################################################
 
 
-    def request_name(artist: str, album: str) -> str:
-        return ScrobbleAdminFunctions.code(utl_s.shorten(f"{artist} - {album}" if album else artist, 2 * QUEUE_NAME_LENGTH))
+    def request_name(artist: str, album: str, length: int = 2 * QUEUE_NAME_LENGTH) -> str:
+        return ScrobbleAdminFunctions.code(utl_s.shorten(f"{artist} - {album}" if album else artist, length))
 
 
 
@@ -724,7 +725,7 @@ class ScrobbleAdminFunctions():
         command = f"{ctx.bot.prfx}imagequeue"
         return (f"`{command} artists` or `{command} albums`: the queue (with `az` sorted by artist)\n`{command} <number>`: one request with its image\n"
                 f"`{command} approve <numbers>`, `{command} deny <numbers>`, `{command} postpone <numbers>`: decide about requests\n"
-                f"`{command} deny user <@user>`: deny all open requests of a user\n`{command} block <@user>`, `{command} unblock <@user>`: whether a user can request images")
+                f"`{command} deny user <@user>`: remove all open requests of a user\n`{command} block <@user>`, `{command} unblock <@user>`: whether a user can request images")
 
 
 
@@ -800,7 +801,7 @@ class ScrobbleAdminFunctions():
         lines = []
         for n in numbers:
             result = results.get(n, "already denied" if n in entries and entries[n]["denied"] else "")
-            lines.append(f"`{n}.` " + (f"{ScrobbleAdminFunctions.request_name(entries[n]['artist'], entries[n]['album'])}: {result}" if result else "not in the queue (anymore)"))
+            lines.append(f"`{n}.` " + (f"{ScrobbleAdminFunctions.request_name(entries[n]['artist'], entries[n]['album'], QUEUE_RESULT_LENGTH)}: {result}" if result else "not in the queue (anymore)"))
         if action == "deny" and results:
             lines.append(f"-# Denied by mistake? {ctx.bot.prfx}imagequeue approve still works with these numbers.")
         if action == "approve" and any(entries[n]["album"] and results.get(n, "").startswith("approved") for n in chosen):
@@ -839,7 +840,7 @@ class ScrobbleAdminFunctions():
 
 
     async def queue_deny_user(ctx, text: str) -> None:
-        """denies all open requests of a user (e.g. spam) after a confirmation, the ones others made too stay for them"""
+        """removes all open requests of a user (e.g. spam) after a confirmation, the ones others made too stay for them"""
         entries = await asyncio.to_thread(utl_ir.open_requests)
         user    = ScrobbleAdminFunctions.queue_user(ctx, text, {user_id: name for entry in entries.values() for user_id, name in entry["users"]})
         if user is None:
@@ -851,10 +852,10 @@ class ScrobbleAdminFunctions():
             await ctx.send(f"There are no open requests by {shown}.")
             return
         albums  = sum(1 for n in numbers if entries[n]["album"])
-        if not await utl_d.confirmation_check(ctx, f"Deny all open requests by {shown} ({utl_ir.count_text(len(numbers) - albums, albums)})? Respond with `yes` or click ✅ to confirm."):
+        if not await utl_d.confirmation_check(ctx, f"Remove all open requests by {shown} ({utl_ir.count_text(len(numbers) - albums, albums)})? This can't be undone. Respond with `yes` or click ✅ to confirm."):
             return
-        denied, left = await asyncio.to_thread(utl_ir.deny_user, user[0], numbers)
-        await utl_d.safe_reply(ctx, f"Denied {denied} request{'' if denied == 1 else 's'} by {shown}."
+        removed, left = await asyncio.to_thread(utl_ir.remove_user, user[0], numbers)
+        await utl_d.safe_reply(ctx, f"Removed {removed} request{'' if removed == 1 else 's'} by {shown}."
                                + (f" {left} more stay{'s' if left == 1 else ''} in the queue, as others requested the same image, but without this user." if left else ""))
 
 
@@ -874,5 +875,5 @@ class ScrobbleAdminFunctions():
             return
         done  = await asyncio.to_thread(utl_ir.block_user, user_id, user[1], ctx.author.name)
         count = sum(1 for entry in entries.values() if user_id in dict(entry["users"]))
-        note  = f"\nTheir {count} open request{' stays' if count == 1 else 's stay'} in the queue, deny all with `{ctx.bot.prfx}imagequeue deny user {user_id}`." if count else ""
+        note  = f"\nTheir {count} open request{' stays' if count == 1 else 's stay'} in the queue, remove all with `{ctx.bot.prfx}imagequeue deny user {user_id}`." if count else ""
         await utl_d.safe_reply(ctx, (f"{shown} can't request images anymore." if done else f"{shown} already is blocked.") + note)

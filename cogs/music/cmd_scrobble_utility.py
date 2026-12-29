@@ -883,7 +883,7 @@ class Music_Scrobbling(commands.Cog):
         `<prefix>imagequeue artists` or `albums`: the queue, oldest first (with `az` sorted by artist)
         `<prefix>imagequeue <number>`: one request with its image
         `<prefix>imagequeue approve/deny/postpone <numbers>`
-        `<prefix>imagequeue deny user <@user>`: deny all open requests of a user
+        `<prefix>imagequeue deny user <@user>`: remove all open requests of a user
         `<prefix>imagequeue block/unblock <@user>`: whether a user can request images
         """
         await fnc_sa.image_queue(ctx, args.split())

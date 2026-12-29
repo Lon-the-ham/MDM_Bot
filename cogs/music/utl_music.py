@@ -945,7 +945,10 @@ class MusicUtils():
         parsed = parsed._replace(netloc=parsed.netloc.lower(), fragment="")
         imgur  = IMGUR_LINK.fullmatch(f"{parsed.hostname}{parsed.path}")
         if imgur:
-            return f"https://i.imgur.com/{imgur[1]}{imgur[2] or '.jpg'}" # (imgur sends the image in its real format for any ending)
+            animated = str(imgur[2]).lower() in [".gif", ".gifv"] # (.gifv is a web page)
+            return f"https://i.imgur.com/{imgur[1]}{'.gif' if animated else '.jpg'}" # (imgur sends the image in its real format for any ending)
+        if parsed.scheme == "http" and MusicUtils.is_known_host(parsed._replace(scheme="https").geturl()):
+            parsed = parsed._replace(scheme="https")
         if parsed.query and MusicUtils.is_known_host(url): # (only used against outdated copies there, e.g. photo.jpg?1234)
             parsed = parsed._replace(query="")
         return parsed.geturl()

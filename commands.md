@@ -1499,7 +1499,7 @@ Artist and album images users requested with [`-requestimage`](#%EF%B8%8F-reques
 | `-imagequeue approve <numbers>` | sets the images, like [`-setimage`](#%EF%B8%8F-setimage) |
 | `-imagequeue deny <numbers>` | removes the requests from the queue, the same image can't be requested again for this artist or album. Denied by mistake: `-imagequeue <number>` still shows the request and `-imagequeue approve <number>` still sets the image |
 | `-imagequeue postpone <numbers>` | moves the requests to the end of the queue |
-| `-imagequeue deny user <@user>` | removes all open requests of a user (e.g. spam); if others requested the same image, the request stays for them. The images can be requested again, also by this user unless you block them |
+| `-imagequeue deny user <@user>` | removes all open requests of a user (e.g. spam); if others requested the same image, the request stays for them. The images can be requested again, also by this user unless you block them. This can't be undone |
 | `-imagequeue block <@user>`, `-imagequeue unblock <@user>` | whether a user can request images, open requests stay |
 
 At most 10 numbers at once, they never change. For users a mention or ID, also of users who left the server. The names in the list link to the images, followed by the date and who requested them. Marks: `2 images` (there are 2 requests with different images for this artist or album), `replaces` (there already is a custom image) and `postponed`. If the bot can't draw an image into a chart anymore, it can't be approved and stays in the queue. If a mod sets the requested image with [`-setimage`](#%EF%B8%8F-setimage) or [`-imageimport`](#%EF%B8%8F-imageimport), the request is removed.

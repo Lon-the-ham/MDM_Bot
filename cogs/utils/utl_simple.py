@@ -156,7 +156,7 @@ class SimpleUtils():
             arg = arg[2:-1].removeprefix("!")
         elif not plain:
             return None
-        if arg.isdecimal() and int(arg) > 4194303: # smallest possible snowflake
+        if arg.isdecimal() and 4194303 < int(arg) < 2**63: # smallest possible snowflake, largest number the databases can save
             return int(arg)
         return None
 
