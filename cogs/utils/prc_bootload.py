@@ -291,8 +291,9 @@ class BootLoadFunctions():
 
 
     def setup_botsettings_defaults() -> None:
-        """default rows in botsettings.db where they are missing (e.g. on a new instance), existing rows (also customised ones) stay as they are:
-        emoji names without row, LibreTranslate mirrors if there are none"""
+        """default rows in botsettings.db where they are missing (e.g. on a new instance)
+        emoji: existing rows (also customised ones) stay as they are
+        LibreTranslate mirrors: the ones not in the default list (anymore) are removed, the others keep their priority"""
         conB  = sqlite3.connect('databases/botsettings.db')
         curB  = conB.cursor()
         known = {str(item[0]) for item in curB.execute("SELECT name FROM emoji").fetchall()}
@@ -300,9 +301,16 @@ class BootLoadFunctions():
         if missing:
             curB.executemany("INSERT INTO emoji VALUES (?, ?, ?, ?)", missing)
             utl_s.debug(f"> added {len(missing)} default emoji")
-        if curB.execute("SELECT 1 FROM mirrors WHERE service = ?", ("libre translate",)).fetchone() is None:
-            curB.executemany("INSERT INTO mirrors VALUES (?, ?, ?, ?)", [("libre translate", url, priority, "") for priority, url in enumerate(LIBRE_TRANSLATE_MIRRORS, start=1)])
-            utl_s.debug("> added default LibreTranslate mirrors")
+        known   = [item[0] for item in curB.execute("SELECT url FROM mirrors WHERE service = ?", ("libre translate",)).fetchall()]
+        old     = [url for url in known if url not in LIBRE_TRANSLATE_MIRRORS]
+        missing = [url for url in LIBRE_TRANSLATE_MIRRORS if url not in known]
+        if old:
+            curB.executemany("DELETE FROM mirrors WHERE service = ? AND url = ?", [("libre translate", url) for url in old])
+            utl_s.debug(f"> removed {len(old)} old LibreTranslate mirrors")
+        if missing:
+            last = curB.execute("SELECT COALESCE(MAX(priority), 0) FROM mirrors WHERE service = ?", ("libre translate",)).fetchone()[0]
+            curB.executemany("INSERT INTO mirrors VALUES (?, ?, ?, ?)", [("libre translate", url, priority, "") for priority, url in enumerate(missing, start=last + 1)])
+            utl_s.debug(f"> added {len(missing)} default LibreTranslate mirrors")
         conB.commit()
 
 

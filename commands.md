@@ -295,14 +295,14 @@ aliases: `tr`, `trans`
 
 Translate
 
-Translates a word or sentence, first argument must be the destination language code. Alternatively use e.g.  
-`-tr from <language 1> to <language 2>`  
+Translates a word or sentence, first argument must be the destination language code, e.g. `-tr de good morning`. Alternatively use e.g.  
+`-tr from <language 1> to <language 2> <text>`  
 to force translation from a specific language.
 
 Use `-trx` to also get information about the detected language of your query and the translator's confidence.
 
 If GoogleTranslate is enabled, you can use `-languages` to see which languages are supported.  
-If not the command will use LibreTranslate instead. You can also access the LibreTranslate translations if GoogleTranslate is enabled by using `-ltr` or `-ltrx`.
+If not (or if it refuses the request) the command will use LibreTranslate instead. You can also access the LibreTranslate translations if GoogleTranslate is enabled by using `-ltr` or `-ltrx`.
 
 ### ▶️ trx
 

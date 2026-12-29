@@ -111,7 +111,7 @@ class General_Utility(commands.Cog):
         Translates a word or sentence, first argument must be the destination language code.
 
         If GoogleTranslate is enabled, you can use `<prefix>languages` to see which languages are supported.
-        If not the command will use LibreTranslate instead.
+        If not (or if it refuses the request) the command will use LibreTranslate instead.
         """
         await fnc_trl.translate(ctx, args, True)
 

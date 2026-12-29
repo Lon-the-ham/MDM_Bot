@@ -183,8 +183,9 @@ EMOJI_DEFAULTS = {
 
 
 
-# LibreTranslate mirrors (fallback of the translate command), only written if the mirrors table has none: see https://github.com/LibreTranslate/LibreTranslate#mirrors
-LIBRE_TRANSLATE_MIRRORS = ["translate.terraprint.co", "trans.zillyhuhn.com", "translate.lotigara.ru"]
+# LibreTranslate mirrors without API key (fallback of the translate command), the mirrors table is adjusted to this list at start-up
+# more: https://docs.libretranslate.com/community/mirrors and https://github.com/shadersmods/libretranslate-remote-database (checked daily)
+LIBRE_TRANSLATE_MIRRORS = ["translate.adminforge.de", "translate.envs.net", "opentranslate.devol.it"]
 
 
 

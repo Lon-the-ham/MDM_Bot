@@ -51,7 +51,7 @@ LANGUAGES_EXTRA_DICT = {"ch": 'zh-cn', "zh": 'zh-cn', "jp": 'ja', "gr": 'el'}
 
 LANGUAGES_ALL_DICT = {**LANGUAGES_NAME_DICT, **LANGUAGES_FLAG_DICT, **LANGUAGES_EXTRA_DICT}
 
-LIBRE_CODES = {"zh-cn": "zh", "zh-tw": "zt", "iw": "he", "jw": "jv"} # LibreTranslate uses partly other codes than GoogleTranslate
+LIBRE_CODES = {"zh-cn": "zh", "zh-tw": "zt", "iw": "he", "jw": "jv", "no": "nb"} # LibreTranslate uses partly other codes than GoogleTranslate
 
 WRONG_PACKAGE_MSG = '`An error occurred:` Probably wrong googletranslate package.\nHost should try```pip uninstall googletrans```and then```pip install "googletrans>=4.0.2"```in console.'
 
@@ -121,7 +121,7 @@ class TranslationFunctions():
             return (await TranslationFunctions.google_call(translator.translate, text, src=src or "auto", dest=dest)).text
 
         # translate paragraphs separately
-        paragraphs = [p for p in text.split("\n") if p != ""]
+        paragraphs = [p for p in text.split("\n") if p.strip() != ""]
         translated = [(await TranslationFunctions.google_call(translator.translate, p, src=src or "auto", dest=dest)).text for p in paragraphs]
         return "\n\n".join(translated).strip() or "<empty message>"
 
@@ -154,7 +154,7 @@ class TranslationFunctions():
     async def google_translate(ctx, text: str, extra_info: bool) -> None:
         """raises if the translation fails"""
         async with ctx.typing():
-            translator = Translator()
+            translator = Translator(raise_exception=True) # (otherwise a refused request returns the untranslated text as "en" with confidence 1)
             from_to    = TranslationFunctions.from_to_languages(text)
 
             if from_to is not None:
@@ -189,7 +189,8 @@ class TranslationFunctions():
             detection = None
             if extra_info or "\n" in msg_to_translate:
                 detection = await TranslationFunctions.google_call(translator.detect, msg_to_translate)
-            source_language = detection.lang if detection else None
+            # (several or unknown detected languages: googletrans only accepts one it knows, so each paragraph is detected on its own)
+            source_language = TranslationFunctions.language_code(detection.lang) if detection and isinstance(detection.lang, str) else None
             msg_translated  = await TranslationFunctions.google_translate_text(translator, msg_to_translate, target_language, source_language)
 
             if extra_info:
@@ -203,15 +204,14 @@ class TranslationFunctions():
 
 
     def libre_get(mirror: str, language: str, query: str, source: str = "auto") -> dict:
-        target = TranslationFunctions.language_code(language)
-        if target is None:
-            # default language: English
-            target = "en"
-            query  = language + " " + query
-
+        """raises if the mirror doesn't return a translation"""
+        target   = TranslationFunctions.language_code(language)
         payload  = {'q': query, 'source': LIBRE_CODES.get(source, source), 'target': LIBRE_CODES.get(target, target), 'format': 'text'}
         response = requests.post(f"https://{mirror}/translate", data=payload, timeout=4)
-        return response.json()
+        rjson    = response.json()
+        if "translatedText" not in rjson:
+            raise ValueError(rjson.get("error", "no translation in the response"))
+        return rjson
 
 
 
@@ -229,11 +229,15 @@ class TranslationFunctions():
                 source, language, query = from_to
             else:
                 words, query = TranslationFunctions.split_words(text, 1)
-                if query == "":
+                language     = words[0]
+                if TranslationFunctions.language_code(language) is None:
+                    # default language: English
                     language = "en"
-                    query    = words[0]
-                else:
-                    language = words[0]
+                    query    = text.strip()
+
+            if query == "":
+                await ctx.send(utl_g.emoji("think") or "?")
+                return
 
             conB = sqlite3.connect('databases/botsettings.db')
             curB = conB.cursor()
@@ -268,7 +272,10 @@ class TranslationFunctions():
                 utl_s.debug("Warning:", e)
 
             # send
-            if extra_info:
+            if from_to is not None:
+                responsetext      = f"`[From: {source}, To: {TranslationFunctions.language_code(language)}]`\n"
+                responsetext     += f'`Translation result:` {translated_text}'
+            elif extra_info:
                 detected          = rjson.get('detectedLanguage', {}) or {}
                 original_language = detected.get('language', "?")
                 confidence        = detected.get('confidence', None)
