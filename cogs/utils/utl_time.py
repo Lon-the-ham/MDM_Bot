@@ -1,4 +1,5 @@
 import math
+import pytz
 import re
 
 from calendar import monthrange
@@ -55,6 +56,24 @@ class TimeUtils():
         start = int(datetime(year, 1, 1, tzinfo=timezone.utc).timestamp())
         end   = int(datetime(year + 1, 1, 1, tzinfo=timezone.utc).timestamp())
         return start - 1, min(end - 1, now)
+
+
+
+    def clock_time(text: str):
+        """(hour, minute) of '<hour>:<minute>' (24h), None if invalid"""
+        hour, _, minute = str(text).partition(":")
+        if utl_s.represents_integer(hour) and utl_s.represents_integer(minute) and 0 <= int(hour) <= 23 and 0 <= int(minute) <= 59:
+            return int(hour), int(minute)
+        return None
+
+
+
+    def time_zone_name(text: str):
+        """name of the time zone in its usual spelling (europe/berlin -> Europe/Berlin), None if unknown"""
+        try:
+            return pytz.timezone(text).zone
+        except pytz.UnknownTimeZoneError:
+            return None
 
 
 

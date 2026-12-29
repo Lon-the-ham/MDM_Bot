@@ -14,9 +14,10 @@ from cogs.music.utl_suggest            import SuggestionKeys
 from cogs.utils.utl_discord            import DiscordUtils              as utl_d
 from cogs.utils.utl_general            import GeneralUtils              as utl_g
 from cogs.utils.utl_simple             import SimpleUtils               as utl_s
+from cogs.utils.utl_time               import TimeUtils                 as utl_tm
 
 # COG for tasks that run in regular time intervals
-# minutely: reminders, unmuting | hourly: role check, scrobble auto-update | daily (at the update time): exchange rates, emoji check, inactivity filter, Metal Archives and RYM matching, clean up
+# minutely: reminders, unmuting, report of the open image requests (once a day at its own time) | hourly: role check, scrobble auto-update | daily (at the update time): exchange rates, emoji check, inactivity filter, Metal Archives and RYM matching, clean up
 # every few minutes (host setting): automatic music info fetch (artists and albums)
 # every minute (host setting 'genre caches'): building, updating or removing the genre caches; first reading the names for spelling suggestions
 
@@ -99,6 +100,12 @@ class TimeLoops(commands.Cog):
             await fnc_mt.unmuting(self.bot, self.timeloop_notification)
         except Exception as e:
             await self.timeloop_error(e, "minutely_check:unmuting")
+
+        # open image requests (once a day, whenever after passing the time set on the main server)
+        try:
+            await self.send_notifications(fnc_mm.image_request_report(self.bot))
+        except Exception as e:
+            await self.timeloop_error(e, "minutely_check:image_request_report")
 
     @minutely_check.before_loop
     async def before_minutely_check(self):
@@ -222,9 +229,9 @@ class TimeLoops(commands.Cog):
 
     def get_update_time(self) -> datetime.time:
         """daily update time (UTC) from host database, set randomly between 0:01 and 2:58 if not set (or invalid)"""
-        hour, _, minute = utl_g.get_host_setting("time update", "").partition(":")
-        if utl_s.represents_integer(hour) and utl_s.represents_integer(minute) and 0 <= int(hour) <= 23 and 0 <= int(minute) <= 59:
-            return datetime.time(int(hour), int(minute), tzinfo=datetime.timezone.utc)
+        clock = utl_tm.clock_time(utl_g.get_host_setting("time update", ""))
+        if clock is not None:
+            return datetime.time(*clock, tzinfo=datetime.timezone.utc)
 
         hour   = random.randint(0, 2)
         minute = random.randint(1 if hour == 0 else 0, 58)

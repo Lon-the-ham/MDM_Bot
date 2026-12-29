@@ -821,6 +821,7 @@ class Music_Scrobbling(commands.Cog):
         """🔒 Set artist or album image
 
         `<prefix>setimage <artist>; <url>` or `<prefix>setimage <artist>; <album>; <url>`
+        Warns if the image can't be drawn into charts.
         """
         await fnc_sa.set_image(ctx, args)
 
@@ -858,6 +859,34 @@ class Music_Scrobbling(commands.Cog):
         TAB-delimited .txt file, `<prefix>imageexport csv` for a .csv file.
         """
         await fnc_sa.export_images(ctx, args.split())
+
+
+
+    @commands.command(name='requestimage', aliases = ["suggestimage"])
+    @commands.guild_only()
+    async def _requestimage(self, ctx, *, args: str = ""):
+        """Request an artist or album image
+
+        `<prefix>requestimage <artist>; <url>` or `<prefix>requestimage <artist>; <album>; <url>`
+        Mods decide whether everyone sees it, until then you see it in your own charts. Only links to known image hosts.
+        """
+        await fnc_sa.request_image(ctx, args)
+
+
+
+    @commands.command(name='imagequeue', aliases = ["iq"])
+    @commands.check(utl_c.check_is_main_server)
+    @commands.check(MUSIC_SETTINGS)
+    async def _imagequeue(self, ctx, *, args: str = ""):
+        """🔒 Decide about requested images
+
+        `<prefix>imagequeue artists` or `albums`: the queue, oldest first (with `az` sorted by artist)
+        `<prefix>imagequeue <number>`: one request with its image
+        `<prefix>imagequeue approve/deny/postpone <numbers>`
+        `<prefix>imagequeue deny user <@user>`: deny all open requests of a user
+        `<prefix>imagequeue block/unblock <@user>`: whether a user can request images
+        """
+        await fnc_sa.image_queue(ctx, args.split())
 
 
 

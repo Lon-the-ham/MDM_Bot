@@ -2,7 +2,7 @@ import asyncio
 import concurrent.futures
 import io
 import re
-import requests
+import threading
 
 from discord.ext import commands
 from cogs.music.utl_genre_data import GenreDataUtils as utl_gd
@@ -10,11 +10,10 @@ from cogs.music.utl_genre_data import SOURCE_WORDS, MODE_WORDS
 from cogs.music.utl_genres     import DEFAULT_ENTITY_MODE
 from cogs.music.utl_metallum   import MetallumUtils  as utl_ma
 from cogs.music.utl_music      import MusicUtils     as utl_m
-from cogs.music.utl_music      import NSFW_FILE, NSFW_IMAGE
+from cogs.music.utl_music      import IMAGE_LOAD_SEC, NSFW_FILE, NSFW_IMAGE
 from cogs.music.utl_music_info import MusicInfoUtils as utl_mi
 from cogs.music.utl_scrobbles  import ScrobbleUtils  as utl_sc
 from cogs.music.utl_targets    import TargetUtils    as utl_tg
-from cogs.utils.utl_defaults   import IMAGE_HEADERS
 from cogs.utils.utl_simple     import SimpleUtils    as utl_s
 from cogs.utils.utl_time       import TimeUtils      as utl_tm
 from cogs.utils.utl_time       import DAY, TIMEFRAMES
@@ -28,6 +27,9 @@ except ImportError:
 
 DEFAULT_COVER    = "other/resources/lastfm_default.jpg"
 DOWNLOAD_THREADS = 8
+IMAGE_FORMATS    = ["JPEG", "PNG", "GIF", "WEBP"] # (Pillow's other formats are rarely used and riskier)
+IMAGE_PIXELS     = 25_000_000 # (a small file can have so many pixels that it needs more memory than a Raspberry Pi has)
+DRAW_LOCK        = threading.Lock() # image checks draw one image after another, to save memory
 LOOKUP_PARALLEL  = 4        # image url lookups (database, last.fm album.getInfo, spotify search) at the same time
 TEXT_WORDS       = ["text", "txt", "list", "debug"]
 
@@ -242,8 +244,7 @@ class ChartUtils():
             if url == NSFW_IMAGE:
                 with open(NSFW_FILE, "rb") as file:
                     return file.read()
-            response = requests.get(url, headers=IMAGE_HEADERS, timeout=10)
-            return response.content if response.status_code == 200 else None
+            return utl_m.download_image(url)[0]
         except Exception as e:
             utl_s.debug(f"Error while downloading chart image {url}: {e}")
             return None
@@ -259,12 +260,51 @@ class ChartUtils():
 
 
 
-    def cell_image(content, img_size: int):
-        """square cell with the image centered (default cover if missing or broken)"""
+    def open_image(content: bytes):
+        """raises OverflowError if the image has too many pixels, other errors if it can't be read"""
+        image = Image.open(io.BytesIO(content), formats=IMAGE_FORMATS)
+        if image.width * image.height > IMAGE_PIXELS:
+            raise OverflowError("too many pixels")
+        return image.convert("RGB")
+
+
+
+    async def drawing_problem(url: str) -> str:
+        """why the image can't be drawn into a chart: a problem of utl_m.download_image or 'no image' (also damaged or an unsupported format), '' if it can"""
+        if not image_charts_enabled: # (without Pillow there are no charts: only what the site says)
+            problem = await utl_m.image_problem(url)
+            return {"unchecked": "no answer", "discord": ""}.get(problem, problem)
         try:
-            img_cell = Image.open(io.BytesIO(content)).convert("RGB") if content else Image.open(DEFAULT_COVER).convert("RGB")
+            content, problem = await asyncio.wait_for(asyncio.to_thread(utl_m.download_image, url), IMAGE_LOAD_SEC + 2) # (also covers what its own limit doesn't, e.g. slow name lookups)
+        except asyncio.TimeoutError:
+            return "no answer"
+        return problem or await asyncio.to_thread(ChartUtils.content_problem, content)
+
+
+
+    def content_problem(content: bytes) -> str:
+        with DRAW_LOCK:
+            try:
+                ChartUtils.square_image(ChartUtils.open_image(content), 300)
+                return ""
+            except OverflowError:
+                return "size"
+            except Exception:
+                return "no image"
+
+
+
+    def cell_image(content, img_size: int):
+        """square cell with the image centered (default cover if missing, grey if broken)"""
+        try:
+            img_cell = ChartUtils.open_image(content) if content else Image.open(DEFAULT_COVER).convert("RGB")
         except Exception:
             img_cell = Image.new("RGB", (img_size, img_size), (40, 40, 40))
+        return ChartUtils.square_image(img_cell, img_size)
+
+
+
+    def square_image(img_cell, img_size: int):
         img_cell.thumbnail((img_size, img_size))
         w, h = img_cell.size
         if max(w, h) < img_size:

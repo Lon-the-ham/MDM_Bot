@@ -1481,7 +1481,30 @@ aliases: `importimages`
 
 🔒 Import custom images from TXT or CSV
 
-Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the first column is the artist, the second the album (empty if the image is for the artist themselves) and the third the URL of the image. At most 10,000 lines. Lines without artist or complete link or with more than three columns are skipped (in a .csv file put links and names with semicolons between two `|`). The bot shows how many of the new names no one has scrobbled. Unlike with [`-setimage`](#%EF%B8%8F-setimage) the bot doesn't check whether the links work.
+Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the first column is the artist, the second the album (empty if the image is for the artist themselves) and the third the URL of the image. At most 10,000 lines. Lines without artist or complete link or with more than three columns are skipped (in a .csv file put links and names with semicolons between two `|`). The bot shows how many of the new names no one has scrobbled. Unlike with [`-setimage`](#%EF%B8%8F-setimage) the bot doesn't check whether the links work. With the host setting `known image hosts` on (see [`-hostsetting`](#%EF%B8%8F-hostsetting)), lines with links to other sites are skipped.
+
+### ▶️ imagequeue
+
+aliases: `iq`
+
+🔒 Decide about requested images
+
+Artist and album images users requested with [`-requestimage`](#%EF%B8%8F-requestimage). Only on the main server, with `music_settings` permission.
+
+| Command | |
+|---|---|
+| `-imagequeue` | number of open requests and blocked users |
+| `-imagequeue artists`, `-imagequeue albums` | the queue, oldest first, with `az` sorted by artist |
+| `-imagequeue <number>` | one request with its image (behind a spoiler, as no one has checked it yet) |
+| `-imagequeue approve <numbers>` | sets the images, like [`-setimage`](#%EF%B8%8F-setimage) |
+| `-imagequeue deny <numbers>` | removes the requests from the queue, the same image can't be requested again for this artist or album. Denied by mistake: `-imagequeue <number>` still shows the request and `-imagequeue approve <number>` still sets the image |
+| `-imagequeue postpone <numbers>` | moves the requests to the end of the queue |
+| `-imagequeue deny user <@user>` | removes all open requests of a user (e.g. spam); if others requested the same image, the request stays for them. The images can be requested again, also by this user unless you block them |
+| `-imagequeue block <@user>`, `-imagequeue unblock <@user>` | whether a user can request images, open requests stay |
+
+At most 10 numbers at once, they never change. For users a mention or ID, also of users who left the server. The names in the list link to the images, followed by the date and who requested them. Marks: `2 images` (there are 2 requests with different images for this artist or album), `replaces` (there already is a custom image) and `postponed`. If the bot can't draw an image into a chart anymore, it can't be approved and stays in the queue. If a mod sets the requested image with [`-setimage`](#%EF%B8%8F-setimage) or [`-imageimport`](#%EF%B8%8F-imageimport), the request is removed.
+
+The bot reports once a day how many requests are open, see [`-set imagereport`](#%EF%B8%8F-set-imagereport).
 
 ### ▶️ ms
 
@@ -1602,6 +1625,18 @@ aliases: `delimage`
 
 `-removeimage <artist>` or `-removeimage <artist>; <album>`, with semicolons separating the arguments (`<artist> - <album>` works too). For an artist with ` - ` in the name put a semicolon after it: `-removeimage <artist>;`. Album names with semicolons only work in the form `<artist>; <album>`.
 
+### ▶️ requestimage
+
+aliases: `suggestimage`
+
+Request an artist or album image
+
+`-requestimage <artist>; <url>` or `-requestimage <artist>; <album>; <url>`, with the same rules for the names as [`-setimage`](#%EF%B8%8F-setimage). Mods decide whether everyone sees the image. Until then only you see it, in your own [`-chart`](#%EF%B8%8F-chart), [`-top`](#%EF%B8%8F-top) and [`-userartistchart`](#%EF%B8%8F-userartistchart), also instead of an existing custom image.
+
+- Only links (`https://`) to the image itself, at most 250 characters long, on these sites: imgur, freeimage.host, last.fm, Spotify, Apple Music, Bandcamp, RateYourMusic, Metal Archives, Discogs, Wikimedia and Cover Art Archive. Uploaded images can't be used. For imgur the page of an image (`imgur.com/<id>`) works too, but not an album (`imgur.com/a/...`, `imgur.com/gallery/...`): there open the image and copy its address.
+- The bot has to be able to draw the image into a chart: JPEG, PNG, GIF (its first frame) or WebP, at most 5 MB and 25 million pixels.
+- You can have 10 open requests. If someone else already requested the same image, you are added to their request.
+
 ### ▶️ sa
 
 aliases: `serverartist`, `serverartists`
@@ -1670,9 +1705,11 @@ aliases: `addimage`
 
 🔒 Set artist or album image
 
-`-setimage <artist>; <url>` or `-setimage <artist>; <album>; <url>`, with semicolons separating the arguments (`<artist> - <album>; <url>` works too). For an artist with ` - ` in the name use two semicolons: `-setimage <artist>; ; <url>`. Album names with semicolons only work in the form `<artist>; <album>; <url>`. The link has to lead to the image itself, not to a web page. The bot notes if the site didn't confirm that it is an image (e.g. because it is down). The bot notes if no one has scrobbled the artist or album (e.g. a misspelled name). Custom images are preferred over images from last.fm or Spotify.
+`-setimage <artist>; <url>` or `-setimage <artist>; <album>; <url>`, with semicolons separating the arguments (`<artist> - <album>; <url>` works too). For an artist with ` - ` in the name use two semicolons: `-setimage <artist>; ; <url>`. Album names with semicolons only work in the form `<artist>; <album>; <url>`. The link has to lead to the image itself, not to a web page (except the imgur page of an image, `imgur.com/<id>`). The bot tries to draw the image like in a chart and warns if that doesn't work (e.g. a broken link, a damaged file, not a JPEG, PNG, GIF or WebP image, more than 5 MB or 25 million pixels), but sets it anyway. The bot notes if no one has scrobbled the artist or album (e.g. a misspelled name). Custom images are preferred over images from last.fm or Spotify.
 
-When [`-cover`](#%EF%B8%8F-cover), [`-wk`](#%EF%B8%8F-wk), [`-wka`](#%EF%B8%8F-wka) or [`-ai`](#%EF%B8%8F-ai) come across a custom image whose link is broken, the bot removes it, with a message in the main server's bot channel. A link that is already broken can't be set. Links to Discord attachments aren't checked, as they expire outside of Discord.
+When [`-cover`](#%EF%B8%8F-cover), [`-wk`](#%EF%B8%8F-wk), [`-wka`](#%EF%B8%8F-wka) or [`-ai`](#%EF%B8%8F-ai) come across a custom image whose link is broken, the bot removes it, with a message in the main server's bot channel. So a link that is already broken when you set it doesn't stay for long. This doesn't apply to links to Discord attachments, as they expire outside of Discord.
+
+The host can limit the links to the sites of [`-requestimage`](#%EF%B8%8F-requestimage) (`known image hosts` in [`-hostsetting`](#%EF%B8%8F-hostsetting)). Users without permission can request images with [`-requestimage`](#%EF%B8%8F-requestimage).
 
 ### ▶️ setnsfw
 
@@ -2712,6 +2749,14 @@ aliases: `genrereminder`, `tagreminder`
 
 `-set genretagreminder on` or `off`. Set the channels where it's active with [`-set genretagchannel`](#%EF%B8%8F-set-genretagchannel).
 
+### ▶️ set imagereport
+
+aliases: `imagerequestreport`
+
+🔒 Set the time of the daily report of open image requests
+
+`-set imagereport <hour>:<minute>` (24h), optionally followed by a time zone (default: UTC), e.g. `-set imagereport 18:00 Europe/Berlin`, or `on`/`off` (default: on, 12:00 UTC). Only on the main server. The bot then tells how many artist and album images are waiting in [`-imagequeue`](#%EF%B8%8F-imagequeue), in the channel of [`-set botspamchannel`](#%EF%B8%8F-set-botspamchannel) (else the bot channel) and only if there are any. If the bot was offline at that time, the report comes later that day.
+
 ### ▶️ set inactivitychannel
 
 aliases: `slumberchannel`, `prunechannel`
@@ -3114,6 +3159,7 @@ aliases: `hostset`
 | `rym match` | (without value) matches the scrobbled albums to the RateYourMusic database `rym.db` and takes over its genres, descriptors, ratings etc. (also done daily), see [host and bot masters](documentation.md#host-and-bot-masters) |
 | `rym min votes` | number of RateYourMusic ratings an album needs to be recommended by [`-rec`](#%EF%B8%8F-rec) (default: 25) |
 | `rym rating sd` | assumed standard deviation of an album's single ratings, from 0.3 to 2.0 (default: 0.8): the higher, the more [`-rec`](#%EF%B8%8F-rec) distrusts albums with few ratings |
+| `known image hosts` | `on` or `off`: whether mods can set images only from the sites users can request images from, see [`-requestimage`](#%EF%B8%8F-requestimage). Links to other sites show their owners the IP address of the bot. Applies to [`-setimage`](#%EF%B8%8F-setimage) and [`-imageimport`](#%EF%B8%8F-imageimport), images that are already set stay (default: off) |
 | `metallum scraping` | `on` or `off`, see [`-ma`](#%EF%B8%8F-metal) |
 | `metallum data` | `on` or `off`: the saved Metal Archives genre tags in the genre features and now playing, and the band photos as artist images, no requests (default: on) |
 | `metallum import` | the path of a Metal Archives CSV dump on the bot's machine (its zip file or the folder with `metal_bands.csv` and `all_bands_discography.csv`): imports the bands and releases, then matches the scrobbled artists (by their MusicBrainz link, else by name if they already have a metal tag; several bands of that name: by country) |

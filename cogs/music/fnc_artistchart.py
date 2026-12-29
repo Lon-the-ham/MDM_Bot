@@ -2,14 +2,15 @@ import asyncio
 import discord
 import io
 
-from cogs.music.utl_charts  import ChartUtils   as utl_ch
-from cogs.music.utl_charts  import LOOKUP_PARALLEL
-from cogs.music.utl_music   import MusicUtils   as utl_m
-from cogs.music.utl_targets import TargetUtils  as utl_tg
-from cogs.utils.utl_discord import DiscordUtils as utl_d
-from cogs.utils.utl_fonts   import FontStack
-from cogs.utils.utl_general import GeneralUtils as utl_g
-from cogs.utils.utl_simple  import SimpleUtils  as utl_s
+from cogs.music.utl_charts         import ChartUtils        as utl_ch
+from cogs.music.utl_charts         import LOOKUP_PARALLEL
+from cogs.music.utl_image_requests import ImageRequestUtils as utl_ir
+from cogs.music.utl_music          import MusicUtils        as utl_m
+from cogs.music.utl_targets        import TargetUtils       as utl_tg
+from cogs.utils.utl_discord        import DiscordUtils      as utl_d
+from cogs.utils.utl_fonts          import FontStack
+from cogs.utils.utl_general        import GeneralUtils      as utl_g
+from cogs.utils.utl_simple         import SimpleUtils       as utl_s
 
 try:
     from PIL import Image, ImageDraw
@@ -169,14 +170,16 @@ class ArtistChartFunctions():
 
             artist = target["artist"]
             limit  = asyncio.Semaphore(LOOKUP_PARALLEL)
+            own    = await asyncio.to_thread(utl_ir.own_images, ctx.author.id) if scope == "user" and set(user_ids) <= {ctx.author.id} else {} # (images the user requested, only in their own chart)
 
             async def artist_lookup():
                 async with limit:
-                    return await utl_ch.artist_image(artist)
+                    return utl_ir.own_image(own, artist) or await utl_ch.artist_image(artist)
 
             async def album_lookup(album: str):
                 async with limit:
-                    return await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, artist, album, await utl_ch.album_image(ctx, artist, album))
+                    image = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album)
+                    return await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, artist, album, image)
 
             # the artist image and the covers are looked up in parallel
             # (the image via artist_image, not the one of find_target: the same saved image, but with spotify searched again when outdated)

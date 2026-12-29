@@ -128,6 +128,9 @@ class BootLoadFunctions():
             "scrobbles          (lfm_name text, utc_time integer, artist_key text, album_key text, track_key text, ambiguity_id integer, album_extra text, track_extra text, artist_full text, album_full text, track_full text)",
             "custom_images      (artist_key text, album_key text, image_url text, artist_full text, album_full text, details text, utc_timestamp integer)", # album_key '' for artist images
             "nsfw_releases      (artist_key text, album_key text, artist_full text, album_full text, details text, utc_timestamp integer)",
+            "image_requests     (request_id integer PRIMARY KEY AUTOINCREMENT, artist_key text, album_key text, image_url text, artist_full text, album_full text, denied_by text, utc_timestamp integer, queue_timestamp integer)", # requested images, album_key empty for artist images, denied_by empty for open ones (see utl_image_requests)
+            "image_request_users (request_id integer, user_id integer, username text, utc_timestamp integer, UNIQUE (request_id, user_id))",
+            "image_request_blocks (user_id integer PRIMARY KEY, username text, blocked_by text, utc_timestamp integer)",
             "info_bands         (mbid text, artist_full text, page text, releases text, wikipedia text, page_updated integer, releases_updated integer, wikipedia_updated integer)", # MusicBrainz band pages and release lists (JSON) for the member timeline
         ], [f"DROP INDEX IF EXISTS {index}" for index in FM_OLD_INDEXES] + FM_INDEXES + ["PRAGMA journal_mode=WAL"])
         # (old indexes dropped first: the new ones reuse their freed pages instead of growing the file, sqlite never shrinks it by itself)

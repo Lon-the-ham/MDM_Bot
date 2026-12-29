@@ -637,6 +637,9 @@ if transfer:
     curFm.execute('''CREATE TABLE IF NOT EXISTS scrobbles (lfm_name text, utc_time integer, artist_key text, album_key text, track_key text, ambiguity_id integer, album_extra text, track_extra text, artist_full text, album_full text, track_full text)''')
     curFm.execute('''CREATE TABLE IF NOT EXISTS custom_images (artist_key text, album_key text, image_url text, artist_full text, album_full text, details text, utc_timestamp integer)''') # album_key '' for artist images
     curFm.execute('''CREATE TABLE IF NOT EXISTS nsfw_releases (artist_key text, album_key text, artist_full text, album_full text, details text, utc_timestamp integer)''')
+    curFm.execute('''CREATE TABLE IF NOT EXISTS image_requests (request_id integer PRIMARY KEY AUTOINCREMENT, artist_key text, album_key text, image_url text, artist_full text, album_full text, denied_by text, utc_timestamp integer, queue_timestamp integer)''')
+    curFm.execute('''CREATE TABLE IF NOT EXISTS image_request_users (request_id integer, user_id integer, username text, utc_timestamp integer, UNIQUE (request_id, user_id))''')
+    curFm.execute('''CREATE TABLE IF NOT EXISTS image_request_blocks (user_id integer PRIMARY KEY, username text, blocked_by text, utc_timestamp integer)''')
     curFm.execute('''CREATE TABLE IF NOT EXISTS info_bands    (mbid text, artist_full text, page text, releases text, wikipedia text, page_updated integer, releases_updated integer, wikipedia_updated integer)''') # (filled by the bot)
     
     print("Transfering artist aliases")

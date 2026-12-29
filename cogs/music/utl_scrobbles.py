@@ -6,14 +6,15 @@ import pytz
 
 from collections import Counter
 
-from cogs.music.utl_music   import MusicUtils          as utl_m, LastfmAccountError, LastfmKeyError, LastfmUnavailable
-from cogs.music.utl_nsfw    import NsfwUtils           as utl_ns, SUGGESTION_TABLE
-from cogs.utils.utl_discord import DiscordUtils        as utl_d
-from cogs.utils.utl_general import GeneralUtils        as utl_g
-from cogs.utils.utl_simple  import SimpleUtils         as utl_s
-from cogs.utils.utl_time    import DAY, TIMEFRAMES, TIMEFRAME_NAMES
-from cogs.utils.utl_time    import TimeUtils           as utl_tm
-from cogs.utils.utl_trans   import TransformationUtils as utl_t
+from cogs.music.utl_image_requests import ImageRequestUtils   as utl_ir
+from cogs.music.utl_music          import MusicUtils          as utl_m, LastfmAccountError, LastfmKeyError, LastfmUnavailable
+from cogs.music.utl_nsfw           import NsfwUtils           as utl_ns, SUGGESTION_TABLE
+from cogs.utils.utl_discord        import DiscordUtils        as utl_d
+from cogs.utils.utl_general        import GeneralUtils        as utl_g
+from cogs.utils.utl_simple         import SimpleUtils         as utl_s
+from cogs.utils.utl_time           import DAY, TIMEFRAMES, TIMEFRAME_NAMES
+from cogs.utils.utl_time           import TimeUtils           as utl_tm
+from cogs.utils.utl_trans          import TransformationUtils as utl_t
 
 # CORE OF THE SCROBBLE DATABASE (databases/music/fm.db, table scrobbles)
 # used by the update commands and the automatic update, rows are written exactly like in the v3->v4 transfer
@@ -28,7 +29,7 @@ LOADINGBAR_LEN       = 16
 RESYNC_WINDOW        = DAY # updates fetch this much before the newest saved scrobble again, for scrobbles that reach last.fm late
 REKEY_BATCH          = 100000 # scrobbles per batch when rekeying everyone
 REKEY_CACHE          = 200000 # distinct names whose keys are kept while rekeying
-ARTIST_TABLES        = ["info_artists", "info_releases", "info_tracks", "custom_images", "nsfw_releases"] # artist based tables with artist_full besides the scrobbles
+ARTIST_TABLES        = ["info_artists", "info_releases", "info_tracks", "custom_images", "nsfw_releases", "image_requests"] # artist based tables with artist_full besides the scrobbles
 NOT_GIVEN            = object() # no timeframe given (None is all time)
 # sorting rules of the server top lists: l(isteners), p(lays), c(ombined score)
 SORTING_RULES  = {"l": "l", "listen": "l", "listener": "l", "listeners": "l",
@@ -547,6 +548,7 @@ class ScrobbleUtils():
                                   AND (other.utc_timestamp > {table}.utc_timestamp OR (other.utc_timestamp = {table}.utc_timestamp AND other.rowid > {table}.rowid)))""")
             if suggestions:
                 utl_ns.merge(curFm)
+            utl_ir.merge(curFm)
         conFm.commit()
         if changed:
             utl_m.artist_tags_changed()

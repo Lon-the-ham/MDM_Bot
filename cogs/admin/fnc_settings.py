@@ -1,5 +1,7 @@
+import datetime
 import discord
 import os
+import pytz
 import sqlite3
 
 from cogs.admin.utl_admin      import AdministrationUtils as utl_a
@@ -7,10 +9,11 @@ from cogs.admin.utl_inactivity import InactivityUtils     as utl_ia
 from cogs.admin.utl_moderation import ModerationUtils     as utl_mod
 from cogs.roles.utl_roles      import RoleUtils           as utl_r
 from cogs.utils.utl_checks     import ComCheckUtils       as utl_c
-from cogs.utils.utl_defaults   import DEFAULT_ACCESS_WALL, DEFAULT_PERMISSIONS, DEFAULT_WELCOME, DEFAULT_WELCOME_VERIFIED, FUNCTIONALITIES, NOTIFICATIONS, NSFW_MODES, SPECIAL_CHANNELS, SPECIAL_ROLES
+from cogs.utils.utl_defaults   import DEFAULT_ACCESS_WALL, DEFAULT_PERMISSIONS, DEFAULT_WELCOME, DEFAULT_WELCOME_VERIFIED, FUNCTIONALITIES, IMAGE_REPORT_TIME, NOTIFICATIONS, NSFW_MODES, SPECIAL_CHANNELS, SPECIAL_ROLES
 from cogs.utils.utl_discord    import DiscordUtils        as utl_d
 from cogs.utils.utl_general    import GeneralUtils        as utl_g
 from cogs.utils.utl_simple     import SimpleUtils         as utl_s
+from cogs.utils.utl_time       import TimeUtils           as utl_tm
 
 
 STATUS_TYPES = {
@@ -63,6 +66,30 @@ class SettingsFunctions():
             return
         utl_g.set_functionality(ctx.guild.id, "nsfw pictures", param_1=mode)
         await ctx.send(f"NSFW pictures set to `{mode}`!")
+
+
+
+    async def set_image_report(ctx, args: list[str]) -> None:
+        """daily report of the open image requests: on, off or its time (with time zone)"""
+        name = "image request report"
+        if args and utl_s.on_off_arg(args[0]) is not None:
+            await SettingsFunctions.switch_functionality(ctx, args, name)
+            return
+        clock = utl_tm.clock_time(args[0]) if args else None
+        zone  = utl_tm.time_zone_name(' '.join(args[1:]) or "UTC")
+        if clock is None or zone is None:
+            await ctx.send(f"Argument needs to be `on`, `off` or a time `<hour>:<minute>` (24h), optionally followed by a time zone like `Europe/Berlin` (default: UTC). Currently: {SettingsFunctions.image_report_text(ctx.guild.id)}")
+            return
+        utl_g.set_functionality(ctx.guild.id, name, active=True, param_1=f"{clock[0]}:{clock[1]:02d}", param_2=zone)
+        today = int(datetime.datetime.now(pytz.timezone(zone)).strftime("%Y%m%d"))
+        note  = " Today's check already ran, so this counts from tomorrow." if utl_g.last_task_day("image report") >= today else ""
+        await ctx.send(f"{FUNCTIONALITIES[name][0]}: {SettingsFunctions.image_report_text(ctx.guild.id)}.{note}")
+
+
+
+    def image_report_text(server_id: int) -> str:
+        active, clock, zone = utl_g.get_functionality(server_id, "image request report")
+        return f"`{utl_s.on_off_from_bool(active)}`" + (f" (at {clock or IMAGE_REPORT_TIME} {zone or 'UTC'})" if active else "")
 
 
 
@@ -462,7 +489,7 @@ class SettingsFunctions():
     #########################################################################################################
 
 
-    def text_features(server_id: int) -> list[str]:
+    def text_features(server_id: int, main_server: bool) -> list[str]:
         lines = []
         for name, (display, default) in sorted(FUNCTIONALITIES.items(), key=lambda x: x[1][0].lower()):
             active, param_1, param_2 = utl_g.get_functionality(server_id, name)
@@ -482,6 +509,10 @@ class SettingsFunctions():
                 extra = f" (trigger: {param_1 or '⚠️ not set'}, action: `{action}`)"
             elif name == "turing test ban":
                 continue # shown as action of the turing test
+            elif name == "image request report":
+                if main_server:
+                    lines.append(f"{display}: {SettingsFunctions.image_report_text(server_id)}")
+                continue
             elif name == "nsfw pictures":
                 lines.append(f"{display}: `{utl_g.nsfw_mode(server_id)}`")
                 continue
@@ -565,7 +596,7 @@ class SettingsFunctions():
             lines.append(f"\n**Bot activity status:**\n`{STATUS_TEXT.get(str(status[1]), '?')} {status[0]}`")
 
         lines.append("\n**Settings:**")
-        lines += SettingsFunctions.text_features(server.id)
+        lines += SettingsFunctions.text_features(server.id, server.id == bot.main_guild_id)
         lines.append("\n**Notifications:**")
         lines += SettingsFunctions.text_notifications(server.id)
         lines.append("\n**Channels:**")
@@ -622,7 +653,7 @@ class SettingsFunctions():
 
         sections = {
             ("general", "default"):                     ("General settings",        lambda: SettingsFunctions.text_general(bot, server)),
-            ("feature", "features", "on/off", "onoff"): ("Feature settings",        lambda: SettingsFunctions.text_features(server.id)),
+            ("feature", "features", "on/off", "onoff"): ("Feature settings",        lambda: SettingsFunctions.text_features(server.id, server.id == bot.main_guild_id)),
             ("notification", "notifications"):          ("Notification settings",   lambda: SettingsFunctions.text_notifications(server.id) + ["\n" + SettingsFunctions.text_channels(server.id, ["botspam channel"])[0]]),
             ("channel", "channels"):                    ("Channel settings",        lambda: SettingsFunctions.text_channels(server.id) + SettingsFunctions.text_channel_info(bot, server)),
             ("role", "roles"):                          ("Role settings",           lambda: SettingsFunctions.text_roles(server)),

@@ -14,6 +14,7 @@ FUNCTIONALITIES = {
     "crown peek":                       ("Crown peek command",              False), # switched via peek on/off (music_settings permission)
     "custom responses":                 ("Custom response functionality",   False),
     "genre tag reminder":               ("Genre tag reminder",              False), # param_2: channel ids separated by ;;
+    "image request report":             ("Daily image request report",      True),  # param_1: time, param_2: time zone (only on the main server)
     "inactivity filter":                ("Inactivity filter",               False), # param_1: days, param_2: start of counting (UNIX timestamp)
     "nsfw pictures":                    ("NSFW pictures",                   True),  # param_1: value of NSFW_MODES (always active)
     "pingable interests functionality": ("Pingable interests functionality", True),
@@ -29,6 +30,9 @@ FUNCTIONALITIES = {
 
 # album covers marked as NSFW: shown normally, behind a spoiler (default) or replaced by the NSFW picture (thumbnails can't be spoilered: replaced for blur too)
 NSFW_MODES = {"enable": "enable", "enabled": "enable", "on": "enable", "blur": "blur", "blurred": "blur", "spoiler": "blur", "disable": "disable", "disabled": "disable", "off": "disable"}
+
+# daily report of the open image requests: time if none is set (UTC)
+IMAGE_REPORT_TIME = "12:00"
 
 # texts used if a server has none of its own (parsed like those, see custom_text_parse)
 DEFAULT_WELCOME          = "Welcome @user! emoji:yay"
@@ -146,6 +150,7 @@ COOLDOWN_DEFAULTS = {
     "bar_chart_race": (1,  "soft", 20,  10),
     "googlesearch":   (3,  "hard", 30,  5),
     "gpt":            (1,  "soft", 20,  10),
+    "imagerequest":   (10, "hard", 60,  10), # requestimage: every request opens a link
     "lastfm":         (1,  "soft", 20,  10),
     "metallum":       (1,  "soft", 20,  10),
     "musicbrainz":    (1,  "soft", 20,  10),
@@ -185,4 +190,20 @@ LIBRE_TRANSLATE_MIRRORS = ["translate.terraprint.co", "trans.zillyhuhn.com", "tr
 
 # headers of a regular browser, for web pages that refuse bot requests (scraping, image downloads)
 BROWSER_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8", "Accept-Language": "en-US;q=0.8,en;q=0.7"}
-IMAGE_HEADERS   = dict(BROWSER_HEADERS, Accept="image/avif,image/webp,image/*,*/*;q=0.8") # (for images: with text/html imgur sends its web page instead)
+IMAGE_HEADERS   = dict(BROWSER_HEADERS, Accept="image/webp,image/*,*/*;q=0.8") # (for images: with text/html imgur sends its web page instead, avif can't be drawn into charts)
+
+# sites whose images users can request (requestimage) -> their hosts, a host with a dot at the start: all its subdomains
+# links to other sites would show their owners the IP address of the bot
+IMAGE_HOSTS = {
+    "imgur":             ["i.imgur.com"],
+    "freeimage.host":    ["iili.io"],
+    "last.fm":           ["lastfm.freetls.fastly.net", "lastfm-img.freetls.fastly.net"],
+    "Spotify":           ["i.scdn.co"],
+    "Apple Music":       [".mzstatic.com"],
+    "Bandcamp":          [".bcbits.com"],
+    "RateYourMusic":     ["e.snmc.io", "cdn.sonemic.net"],
+    "Metal Archives":    ["www.metal-archives.com"],
+    "Discogs":           ["i.discogs.com"],
+    "Wikimedia":         ["upload.wikimedia.org"],
+    "Cover Art Archive": ["coverartarchive.org", "archive.org", ".archive.org"], # (redirects to archive.org)
+}

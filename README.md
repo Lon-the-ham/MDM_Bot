@@ -30,7 +30,7 @@ All python packages the application uses are listed in `requirements.txt`. After
 
 In case the install fails due to "environment is externally managed", you can run the command with an additional "--break-system-packages" behind, i.e. `pip install -r requirements.txt --break-system-packages`.
 
-Only the first 4 packages in that file are required. All others are optional: if one of them is missing (or fails to install on your device), only the respective feature is turned off and the rest of the bot works as usual. The file says which package is needed for which feature, so you can also remove the lines of features you don't want before installing.
+Only the first 5 packages in that file are required. All others are optional: if one of them is missing (or fails to install on your device), only the respective feature is turned off and the rest of the bot works as usual. The file says which package is needed for which feature, so you can also remove the lines of features you don't want before installing.
 
 Some features additionally need packages of your system:
 

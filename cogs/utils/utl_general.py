@@ -250,6 +250,20 @@ class GeneralUtils():
 
 
 
+    def last_task_day(name: str) -> int:
+        """day a daily task last ran (e.g. 20261231), 0 if never"""
+        row = sqlite3.connect('databases/schedule.db').execute("SELECT num FROM taskmarker WHERE type = ?", (name,)).fetchone()
+        return utl_s.force_integer(row[0]) if row is not None else 0
+
+
+
+    def set_task_day(name: str, day: int) -> None:
+        with sqlite3.connect('databases/schedule.db') as con:
+            con.execute("DELETE FROM taskmarker WHERE type = ?", (name,))
+            con.execute("INSERT INTO taskmarker VALUES (?, ?)", (name, day))
+
+
+
     def nsfw_mode(server_id: int) -> str:
         """how the server shows covers marked as NSFW: 'enable', 'blur' (default, also in DMs) or 'disable'"""
         if server_id is None or not GeneralUtils.is_moderated(server_id):

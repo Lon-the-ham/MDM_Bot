@@ -1,14 +1,18 @@
 import asyncio
+import contextlib
+import ipaddress
 import json
 import os
 import re
 import requests
+import socket
 import sqlite3
+import time
 
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 from cogs.music.utl_genres   import GenreUtils # (utl_genres doesn't import this module)
-from cogs.utils.utl_defaults import BROWSER_HEADERS, IMAGE_HEADERS
+from cogs.utils.utl_defaults import BROWSER_HEADERS, IMAGE_HEADERS, IMAGE_HOSTS
 from cogs.utils.utl_discord  import DiscordUtils        as utl_d
 from cogs.utils.utl_general  import GeneralUtils        as utl_g
 from cogs.utils.utl_simple   import SimpleUtils         as utl_s
@@ -30,7 +34,14 @@ NSFW_FILE       = "other/resources/nsfw_placeholder.jpg"
 NSFW_IMAGE      = f"https://raw.githubusercontent.com/Lon-the-ham/MDM_Bot/main/{NSFW_FILE}" # (embeds need an address, not a file)
 IMGUR_REMOVED   = ["https://imgur.com/", "https://i.imgur.com/removed.png"] # where imgur redirects links of removed images to (instead of a 404)
 DISCORD_FILES   = ["cdn.discordapp.com", "media.discordapp.net"] # their links expire outside of Discord, so an error there doesn't mean that the image is gone
+IMGUR_LINK      = re.compile(r"(?:(?:www|m|i)\.)?imgur\.com/(\w{5}|\w{7})(\.\w+)?/?", re.A) # page or image, with the id of the image
+IMGUR_PAGES     = "imgur.com" # (their first redirect leads to a page there)
 IMAGE_CHECK_SEC = 3 # the check for a broken image link takes at most this long (the image stays then)
+IMAGE_LOAD_SEC  = 10 # downloading an image takes at most this long
+IMAGE_BYTES     = 5 * 1024 * 1024 # larger images aren't downloaded (a chart keeps up to 144 of them in memory)
+IMAGE_REDIRECTS = 5
+# asked twice, as last.fm may answer 404 for one image format (Accept header) although it has the image
+IMAGE_TRIES     = [IMAGE_HEADERS, {"User-Agent": IMAGE_HEADERS["User-Agent"]}]
 LFM_KEY_ERRORS  = [4, 10, 26] # authentication failed, invalid API key, suspended API key: not retried, affect every user
 TAG_SEPARATOR   = " ‧ "
 
@@ -104,6 +115,11 @@ class TagBans():
                     self.included.append(utl_s.alphanum(string))
             else:
                 self.exact.add(utl_s.alphanum(string))
+
+
+
+class ForeignRedirect(Exception):
+    """a link to a known image host leads to another site"""
 
 
 
@@ -849,13 +865,12 @@ class MusicUtils():
 
 
     def request_image(url: str) -> str:
-        """see image_problem, 'gone' only if the site says so: a site that is down or blocks the bot doesn't count
-        asked twice, as last.fm may answer 404 for one image format (Accept header) although it has the image"""
+        """see image_problem, 'gone' only if the site says so: a site that is down or blocks the bot doesn't count"""
         try:
-            if urlparse(url).netloc.lower() in DISCORD_FILES:
+            if MusicUtils.is_discord_file(url):
                 return "discord"
-            for headers in [IMAGE_HEADERS, {"User-Agent": IMAGE_HEADERS["User-Agent"]}]:
-                with requests.get(url, headers=headers, timeout=IMAGE_CHECK_SEC, stream=True) as response: # (stream: without downloading the image)
+            for headers in IMAGE_TRIES:
+                with MusicUtils.open_link(url, headers, IMAGE_CHECK_SEC) as response: # (without downloading the image)
                     if response.status_code not in [404, 410] and response.url not in IMGUR_REMOVED:
                         content = str(response.headers.get("Content-Type", "")).lower()
                         if response.status_code != 200 or not content or "octet-stream" in content: # (octet-stream: any kind of file)
@@ -865,6 +880,107 @@ class MusicUtils():
         except Exception as e:
             utl_s.debug(f"Error while checking image {url}: {e}")
             return "unchecked"
+
+
+
+    def download_image(url: str) -> tuple:
+        """(content, '') or (None, problem): 'gone', 'no answer' (the site is down, too slow or blocks the bot), 'size' or 'redirect' (see open_link)"""
+        stop = time.monotonic() + IMAGE_LOAD_SEC
+        try:
+            for headers in IMAGE_TRIES:
+                with MusicUtils.open_link(url, headers, IMAGE_LOAD_SEC) as response:
+                    if response.status_code in [404, 410] or response.url in IMGUR_REMOVED:
+                        continue
+                    if response.status_code != 200:
+                        return None, "no answer"
+                    # read1 returns what is there, iter_content waits for full blocks: a slow site could keep the bot busy (urllib3 before 2.2 has no read1)
+                    chunks  = iter(lambda: response.raw.read1(8192, decode_content=True), b"") if hasattr(response.raw, "read1") else response.iter_content(8192)
+                    content = bytearray()
+                    for chunk in chunks:
+                        content += chunk
+                        if len(content) > IMAGE_BYTES:
+                            return None, "size"
+                        if time.monotonic() > stop:
+                            return None, "no answer"
+                    return bytes(content), ""
+            return None, "gone"
+        except ForeignRedirect:
+            return None, "redirect"
+        except Exception as e:
+            utl_s.debug(f"Error while downloading image {url}: {e}")
+            return None, "no answer"
+
+
+
+    @contextlib.contextmanager
+    def open_link(url: str, headers: dict, timeout: float):
+        """response of an image link (body not read yet), opened safely, as users can choose the link:
+        a known image host may only redirect to known ones (else ForeignRedirect), other hosts need a public address (nothing in the bot's home network)"""
+        known = MusicUtils.is_known_host(url)
+        for _ in range(IMAGE_REDIRECTS + 1):
+            url = MusicUtils.normal_link(url)
+            if not known and not MusicUtils.is_public_host(urlparse(url).hostname):
+                raise ValueError("not a public address")
+            with requests.get(url, headers=headers, timeout=timeout, stream=True, allow_redirects=False) as response:
+                location = response.headers.get("Location") if response.status_code in [301, 302, 303, 307, 308] else None
+                if not location:
+                    yield response
+                    return
+            url = urljoin(url, location)
+            if known and not MusicUtils.is_known_host(url) and urlparse(MusicUtils.normal_link(url)).hostname != IMGUR_PAGES:
+                raise ForeignRedirect(f"redirect to {url}")
+        raise ValueError("too many redirects")
+
+
+
+    def normal_link(url: str) -> str:
+        """the link as requests opens it (urlparse can see another host in the original, e.g. in 'https://evil.example\\@i.imgur.com/')"""
+        return requests.Request("GET", url).prepare().url
+
+
+
+    def direct_link(url: str) -> str:
+        """the same link in one spelling: an imgur page (imgur.com/<id>) as link to its image (albums have another id), without parts that don't matter for the image"""
+        parsed = urlparse(url)
+        parsed = parsed._replace(netloc=parsed.netloc.lower(), fragment="")
+        imgur  = IMGUR_LINK.fullmatch(f"{parsed.hostname}{parsed.path}")
+        if imgur:
+            return f"https://i.imgur.com/{imgur[1]}{imgur[2] or '.jpg'}" # (imgur sends the image in its real format for any ending)
+        if parsed.query and MusicUtils.is_known_host(url): # (only used against outdated copies there, e.g. photo.jpg?1234)
+            parsed = parsed._replace(query="")
+        return parsed.geturl()
+
+
+
+    def is_known_host(url: str) -> bool:
+        """whether the link leads to one of IMAGE_HOSTS (https, without port or user name)"""
+        try:
+            parsed = urlparse(MusicUtils.normal_link(url))
+            if parsed.scheme != "https" or parsed.port is not None or "@" in parsed.netloc:
+                return False
+            return any(parsed.hostname == host or (host.startswith(".") and parsed.hostname.endswith(host)) for hosts in IMAGE_HOSTS.values() for host in hosts)
+        except Exception: # (not a link)
+            return False
+
+
+
+    def is_public_host(host: str) -> bool:
+        """whether all addresses of the host are public"""
+        addresses = {info[4][0].split("%")[0] for info in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)}
+        return all(ipaddress.ip_address(address).is_global for address in addresses)
+
+
+
+    def is_discord_file(url: str) -> bool:
+        return urlparse(url).netloc.lower() in DISCORD_FILES
+
+
+
+    def save_custom_image(curFm, artist_key: str, album_key: str, url: str, artist: str, album: str, details: str) -> bool:
+        """sets the custom image of the artist (album_key '') or album, returns whether it replaced one"""
+        replaced = MusicUtils.delete_custom_image(curFm, artist_key, album_key)
+        curFm.execute("INSERT INTO custom_images VALUES (?,?,?,?,?,?,?)", (artist_key, album_key, url, artist, album, details, utl_s.utcnow()))
+        return replaced
 
 
 

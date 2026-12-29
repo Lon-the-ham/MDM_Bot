@@ -3,14 +3,15 @@ import discord
 import io
 import math
 
-from cogs.music.utl_charts    import ChartUtils   as utl_ch
-from cogs.music.utl_charts    import LOOKUP_PARALLEL
-from cogs.music.utl_music     import MusicUtils   as utl_m
-from cogs.music.utl_scrobbles import MIN_VALID_TIME
-from cogs.utils.utl_discord   import DiscordUtils as utl_d
-from cogs.utils.utl_fonts     import FontStack
-from cogs.utils.utl_simple    import SimpleUtils  as utl_s
-from cogs.utils.utl_time      import DAY
+from cogs.music.utl_charts         import ChartUtils        as utl_ch
+from cogs.music.utl_charts         import LOOKUP_PARALLEL
+from cogs.music.utl_image_requests import ImageRequestUtils as utl_ir
+from cogs.music.utl_music          import MusicUtils        as utl_m
+from cogs.music.utl_scrobbles      import MIN_VALID_TIME
+from cogs.utils.utl_discord        import DiscordUtils      as utl_d
+from cogs.utils.utl_fonts          import FontStack
+from cogs.utils.utl_simple         import SimpleUtils       as utl_s
+from cogs.utils.utl_time           import DAY
 try:
     from PIL import Image, ImageDraw
 except ImportError:
@@ -115,8 +116,9 @@ class ChartFunctions():
     #########################################################################################################
 
 
-    async def entry_item(ctx, entry: tuple, args: dict, charttype: str, lfm_names: list[str], from_api: bool, limit: asyncio.Semaphore):
+    async def entry_item(ctx, entry: tuple, args: dict, charttype: str, lfm_names: list[str], from_api: bool, limit: asyncio.Semaphore, own: dict):
         """(caption, image url or '', corner label, spoiler) of one chart entry (artist, album or '', plays, last.fm image)
+        own: images the user requested, they come first (see utl_ir.own_images)
         limit: how many lookups run at the same time (the last.fm and spotify lookups of a chart run in parallel)"""
         artist, album, plays, lfm_image = entry
         async with limit:
@@ -124,15 +126,15 @@ class ChartFunctions():
             label        = str(plays) if args["numbered"] and plays > 0 else ""
             if charttype == "artists":
                 caption = artist_shown
-                image   = await utl_ch.artist_image(artist)
+                image   = utl_ir.own_image(own, artist) or await utl_ch.artist_image(artist)
                 album   = "" # (the album whose cover stands in for a missing artist image: its NSFW mark counts)
                 if not image:
                     album = await asyncio.to_thread(ChartFunctions.top_album_of_artist, lfm_names, artist)
-                    image = await utl_ch.album_image(ctx, artist, album) if album else ""
+                    image = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album) if album else ""
             else:
                 # with 'skip' and last.fm data: no extra last.fm request if the top albums list already had no cover
                 caption = f"{artist_shown}\n{utl_m.addendum_filter(album, 'album').strip()}"
-                image   = await utl_ch.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
+                image   = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
             image, spoiler = await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, artist, album, image)
             return caption, image, label, spoiler
 
@@ -313,10 +315,11 @@ class ChartFunctions():
             # (with 'skip' the later candidates are only looked up if earlier ones had no image)
             items, spoiler, skipped, position = [], False, 0, 0
             limit = asyncio.Semaphore(LOOKUP_PARALLEL)
+            own   = await asyncio.to_thread(utl_ir.own_images, ctx.author.id) if args["scope"] in ["user", ctx.author.id] else {} # (only in the users' charts of themselves)
             while len(items) < args["top"] and position < len(entries):
                 batch     = entries[position:position + args["top"] - len(items)]
                 position += len(batch)
-                results   = await asyncio.gather(*(ChartFunctions.entry_item(ctx, entry, args, charttype, lfm_names, from_api, limit) for entry in batch))
+                results   = await asyncio.gather(*(ChartFunctions.entry_item(ctx, entry, args, charttype, lfm_names, from_api, limit, own) for entry in batch))
                 for caption, image, label, entry_spoiler in results:
                     if args["skip"] and not image:
                         skipped += 1

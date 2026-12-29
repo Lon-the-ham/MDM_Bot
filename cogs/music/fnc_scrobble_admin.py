@@ -1,17 +1,23 @@
 import asyncio
+import discord
 import re
 
 from urllib.parse import urlparse
 
-from cogs.music.utl_crowns        import CrownUtils          as utl_cr
-from cogs.music.utl_current_track import CurrentTrackUtils   as utl_ct
-from cogs.music.utl_music         import MusicUtils          as utl_m
-from cogs.music.utl_nsfw          import NsfwUtils           as utl_ns
-from cogs.music.utl_scrobbles     import ScrobbleUtils       as utl_sc
-from cogs.utils.utl_discord       import DiscordUtils        as utl_d
-from cogs.utils.utl_general       import GeneralUtils        as utl_g
-from cogs.utils.utl_simple        import SimpleUtils         as utl_s
-from cogs.utils.utl_trans         import TransformationUtils as utl_t
+from cogs.admin.utl_moderation     import ModerationUtils     as utl_mod
+from cogs.music.utl_charts         import ChartUtils          as utl_ch
+from cogs.music.utl_crowns         import CrownUtils          as utl_cr
+from cogs.music.utl_current_track  import CurrentTrackUtils   as utl_ct
+from cogs.music.utl_image_requests import ImageRequestUtils   as utl_ir
+from cogs.music.utl_image_requests import OPEN_LIMIT
+from cogs.music.utl_music          import MusicUtils          as utl_m
+from cogs.music.utl_nsfw           import NsfwUtils           as utl_ns
+from cogs.music.utl_scrobbles      import ScrobbleUtils       as utl_sc
+from cogs.utils.utl_defaults       import IMAGE_HOSTS
+from cogs.utils.utl_discord        import DiscordUtils        as utl_d
+from cogs.utils.utl_general        import GeneralUtils        as utl_g
+from cogs.utils.utl_simple         import SimpleUtils         as utl_s
+from cogs.utils.utl_trans          import TransformationUtils as utl_t
 
 # BOT-WIDE MUSIC DATA MANAGEMENT: NSFW covers, artist aliases (name redirects) and custom artist/album images
 # all of it lives in databases/music/fm.db and applies to every server
@@ -19,6 +25,31 @@ from cogs.utils.utl_trans         import TransformationUtils as utl_t
 IMAGE_LINK_LENGTH = 2048 # (Discord's limit for links in embeds)
 IMPORT_MAX_LINES  = 10000
 IMPORT_EXAMPLES   = 5 # shown names of imported images no one has scrobbled
+
+# why an image can't be drawn into a chart (see utl_ch.drawing_problem)
+IMAGE_PROBLEMS = {
+    "gone":      "the site says that there is no such image.",
+    "no answer": "the site doesn't answer or blocks the bot. Try again later or use another image host.",
+    "no image":  "it's damaged or not a JPEG, PNG, GIF or WebP image. Use the address of the image itself, not of a web page.",
+    "size":      "it's larger than 5 MB or 25 million pixels.",
+    "redirect":  "the link leads on to another site.",
+}
+
+IMAGE_USAGE = ("This command needs a name and a link (starting with `https://`), separated by semicolons: "
+               "`artist; link` for an artist image, `artist; album; link` for an album image.")
+IMAGE_SITES = (f"Only links (`https://`) to images on these sites can be used: {', '.join(IMAGE_HOSTS)}. "
+               "Use the address of the image itself, not of a web page or album.")
+
+# -requestimage and -imagequeue
+REQUEST_LINK_LENGTH = 250 # (so that a list line with link stays short)
+REQUEST_NAME_LENGTH = 200
+QUEUE_COLOUR        = 0x468284
+QUEUE_PAGE_LENGTH   = 10
+QUEUE_NAME_LENGTH   = 60
+QUEUE_MAX_NUMBERS   = 10 # requests per approve/deny/postpone
+QUEUE_USERS         = 2  # names shown per list line
+QUEUE_BLOCKED       = 10 # shown blocked users
+QUEUE_KINDS         = {"artists": "artist", "artist": "artist", "albums": "album", "album": "album"}
 
 # -nsfwcheck (10 albums need to fit into the 4,096 characters of a page)
 NSFW_COLOUR      = 0x880000
@@ -457,14 +488,14 @@ class ScrobbleAdminFunctions():
 
 
     def image_link(text: str) -> str:
-        """the link without <>, '' if Discord couldn't use it (it refuses the whole message then)"""
+        """the link without <> (see direct_link), '' if Discord couldn't use it (it refuses the whole message then)"""
         url = text.strip().removeprefix("<").removesuffix(">")
         try:
             parsed = urlparse(url)
-            valid  = parsed.scheme in ["http", "https"] and re.fullmatch(r"([\w-]+\.)+[\w-]+", parsed.hostname or "") and parsed.port != 0
+            valid  = parsed.scheme in ["http", "https"] and "@" not in parsed.netloc and "\\" not in url and re.fullmatch(r"([\w-]+\.)+[\w-]+", parsed.hostname or "") and parsed.port != 0
         except ValueError: # (also if the port isn't a number)
             return ""
-        return parsed.geturl() if valid and len(url) <= IMAGE_LINK_LENGTH and url.isprintable() and not re.search(r"[\s<>]", url) else "" # (isprintable: no invisible characters)
+        return utl_m.direct_link(url) if valid and len(url) <= IMAGE_LINK_LENGTH and url.isprintable() and not re.search(r"[\s<>]", url) else "" # (isprintable: no invisible characters)
 
 
 
@@ -490,33 +521,45 @@ class ScrobbleAdminFunctions():
         curFm   = conFm.cursor()
         added   = []
         for keys, values in entries.items():
-            if not utl_m.delete_custom_image(curFm, *keys):
+            if not utl_m.save_custom_image(curFm, *keys, *values, f"by {author}"):
                 added.append(values[1:])
-            curFm.execute("INSERT INTO custom_images VALUES (?,?,?,?,?,?,?)", (*keys, *values, f"by {author}", utl_s.utcnow()))
+            utl_ir.remove_requests(curFm, *keys, values[0])
         conFm.commit()
         return len(entries), added
+
+
+
+    def known_hosts_only() -> bool:
+        """whether mods can only set images from the sites in IMAGE_HOSTS too (host setting 'known image hosts')"""
+        return utl_g.get_host_setting("known image hosts", "off").lower() == "on"
 
 
 
     async def set_image(ctx, text: str) -> None:
         parsed = ScrobbleAdminFunctions.parse_image_arguments(text)
         if parsed is None:
-            await utl_d.safe_reply(ctx, "This command needs a name and a link (starting with `https://`), separated by semicolons: `artist; link` for an artist image, `artist; album; link` for an album image.")
+            await utl_d.safe_reply(ctx, IMAGE_USAGE)
             return
         artist, album, url = parsed
         if not url:
             await utl_d.safe_reply(ctx, "This link can't be used. It has to be the last argument and complete, without spaces or invisible characters.")
             return
-        problem = await utl_m.image_problem(url)
-        if problem in ["gone", "no image"]:
-            await utl_d.safe_reply(ctx, "This link is broken: the site says that there is no such image." if problem == "gone" else "This link leads to something else than an image Discord can show, e.g. a web page. Use the address of the image itself.")
+        if ScrobbleAdminFunctions.known_hosts_only() and not utl_m.is_known_host(url):
+            await utl_d.safe_reply(ctx, IMAGE_SITES)
             return
+        async with ctx.typing():
+            problem = await utl_ch.drawing_problem(url)
         _, added = await asyncio.to_thread(ScrobbleAdminFunctions.save_images, [(artist, album, url)], ctx.author.name)
         kind   = "album" if album else "artist"
         target = ScrobbleAdminFunctions.code(f"{artist} - {album}" if album else artist)
         note   = f"\n(Note: no one has scrobbled this {kind}, check the spelling.)" if await asyncio.to_thread(ScrobbleAdminFunctions.not_scrobbled, [(artist, album)]) else ""
-        note  += {"discord":   "\n(Note: links to Discord attachments expire, so the image might disappear. Better use another image host.)",
-                  "unchecked": "\n(Note: the site didn't confirm that this is an image, check whether the link works.)"}.get(problem, "")
+        discord_file = utl_m.is_discord_file(url)
+        if discord_file:
+            note += "\n(Note: links to Discord attachments expire, so the image might disappear. Better use another image host.)"
+        if problem:
+            note += f"\n⚠️ This image can't be drawn into charts: {IMAGE_PROBLEMS[problem]}"
+            if problem == "gone" and not discord_file:
+                note += " The bot removes it again when someone looks up this artist or album, unless the link works by then."
         await utl_d.safe_reply(ctx, f"Successfully {'added' if added else 'replaced'} the {kind} image of {target}.{note}")
 
 
@@ -556,6 +599,11 @@ class ScrobbleAdminFunctions():
             images  = [(row[0], row[1], ScrobbleAdminFunctions.image_link(row[2])) for row in rows if len(row) >= 3 and not any(row[3:])]
             images  = [image for image in images if image[0] and image[2]]
             skipped = len(rows) - len(images)
+            foreign = 0
+            if ScrobbleAdminFunctions.known_hosts_only():
+                known   = [image for image in images if utl_m.is_known_host(image[2])]
+                foreign = len(images) - len(known)
+                images  = known
             saved, added = await asyncio.to_thread(ScrobbleAdminFunctions.save_images, images, ctx.author.name)
             unknown = await asyncio.to_thread(ScrobbleAdminFunctions.not_scrobbled, added)
         text = f"Imported {saved} images ({saved - len(added)} of them replaced an existing one)."
@@ -566,6 +614,8 @@ class ScrobbleAdminFunctions():
         if unknown:
             examples = [ScrobbleAdminFunctions.code(utl_s.shorten(f"{artist} - {album}" if album else artist, 100)) for artist, album in unknown[:IMPORT_EXAMPLES]]
             text += f"\nNo one has scrobbled {len(unknown)} of the new ones, check the spelling: {', '.join(examples)}{' ...' if len(unknown) > len(examples) else ''}"
+        if foreign:
+            text += f"\nSkipped {foreign} lines with links to other sites. {IMAGE_SITES}"
         if skipped:
             text += f"\nSkipped {skipped} invalid lines: each one needs exactly an artist, an album (can be empty) and a complete link, separated by {'semicolons' if ctx.message.attachments[0].filename.lower().endswith('.csv') else 'TABs'}."
         await ctx.send(text)
@@ -580,3 +630,249 @@ class ScrobbleAdminFunctions():
         conFm = utl_m.fm_connection()
         rows  = [[str(a or ""), str(b or ""), str(u or "")] for a, b, u in conFm.cursor().execute("SELECT artist_full, album_full, image_url FROM custom_images ORDER BY artist_key, album_key").fetchall()]
         await ctx.send(f"Here are the custom images as {utl_d.table_format_text(fileformat)}-file (artist, album, url)! {utl_g.emoji('excited')}", file=utl_d.table_file(rows, fileformat, "image_export"))
+
+
+
+    #########################################################################################################
+    ##                                          image requests                                             ##
+    #########################################################################################################
+
+
+    def request_name(artist: str, album: str) -> str:
+        return ScrobbleAdminFunctions.code(utl_s.shorten(f"{artist} - {album}" if album else artist, 2 * QUEUE_NAME_LENGTH))
+
+
+
+    def shown_link(url: str) -> str:
+        """link that neither ends a masked link nor a spoiler early"""
+        return url.replace("(", "%28").replace(")", "%29").replace("|", "%7C")
+
+
+
+    async def request_image(ctx, text: str) -> None:
+        """image suggested by a user: only if it can be drawn into the charts, mods decide about it (image_queue)"""
+        parsed = ScrobbleAdminFunctions.parse_image_arguments(text)
+        if parsed is None:
+            await utl_d.safe_reply(ctx, ("Uploaded images can't be used, only links. " if ctx.message.attachments else "") + IMAGE_USAGE)
+            return
+        artist, album = [' '.join(name.split()) for name in parsed[:2]]
+        url = parsed[2]
+        if not url or len(ScrobbleAdminFunctions.shown_link(url)) > REQUEST_LINK_LENGTH:
+            await utl_d.safe_reply(ctx, f"This link can't be used. It has to be the last argument and complete, without spaces or invisible characters, and at most {REQUEST_LINK_LENGTH} characters long.")
+            return
+        if not utl_m.is_known_host(url):
+            await utl_d.safe_reply(ctx, IMAGE_SITES)
+            return
+        if max(len(artist), len(album)) > REQUEST_NAME_LENGTH:
+            await utl_d.safe_reply(ctx, f"The names can't be longer than {REQUEST_NAME_LENGTH} characters.")
+            return
+        kind            = "album" if album else "artist"
+        refused, number = await asyncio.to_thread(utl_ir.check_request, artist, album, url, ctx.author.id) # (before opening the link)
+        if refused:
+            await utl_d.safe_reply(ctx, ScrobbleAdminFunctions.request_answer(refused, number, kind))
+            return
+        if not await utl_d.cooldown_check(ctx, "imagerequest"):
+            return
+
+        async with ctx.typing():
+            problem = await utl_ch.drawing_problem(url)
+            if problem:
+                await utl_d.safe_reply(ctx, f"This image can't be used: {IMAGE_PROBLEMS[problem]}")
+                return
+            result, number = await asyncio.to_thread(utl_ir.add_request, artist, album, url, ctx.author.id, ctx.author.name)
+            unknown        = result in ["added", "joined"] and await asyncio.to_thread(ScrobbleAdminFunctions.not_scrobbled, [(artist, album)])
+        name = f"Requested this {kind} image of {ScrobbleAdminFunctions.request_name(artist, album)} (number {number}). " if result == "added" else ""
+        await utl_d.safe_reply(ctx, name + ScrobbleAdminFunctions.request_answer(result, number, kind) + (f"\n(Note: no one has scrobbled this {kind}, check the spelling.)" if unknown else ""))
+
+
+
+    def request_answer(result: str, number: int, kind: str) -> str:
+        """answer to a request (results of utl_ir.add_request)"""
+        return {"added":   "Mods will decide about it, until then you already see it in your own charts.",
+                "joined":  f"Someone else already requested this image (number {number}), added you to the request. Until mods decide about it, you already see it in your own charts.",
+                "known":   f"You already requested this image (number {number}), mods haven't decided about it yet.",
+                "custom":  f"This already is the image of this {kind}.",
+                "denied":  f"Mods already denied this image for this {kind}.",
+                "limit":   f"You already have {OPEN_LIMIT} open requests. Wait until mods have decided about some of them.",
+                "blocked": "You can't request images anymore."}[result]
+
+
+
+    async def image_queue(ctx, args: list[str]) -> None:
+        """the image requests: overview, list of the artists or albums, one request, or an action of the mods"""
+        args    = ' '.join(args).replace(",", " ").split() # ('1, 2' and '1,2')
+        action  = args[0].lower() if args else ""
+        numbers = all(arg.isdecimal() for arg in args[1:]) and len(args) > 1
+        if not args:
+            await ScrobbleAdminFunctions.queue_overview(ctx)
+        elif action in QUEUE_KINDS and (len(args) == 1 or [arg.lower() for arg in args[1:]] == ["az"]):
+            await ScrobbleAdminFunctions.queue_list(ctx, QUEUE_KINDS[action], len(args) == 2)
+        elif action.isdecimal() and len(args) == 1:
+            await ScrobbleAdminFunctions.queue_entry(ctx, int(action))
+        elif action == "deny" and len(args) == 3 and args[1].lower() == "user":
+            await ScrobbleAdminFunctions.queue_deny_user(ctx, args[2])
+        elif action in ["block", "unblock"] and len(args) == 2:
+            await ScrobbleAdminFunctions.queue_block(ctx, args[1], action == "block")
+        elif action in ["approve", "deny", "postpone"] and numbers:
+            await ScrobbleAdminFunctions.queue_decide(ctx, action, list(dict.fromkeys(int(n) for n in args[1:])))
+        else:
+            await ctx.send(f"Wrong arguments.\n{ScrobbleAdminFunctions.queue_usage(ctx)}")
+
+
+
+    def queue_usage(ctx) -> str:
+        command = f"{ctx.bot.prfx}imagequeue"
+        return (f"`{command} artists` or `{command} albums`: the queue (with `az` sorted by artist)\n`{command} <number>`: one request with its image\n"
+                f"`{command} approve <numbers>`, `{command} deny <numbers>`, `{command} postpone <numbers>`: decide about requests\n"
+                f"`{command} deny user <@user>`: deny all open requests of a user\n`{command} block <@user>`, `{command} unblock <@user>`: whether a user can request images")
+
+
+
+    async def queue_overview(ctx) -> None:
+        counts  = await asyncio.to_thread(utl_ir.counts)
+        blocked = await asyncio.to_thread(utl_ir.blocked_users)
+        lines = [f"**Open image requests:** {utl_ir.count_text(*counts)}"]
+        if blocked:
+            names  = [f"{ScrobbleAdminFunctions.code(name)} ({user_id})" for user_id, name in blocked[:QUEUE_BLOCKED]]
+            lines.append(f"**Blocked users:** {', '.join(names)}{f' +{len(blocked) - len(names)}' if len(blocked) > len(names) else ''}")
+        await ctx.send('\n'.join(lines + [ScrobbleAdminFunctions.queue_usage(ctx)])[:2000])
+
+
+
+    def queue_line(number: int, entry: dict) -> str:
+        name    = ' - '.join(utl_t.escape_link_text(utl_s.shorten(name, QUEUE_NAME_LENGTH)) for name in [entry["artist"], entry["album"]] if name)
+        users   = [utl_t.clean_text_escape_markdown(name) for _, name in entry["users"]]
+        markers = [f"{len(entry['others']) + 1} images"] * bool(entry["others"]) + ["replaces"] * bool(entry["custom"]) + ["postponed"] * entry["postponed"]
+        return (f"`{number}.` [{name}]({ScrobbleAdminFunctions.shown_link(entry['url'])}) - <t:{entry['added']}:d> - {', '.join(users[:QUEUE_USERS])}"
+                + (f" +{len(users) - QUEUE_USERS}" if len(users) > QUEUE_USERS else "") + ''.join(f" `{marker}`" for marker in markers))
+
+
+
+    async def queue_list(ctx, kind: str, by_name: bool) -> None:
+        """the requests for artist or album images, oldest first or sorted by artist (and album)"""
+        entries = [(number, entry) for number, entry in (await asyncio.to_thread(utl_ir.open_requests)).items() if bool(entry["album"]) == (kind == "album")]
+        if not entries:
+            await ctx.send(f"There are no open requests for {kind} images.")
+            return
+        if by_name:
+            entries.sort(key=lambda item: (item[1]["artist"].lower(), item[1]["album"].lower()))
+        lines  = [ScrobbleAdminFunctions.queue_line(number, entry) for number, entry in entries]
+        footer = f"{len(lines)} request{'' if len(lines) == 1 else 's'} - {ctx.bot.prfx}imagequeue <number> or approve/deny/postpone <numbers>"
+        await utl_d.embed_pages(ctx, f"Requested {kind} images", utl_d.line_pages(lines, QUEUE_PAGE_LENGTH, room=4096), QUEUE_COLOUR, footer, True)
+
+
+
+    async def queue_entry(ctx, number: int) -> None:
+        entry = (await asyncio.to_thread(utl_ir.open_requests, [number])).get(number)
+        if entry is None:
+            await ctx.send(f"Number {number} is not in the queue (anymore).")
+            return
+        users  = [f"{ScrobbleAdminFunctions.code(name)} ({user_id})" for user_id, name in entry["users"]]
+        link   = ScrobbleAdminFunctions.shown_link(entry["url"])
+        custom = f"<{entry['custom']}>" if len(entry["custom"]) <= 500 else "yes (long link)"
+        hidden = entry["album"] and await asyncio.to_thread(utl_m.cover_mode, ctx.guild, entry["artist"], entry["album"]) == "disable" # (NSFW pictures turned off: no preview)
+        denied = f", denied {ScrobbleAdminFunctions.code(entry['denied'])}" if entry["denied"] else ""
+        lines  = [f"**Request {number}:** {'album' if entry['album'] else 'artist'} image of {ScrobbleAdminFunctions.request_name(entry['artist'], entry['album'])}",
+                  f"Added <t:{entry['added']}:f>{', postponed' if entry['postponed'] else ''}{denied}",
+                  f"Requested by {', '.join(users[:10])}{f' +{len(users) - 10}' if len(users) > 10 else ''}"]
+        if entry["others"]:
+            lines.append(f"Other requested images: {', '.join(str(n) for n in entry['others'][:20])}")
+        if entry["custom"]:
+            lines.append(f"Replaces the current custom image: {custom}")
+        lines.append(f"Image: ||{f'<{link}>' if hidden else link}||") # (a spoiler: no one has checked the picture yet)
+        await utl_d.safe_reply(ctx, '\n'.join(lines)[:2000], allowed_mentions=discord.AllowedMentions.none())
+
+
+
+    async def queue_decide(ctx, action: str, numbers: list[int]) -> None:
+        """approves, denies or postpones requests, one line per number"""
+        if len(numbers) > QUEUE_MAX_NUMBERS:
+            await ctx.send(f"At most {QUEUE_MAX_NUMBERS} requests at once.")
+            return
+        async with ctx.typing():
+            entries = await asyncio.to_thread(utl_ir.open_requests, numbers)
+            chosen  = [n for n in numbers if n in entries and (action == "approve" or not entries[n]["denied"])] # (denied by mistake: can still be approved)
+            if action == "approve":
+                results = await ScrobbleAdminFunctions.queue_approve(entries, chosen, ctx.author.name)
+            else:
+                done    = await asyncio.to_thread(utl_ir.deny, chosen, ctx.author.name) if action == "deny" else await asyncio.to_thread(utl_ir.postpone, chosen)
+                results = {n: "denied" if action == "deny" else "moved to the end of the queue" for n in done}
+        lines = []
+        for n in numbers:
+            result = results.get(n, "already denied" if n in entries and entries[n]["denied"] else "")
+            lines.append(f"`{n}.` " + (f"{ScrobbleAdminFunctions.request_name(entries[n]['artist'], entries[n]['album'])}: {result}" if result else "not in the queue (anymore)"))
+        if action == "deny" and results:
+            lines.append(f"-# Denied by mistake? {ctx.bot.prfx}imagequeue approve still works with these numbers.")
+        if action == "approve" and any(entries[n]["album"] and results.get(n, "").startswith("approved") for n in chosen):
+            lines.append(f"-# NSFW covers can be marked with {ctx.bot.prfx}setnsfw.")
+        await utl_d.safe_reply(ctx, utl_s.shorten('\n'.join(lines), 2000))
+
+
+
+    async def queue_approve(entries: dict, numbers: list[int], author: str) -> dict:
+        """number -> result: sets the images that still can be drawn into the charts, the others stay in the queue"""
+        names    = [entries[n]["keys"] for n in numbers]
+        results  = {n: "not approved, only one image per artist or album can be set" for n in numbers if names.count(entries[n]["keys"]) > 1}
+        checked  = [n for n in numbers if n not in results]
+        problems = await asyncio.gather(*(utl_ch.drawing_problem(entries[n]["url"]) for n in checked))
+        for n, problem in zip(checked, problems):
+            if problem:
+                results[n] = f"not approved, {IMAGE_PROBLEMS[problem]}"
+                continue
+            replaced = await asyncio.to_thread(utl_ir.approve, n, author, entries[n]["denied"])
+            if replaced is not None: # (else someone else was faster)
+                others     = entries[n]["others"]
+                results[n] = f"approved{', replaced the old image' if replaced else ''}{f' (still open for it: ' + ', '.join(str(o) for o in others[:10]) + ')' if others else ''}"
+        return results
+
+
+
+    def queue_user(ctx, text: str, names: dict):
+        """(user_id, name) of a mention or ID, also of users who left the server (names: user_id -> name of the requests), None if invalid"""
+        try:
+            user_id, _ = utl_mod.parse_user_id([text])
+        except ValueError:
+            return None
+        user = ctx.bot.get_user(user_id)
+        return user_id, user.name if user is not None else names.get(user_id, "unknown user")
+
+
+
+    async def queue_deny_user(ctx, text: str) -> None:
+        """denies all open requests of a user (e.g. spam) after a confirmation, the ones others made too stay for them"""
+        entries = await asyncio.to_thread(utl_ir.open_requests)
+        user    = ScrobbleAdminFunctions.queue_user(ctx, text, {user_id: name for entry in entries.values() for user_id, name in entry["users"]})
+        if user is None:
+            await ctx.send("This needs a user (mention or ID).")
+            return
+        numbers = [n for n, entry in entries.items() if user[0] in dict(entry["users"])]
+        shown   = ScrobbleAdminFunctions.code(user[1])
+        if not numbers:
+            await ctx.send(f"There are no open requests by {shown}.")
+            return
+        albums  = sum(1 for n in numbers if entries[n]["album"])
+        if not await utl_d.confirmation_check(ctx, f"Deny all open requests by {shown} ({utl_ir.count_text(len(numbers) - albums, albums)})? Respond with `yes` or click ✅ to confirm."):
+            return
+        denied, left = await asyncio.to_thread(utl_ir.deny_user, user[0], numbers)
+        await utl_d.safe_reply(ctx, f"Denied {denied} request{'' if denied == 1 else 's'} by {shown}."
+                               + (f" {left} more stay{'s' if left == 1 else ''} in the queue, as others requested the same image, but without this user." if left else ""))
+
+
+
+    async def queue_block(ctx, text: str, block: bool) -> None:
+        """whether a user can request images, open requests stay"""
+        entries = await asyncio.to_thread(utl_ir.open_requests)
+        names   = {user_id: name for entry in entries.values() for user_id, name in entry["users"]} | dict(await asyncio.to_thread(utl_ir.blocked_users))
+        user    = ScrobbleAdminFunctions.queue_user(ctx, text, names)
+        if user is None:
+            await ctx.send("This needs a user (mention or ID).")
+            return
+        user_id, shown = user[0], ScrobbleAdminFunctions.code(user[1])
+        if not block:
+            done = await asyncio.to_thread(utl_ir.unblock_user, user_id)
+            await utl_d.safe_reply(ctx, f"{shown} can request images again." if done else f"{shown} isn't blocked.")
+            return
+        done  = await asyncio.to_thread(utl_ir.block_user, user_id, user[1], ctx.author.name)
+        count = sum(1 for entry in entries.values() if user_id in dict(entry["users"]))
+        note  = f"\nTheir {count} open request{' stays' if count == 1 else 's stay'} in the queue, deny all with `{ctx.bot.prfx}imagequeue deny user {user_id}`." if count else ""
+        await utl_d.safe_reply(ctx, (f"{shown} can't request images anymore." if done else f"{shown} already is blocked.") + note)

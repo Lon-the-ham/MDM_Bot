@@ -1,22 +1,26 @@
 import asyncio
+import datetime
 import os
+import pytz
 import time
 import types
 
-from cogs.music.utl_caches     import CacheUtils          as utl_ca
-from cogs.music.utl_genre_data import GenreDataUtils      as utl_gd
-from cogs.music.utl_metallum   import MetallumUtils       as utl_ma
-from cogs.music.utl_music      import MusicUtils          as utl_m
-from cogs.music.utl_music      import LastfmKeyError, LastfmUnavailable
-from cogs.music.utl_music_info import MusicInfoUtils      as utl_mi
-from cogs.music.utl_music_info import ALBUM_TIMES, ARTIST_TIMES, MusicBrainzBusy
-from cogs.music.utl_rym        import RymUtils            as utl_rym, RymDatabaseError
-from cogs.music.utl_scrobbles  import ScrobbleUtils       as utl_sc
-from cogs.utils.utl_defaults   import MUSIC_INFO_DEFAULTS
-from cogs.utils.utl_general    import GeneralUtils        as utl_g
-from cogs.utils.utl_simple     import SimpleUtils         as utl_s
-from cogs.utils.utl_time       import DAY
-from cogs.utils.utl_trans      import TransformationUtils as utl_t
+from cogs.music.utl_caches         import CacheUtils          as utl_ca
+from cogs.music.utl_genre_data     import GenreDataUtils      as utl_gd
+from cogs.music.utl_image_requests import ImageRequestUtils   as utl_ir
+from cogs.music.utl_metallum       import MetallumUtils       as utl_ma
+from cogs.music.utl_music          import MusicUtils          as utl_m
+from cogs.music.utl_music          import LastfmKeyError, LastfmUnavailable
+from cogs.music.utl_music_info     import MusicInfoUtils      as utl_mi
+from cogs.music.utl_music_info     import ALBUM_TIMES, ARTIST_TIMES, MusicBrainzBusy
+from cogs.music.utl_rym            import RymUtils            as utl_rym, RymDatabaseError
+from cogs.music.utl_scrobbles      import ScrobbleUtils       as utl_sc
+from cogs.utils.utl_defaults       import IMAGE_REPORT_TIME, MUSIC_INFO_DEFAULTS
+from cogs.utils.utl_general        import GeneralUtils        as utl_g
+from cogs.utils.utl_simple         import SimpleUtils         as utl_s
+from cogs.utils.utl_time           import DAY
+from cogs.utils.utl_time           import TimeUtils           as utl_tm
+from cogs.utils.utl_trans          import TransformationUtils as utl_t
 
 # REGULAR MAINTENANCE TASKS OF THE MUSIC FEATURES (called by the time loops, the other tasks: fnc_maintenance)
 
@@ -34,6 +38,31 @@ GENRE_CACHE_ERRORS     = {"plays": "", "genres": ""} # last error of each cache,
 
 
 class MusicMaintenanceFunctions():
+
+    #########################################################################################################
+    ##                                          image requests                                             ##
+    #########################################################################################################
+
+
+    def image_request_report(bot) -> list[tuple]:
+        """once a day after the time set on the main server (set imagereport): a notification with the number of open image requests, if there are any
+        (the day is saved in taskmarker, so a missed report is made up for later that day, and there is only one after a restart)"""
+        active, clock, zone = utl_g.get_functionality(bot.main_guild_id, "image request report")
+        if not active:
+            return []
+        now = datetime.datetime.now(pytz.timezone(zone or "UTC"))
+        day = int(now.strftime("%Y%m%d"))
+        if (now.hour, now.minute) < utl_tm.clock_time(clock or IMAGE_REPORT_TIME) or utl_g.last_task_day("image report") >= day:
+            return []
+        utl_g.set_task_day("image report", day)
+        artists, albums = utl_ir.counts()
+        total = artists + albums
+        if total == 0:
+            return []
+        text = f"There {'is' if total == 1 else 'are'} {total} open image request{'' if total == 1 else 's'}: {utl_ir.count_text(artists, albums)}. Use `{bot.prfx}imagequeue` to look at them."
+        return [("Image Requests", text, True, bot.main_guild_id)]
+
+
 
     #########################################################################################################
     ##                                     automatic scrobble update                                       ##

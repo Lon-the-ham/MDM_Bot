@@ -1,6 +1,5 @@
 import asyncio
 import os
-import pytz
 
 from cogs.music.utl_metallum  import MetallumUtils as utl_ma
 from cogs.music.utl_music     import MusicUtils    as utl_m
@@ -34,6 +33,7 @@ HOST_SWITCHES = {
     "genre cache":             ("genre caches", None, None),
     "genre table caches":      ("genre caches", None, None),
     "make genre table caches": ("genre caches", None, None),
+    "known image hosts":       ("known image hosts", None, None),
     "metallum data":           ("metallum data", None, None),
     "ma data":                 ("metallum data", None, None),
     "metal archives data":     ("metallum data", None, None),
@@ -121,7 +121,7 @@ class HostSettingsFunctions():
         if setting in HOST_SWITCHES:
             return HostSettingsFunctions.host_switch(ctx, setting, value)
 
-        return "Error: No such host setting. Use `reboot time`, `daily update`, `rym scraping`, `rym match`, `rym min votes`, `rym rating sd`, `metallum scraping`, `metallum data`, `metallum import`, `metallum match`, `scrobbling`, `scrobble auto update`, `cloud backup`, `genre caches`, `week start`, `youtube download`, `music info auto fetch`, `music info minutes`, `music info batch` (optionally with `lastfm`, `musicbrainz` or `spotify`), `music info days` or `music cover days`."
+        return "Error: No such host setting. Use `reboot time`, `daily update`, `rym scraping`, `rym match`, `rym min votes`, `rym rating sd`, `metallum scraping`, `metallum data`, `metallum import`, `metallum match`, `scrobbling`, `scrobble auto update`, `cloud backup`, `genre caches`, `known image hosts`, `week start`, `youtube download`, `music info auto fetch`, `music info minutes`, `music info batch` (optionally with `lastfm`, `musicbrainz` or `spotify`), `music info days` or `music cover days`."
 
 
 
@@ -163,10 +163,10 @@ class HostSettingsFunctions():
         day = utl_tm.weekday_number(value)
         if day is None:
             return "Error: The week start needs a weekday, e.g. `monday` or `friday`, optionally followed by a time zone (default: UTC)."
-        try:
-            time_zone = pytz.timezone(time_zone).zone
-        except pytz.UnknownTimeZoneError:
+        zone = utl_tm.time_zone_name(time_zone)
+        if zone is None:
             return f"Error: Unknown time zone `{time_zone}`. Use e.g. `UTC` or `Europe/Berlin`."
+        time_zone = zone
         utl_g.set_host_setting("week start", WEEKDAYS[day], time_zone)
         last = WEEKDAYS[(day + 6) % 7]
         return (f"Set week start to `{WEEKDAYS[day]}` ({time_zone}): the weeks of `{ctx.bot.prfx}noodles` now run from {WEEKDAYS[day].capitalize()} 00:00 to {last.capitalize()} 23:59:59 {time_zone}, "
@@ -178,19 +178,19 @@ class HostSettingsFunctions():
         """'H:M' or 'none', the time zone is only used by the reboot time"""
         key = HOST_TIMES[setting]
         if value != "none":
-            hour, _, minute = value.partition(":")
-            if not (utl_s.represents_integer(hour) and utl_s.represents_integer(minute) and 0 <= int(hour) <= 23 and 0 <= int(minute) <= 59):
+            clock = utl_tm.clock_time(value)
+            if clock is None:
                 return "Error: Time needs to be of the form `<hour>:<minute>` (24h, no spaces) or `none`."
-            value = f"{int(hour)}:{int(minute)}"
+            value = f"{clock[0]}:{clock[1]}"
         if key == "time update" and value == "none":
             return "Error: The daily update can't be turned off."
         if key == "time update" and time_zone.upper() != "UTC":
             return "Error: The daily update time is always in UTC, leave out the time zone."
         if key == "time reboot":
-            try:
-                time_zone = pytz.timezone(time_zone).zone # also corrects the case, e.g. europe/berlin
-            except pytz.UnknownTimeZoneError:
+            zone = utl_tm.time_zone_name(time_zone)
+            if zone is None:
                 return f"Error: Unknown time zone `{time_zone}`. Use e.g. `UTC` or `Europe/Berlin`."
+            time_zone = zone
         utl_g.set_host_setting(key, value, time_zone if key == "time reboot" else "UTC")
 
         note = ""

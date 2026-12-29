@@ -259,8 +259,16 @@ class DiscordUtils():
 
 
 
-    def line_pages(lines: list[str], length: int, separator: str = "\n", empty: str = "-") -> list[str]:
-        """lines joined into pages of <length> lines each (for embed_pages)"""
+    def line_pages(lines: list[str], length: int, separator: str = "\n", empty: str = "-", room: int = None) -> list[str]:
+        """lines joined into pages of <length> lines each (for embed_pages), with room of at most that many characters (then fewer lines if they are long)"""
+        if room is not None:
+            pages = []
+            for line in lines:
+                if pages and len(pages[-1]) < length and len(separator.join(pages[-1] + [line])) <= room:
+                    pages[-1].append(line)
+                else:
+                    pages.append([line])
+            return [separator.join(page) for page in pages] or [empty]
         return [separator.join(lines[i:i+length]) for i in range(0, len(lines), length)] or [empty]
 
 

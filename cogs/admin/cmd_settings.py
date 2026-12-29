@@ -337,6 +337,19 @@ class Administration_of_Settings(commands.Cog):
 
 
 
+    @_set.command(name="imagereport", aliases = ["imagerequestreport"], extras=FEATURE)
+    @commands.check(utl_c.check_is_main_server)
+    @commands.check(SERVER)
+    async def _set_imagereport(self, ctx, *, args: str = ""):
+        """🔒 Set the time of the daily report of open image requests
+
+        `<hour>:<minute>` (24h), optionally followed by a time zone (default: UTC), e.g. `18:00 Europe/Berlin`
+        `on` or `off`
+        """
+        await fnc_set.set_image_report(ctx, args.split())
+
+
+
     @_set.command(name="nsfw", aliases = ["nsfwpictures", "nsfwimages", "nsfwcovers"], extras=FEATURE)
     @commands.check(SERVER)
     async def _set_nsfw(self, ctx, *, args: str = ""):

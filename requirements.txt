@@ -6,6 +6,7 @@ discord.py>=2.3
 python-dotenv
 pytz
 requests
+urllib3>=2.2
 
 # ---- optional ----
 # every package below is imported inside a try block: without it, only the respective feature is turned off
@@ -17,7 +18,7 @@ emoji
 # spotify genre tags, monthly listeners and artist images (needs Spotify_ClientID and Spotify_ClientSecret in .env)
 spotipy
 # image charts: chart, top, serverartistchart, userartistchart, membertimeline, the graphs of ap/abp/atp/gp and sap/sabp/satp/sgp, listeningclock
-Pillow
+Pillow>=10.0.1
 # right-to-left text (arabic, hebrew) in the image charts: display order and joined arabic letters
 python-bidi
 arabic-reshaper
