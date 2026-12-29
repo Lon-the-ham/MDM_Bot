@@ -407,6 +407,10 @@ aliases: `categoryrename`, `catre`, `renamecat`, `renamecategory`
 
 Same as [`-catrename`](#%EF%B8%8F-catrename).
 
+### ▶️ bl chart
+
+Same as [`-blchart`](#%EF%B8%8F-blchart).
+
 ### ▶️ bl clearall
 
 aliases: `deleteall`
@@ -530,6 +534,36 @@ Backlog, but only for given categories
 aliases: `r`, `random`, `rand`
 
 Gives random entry from backlog of given categories, e.g. `-blc roll rock jazz`. Without categories it rolls from the default category.
+
+### ▶️ blchart
+
+aliases: `backlogchart`
+
+Album cover chart of a backlog category
+
+`-blchart <category>` shows the covers of all items of the form `artist - album` or `artist - album (optional info)` in that category, in the order of your backlog (change it with [`-shift`](#%EF%B8%8F-shift) or [`-swap`](#%EF%B8%8F-swap)). Other items are left out. You don't need a last.fm account for it.
+
+| Argument | |
+|---|---|
+| category | one or several (separated by spaces or commas), without: the default category |
+| user mention | the chart of that user's backlog |
+| layout | `grid` (default), `list`, `ranked` or `notes`, see below |
+| size | `3x3`, `4x5` etc. (only for `grid` and `list`), without: fitting the number of albums |
+| `font: 150` | caption size in percent |
+| `skip` | leave out albums without a cover |
+
+| Layout | | At most |
+|---|---|---|
+| `grid` | covers with captions, like [`-chart`](#%EF%B8%8F-chart) | 12x12 |
+| `list` | covers without text, the names of each row next to it | 6 columns, 12 rows |
+| `ranked` | numbered covers in the order of your backlog, the first places are larger | 50 albums |
+| `notes` | one row per album with its name and the optional info | 20 albums |
+
+E.g. `-blchart example 5x4` or `-blchart example ranked`. If there are more albums, the first ones are shown.
+
+Categories that are named like an argument need brackets, e.g. `-blchart [skip]`; this also goes for `grid`, `list`, `ranked` and `notes`.
+
+If no cover is found for an album, check its spelling in your backlog (`-edit <index> <item>`).
 
 ### ▶️ blex
 
@@ -1631,7 +1665,7 @@ aliases: `suggestimage`
 
 Request an artist or album image
 
-`-requestimage <artist>; <url>` or `-requestimage <artist>; <album>; <url>`, with the same rules for the names as [`-setimage`](#%EF%B8%8F-setimage). Mods decide whether everyone sees the image. Until then only you see it, in your own [`-chart`](#%EF%B8%8F-chart), [`-top`](#%EF%B8%8F-top) and [`-userartistchart`](#%EF%B8%8F-userartistchart), also instead of an existing custom image.
+`-requestimage <artist>; <url>` or `-requestimage <artist>; <album>; <url>`, with the same rules for the names as [`-setimage`](#%EF%B8%8F-setimage). Mods decide whether everyone sees the image. Until then only you see it, in your own [`-chart`](#%EF%B8%8F-chart), [`-top`](#%EF%B8%8F-top), [`-userartistchart`](#%EF%B8%8F-userartistchart) and [`-blchart`](#%EF%B8%8F-blchart), also instead of an existing custom image.
 
 - Only links (`https://`) to the image itself, at most 250 characters long, on these sites: imgur, freeimage.host, last.fm, Spotify, Apple Music, Bandcamp, RateYourMusic, Metal Archives, Discogs, Wikimedia and Cover Art Archive. Uploaded images can't be used. For imgur the page of an image (`imgur.com/<id>`) works too, but not an album (`imgur.com/a/...`, `imgur.com/gallery/...`): there open the image and copy its address.
 - The bot has to be able to draw the image into a chart: JPEG, PNG, GIF (its first frame) or WebP, at most 5 MB and 25 million pixels.
@@ -1985,6 +2019,8 @@ Album cover chart of your recent music
 | `skip` | leave out albums without a cover (the next ones fill their places) |
 
 E.g. `-chart month 5x5 num`.
+
+For a chart of albums of your choice see [`-blchart`](#%EF%B8%8F-blchart).
 
 ### ▶️ genrewheel
 

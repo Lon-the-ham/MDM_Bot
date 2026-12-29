@@ -1,29 +1,18 @@
 import asyncio
 import discord
 import io
-import math
 
 from cogs.music.utl_charts         import ChartUtils        as utl_ch
-from cogs.music.utl_charts         import LOOKUP_PARALLEL
+from cogs.music.utl_charts         import MAX_SIZE
 from cogs.music.utl_image_requests import ImageRequestUtils as utl_ir
 from cogs.music.utl_music          import MusicUtils        as utl_m
 from cogs.music.utl_scrobbles      import MIN_VALID_TIME
 from cogs.utils.utl_discord        import DiscordUtils      as utl_d
-from cogs.utils.utl_fonts          import FontStack
 from cogs.utils.utl_simple         import SimpleUtils       as utl_s
 from cogs.utils.utl_time           import DAY
-try:
-    from PIL import Image, ImageDraw
-except ImportError:
-    pass # the commands are turned off via ChartUtils.check_image_charts_enabled
 
 # IMAGE CHARTS (collage of album covers / artist images) OF A USER OR SERVER, from the last.fm API or the local scrobble database
 
-MIN_SIZE, MAX_SIZE = 1, 12
-CHART_PIXELS     = 1200
-MAX_CELL_PIXELS  = 300
-CAPTION_MAX      = 60
-OVERLAY_OPACITY  = int(255 * 0.6)
 SKIP_EXTRA       = (2, 10)  # with 'skip': candidates fetched = top * factor + extra, to fill the places of skipped entries
 API_PAGES_MAX    = 6        # 50 entries per page
 API_PERIODS      = [(6, 8, "7day"), (28, 33, "1month"), (85, 95, "3month"), (175, 185, "6month"), (360, 370, "12month")] # (min days, max days, last.fm period)
@@ -57,15 +46,15 @@ class ChartFunctions():
             if not arg:
                 continue
 
-            size = arg.removeprefix("size")
-            if "x" in size and all(p.isdecimal() for p in size.split("x", 1)) and "width" not in args:
-                width, height = [min(max(int(p), MIN_SIZE), MAX_SIZE) for p in size.split("x", 1)]
+            size = utl_ch.parse_size(arg)
+            if size is not None and "width" not in args:
+                width, height = size
                 args.update({"width": width, "height": height, "top": width * height})
             elif arg.startswith("top") and len(arg) > 3 and "top" not in args:
                 top = utl_s.bounded_integer(arg[3:], 1, MAX_SIZE * MAX_SIZE)
                 if top is not None:
-                    side = math.ceil(math.sqrt(top))
-                    args.update({"top": top, "width": side, "height": math.ceil(top / side)})
+                    width, height = utl_ch.grid_size(top)
+                    args.update({"top": top, "width": width, "height": height})
             elif arg.startswith(("scope", "user")) and "scope" not in args:
                 utl_ch.parse_scope(arg, args)
             elif arg in ["server", "guild"] and "scope" not in args:
@@ -161,8 +150,8 @@ class ChartFunctions():
         curFm = conFm.cursor()
         placeholders = ','.join('?' for _ in lfm_names)
         empty_album  = "" if charttype == "artists" else " AND album_key != ''"
-        rows = curFm.execute(f"SELECT {keys}, COUNT(*) FROM scrobbles WHERE lfm_name IN ({placeholders}) AND utc_time >= ? AND utc_time < ? AND artist_key != ''{empty_album} GROUP BY {keys} ORDER BY COUNT(*) DESC LIMIT {int(ChartFunctions.candidate_count(args))}",
-                             list(lfm_names) + [args["timecut"], args["timeend"]]).fetchall()
+        rows = curFm.execute(f"SELECT {keys}, COUNT(*) FROM scrobbles WHERE lfm_name IN ({placeholders}) AND utc_time >= ? AND utc_time < ? AND artist_key != ''{empty_album} GROUP BY {keys} ORDER BY COUNT(*) DESC LIMIT ?",
+                             list(lfm_names) + [args["timecut"], args["timeend"], ChartFunctions.candidate_count(args)]).fetchall()
         # spellings: the most scrobbled ones of these users (as in the other lists)
         artists = utl_m.artist_spellings([row[0] for row in rows], lfm_names)
         result  = []
@@ -230,51 +219,6 @@ class ChartFunctions():
 
 
     #########################################################################################################
-    ##                                            rendering                                                ##
-    #########################################################################################################
-
-
-    def render(items: list[tuple], width: int, height: int, font_factor: int) -> bytes:
-        """items: (caption, image url, corner label or ''), the label (e.g. play count) is shown in the top right corner, returns jpg bytes"""
-        img_size = min(round(CHART_PIXELS / max(width, height)), MAX_CELL_PIXELS)
-        collage  = Image.new('RGB', (img_size * width, img_size * height))
-        font     = FontStack(max(round(img_size / 10 * font_factor / 100), 6))
-
-        contents = utl_ch.download_all([item[1] for item in items])
-
-        _, _, _, line_height = font.bbox("Ff Gg Jj Pp Qq Yy Zz")
-        padding = max(round(line_height * 0.2), 2)
-
-        for n, ((caption, _, label), content) in enumerate(zip(items, contents)):
-            img   = utl_ch.cell_image(content, img_size)
-            lines = [utl_s.shorten(line, CAPTION_MAX) for line in caption.split("\n")]
-
-            # semi-transparent boxes behind the caption and the corner label
-            overlay = Image.new('RGBA', img.size, (0, 0, 0, 0))
-            ImageDraw.Draw(overlay).rectangle(((0, img_size - line_height * len(lines) * 1.1), (img_size, img_size)), fill=(0, 0, 0, OVERLAY_OPACITY))
-            if label:
-                left, top, right, bottom = font.bbox(label)
-                label_pos = (img_size - (right - left) - padding - left, padding - top)
-                ImageDraw.Draw(overlay).rectangle(((img_size - (right - left) - 2 * padding, 0), (img_size, (bottom - top) + 2 * padding)), fill=(0, 0, 0, OVERLAY_OPACITY))
-            img  = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
-            draw = ImageDraw.Draw(img)
-            if label:
-                font.draw(draw, label_pos, label, (255, 255, 255))
-
-            for i, line in enumerate(lines):
-                line, w = font.fit(line, img_size)
-                row_from_bottom = len(lines) - i
-                font.draw(draw, ((img_size - w) / 2, (img_size - line_height * row_from_bottom) * 0.99), line, (255, 255, 255))
-
-            collage.paste(img, ((n % width) * img_size, (n // width) * img_size))
-
-        output = io.BytesIO()
-        collage.save(output, "JPEG")
-        return output.getvalue()
-
-
-
-    #########################################################################################################
     ##                                             command                                                 ##
     #########################################################################################################
 
@@ -311,27 +255,15 @@ class ChartFunctions():
                 await utl_d.safe_reply(ctx, "No scrobbles found in this timeframe. :(")
                 return
 
-            # lookups in parallel, in rounds of as many entries as places are still free
-            # (with 'skip' the later candidates are only looked up if earlier ones had no image)
-            items, spoiler, skipped, position = [], False, 0, 0
-            limit = asyncio.Semaphore(LOOKUP_PARALLEL)
-            own   = await asyncio.to_thread(utl_ir.own_images, ctx.author.id) if args["scope"] in ["user", ctx.author.id] else {} # (only in the users' charts of themselves)
-            while len(items) < args["top"] and position < len(entries):
-                batch     = entries[position:position + args["top"] - len(items)]
-                position += len(batch)
-                results   = await asyncio.gather(*(ChartFunctions.entry_item(ctx, entry, args, charttype, lfm_names, from_api, limit, own) for entry in batch))
-                for caption, image, label, entry_spoiler in results:
-                    if args["skip"] and not image:
-                        skipped += 1
-                        continue
-                    spoiler = spoiler or entry_spoiler
-                    items.append((caption, image, label))
+            own    = await asyncio.to_thread(utl_ir.own_images, ctx.author.id) if args["scope"] in ["user", ctx.author.id] else {} # (only in the users' charts of themselves)
+            lookup = lambda entry, limit: ChartFunctions.entry_item(ctx, entry, args, charttype, lfm_names, from_api, limit, own)
+            items, spoiler, skipped = await utl_ch.fill_places(entries, args["top"], args["skip"], lookup)
             if not items:
                 await utl_d.safe_reply(ctx, "No entries with an image found in this timeframe. :(")
                 return
 
             try:
-                picture = await asyncio.to_thread(ChartFunctions.render, items, args["width"], args["height"], args["fontfactor"])
+                picture = await asyncio.to_thread(utl_ch.render_grid, items, args["width"], args["height"], args["fontfactor"])
             except Exception as e:
                 utl_s.debug(f"Error while rendering chart: {e}")
                 await utl_d.safe_reply(ctx, f"Error while creating the chart image: {e}")

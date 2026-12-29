@@ -1,6 +1,7 @@
 import asyncio
 import concurrent.futures
 import io
+import math
 import re
 import threading
 
@@ -14,17 +15,23 @@ from cogs.music.utl_music      import IMAGE_LOAD_SEC, NSFW_FILE, NSFW_IMAGE
 from cogs.music.utl_music_info import MusicInfoUtils as utl_mi
 from cogs.music.utl_scrobbles  import ScrobbleUtils  as utl_sc
 from cogs.music.utl_targets    import TargetUtils    as utl_tg
+from cogs.utils.utl_fonts      import FontStack
 from cogs.utils.utl_simple     import SimpleUtils    as utl_s
 from cogs.utils.utl_time       import TimeUtils      as utl_tm
 from cogs.utils.utl_time       import DAY, TIMEFRAMES
 try:
-    from PIL import Image
+    from PIL import Image, ImageDraw
     image_charts_enabled = True
 except ImportError:
     image_charts_enabled = False
 
-# SHARED BY THE CHART COMMANDS (image and artist charts, bar chart race, noodles, genre wheel, listening clock): arguments and images
+# SHARED BY THE CHART COMMANDS (image and artist charts, bar chart race, noodles, genre wheel, listening clock, backlog charts): arguments and images
 
+MIN_SIZE, MAX_SIZE = 1, 12  # columns/rows of the grids
+CHART_PIXELS     = 1200
+MAX_CELL_PIXELS  = 300
+CAPTION_MAX      = 60
+OVERLAY_OPACITY  = int(255 * 0.6)
 DEFAULT_COVER    = "other/resources/lastfm_default.jpg"
 DOWNLOAD_THREADS = 8
 IMAGE_FORMATS    = ["JPEG", "PNG", "GIF", "WEBP"] # (Pillow's other formats are rarely used and riskier)
@@ -116,6 +123,23 @@ class ChartUtils():
         if not low <= value <= high:
             raise ValueError(f"`{name}` has to be from {low} to {high}.")
         return value
+
+
+
+    def parse_size(arg: str):
+        """(width, height) of `4x5` or `size4x5` within the limits, None if it isn't a size"""
+        size = arg.removeprefix("size").split("x", 1)
+        if len(size) != 2 or not all(p.isdecimal() for p in size):
+            return None
+        width, height = [min(max(int(p), MIN_SIZE), MAX_SIZE) for p in size]
+        return width, height
+
+
+
+    def grid_size(count: int) -> tuple[int, int]:
+        """(width, height) of the smallest almost square grid with this many places"""
+        width = math.ceil(math.sqrt(count))
+        return width, math.ceil(count / width)
 
 
 
@@ -237,6 +261,25 @@ class ChartUtils():
 
 
 
+    async def fill_places(entries: list, places: int, skip: bool, lookup) -> tuple[list[tuple], bool, int]:
+        """(items for render_grid, whether one needs a spoiler, number of skipped entries without image) of the first entries
+        lookup(entry, limit): (caption, image url or '', corner label, spoiler), limit: how many lookups run at the same time
+        in parallel, in rounds of as many entries as places are still free (with 'skip' later entries are only looked up if earlier ones had no image)"""
+        items, spoiler, skipped, position = [], False, 0, 0
+        limit = asyncio.Semaphore(LOOKUP_PARALLEL)
+        while len(items) < places and position < len(entries):
+            batch     = entries[position:position + places - len(items)]
+            position += len(batch)
+            for caption, image, label, entry_spoiler in await asyncio.gather(*(lookup(entry, limit) for entry in batch)):
+                if skip and not image:
+                    skipped += 1
+                    continue
+                spoiler = spoiler or entry_spoiler
+                items.append((caption, image, label))
+        return items, spoiler, skipped
+
+
+
     def download(url: str):
         if not url or not url.startswith("http"):
             return None
@@ -313,3 +356,55 @@ class ChartUtils():
         img = Image.new('RGB', (img_size, img_size))
         img.paste(img_cell, ((img_size - w) // 2, (img_size - h) // 2))
         return img
+
+
+
+    def jpg_bytes(picture) -> bytes:
+        output = io.BytesIO()
+        picture.save(output, "JPEG")
+        return output.getvalue()
+
+
+
+    def line_height(font) -> int:
+        return font.bbox("Ff Gg Jj Pp Qq Yy Zz")[3]
+
+
+
+    def captioned_cell(content, img_size: int, font, caption: str, label: str):
+        """square cell with the image, the caption (several lines) at the bottom and the label (e.g. play count, '' for none) in the top right corner"""
+        img         = ChartUtils.cell_image(content, img_size)
+        lines       = [utl_s.shorten(line, CAPTION_MAX) for line in caption.split("\n")]
+        line_height = ChartUtils.line_height(font)
+        padding     = max(round(line_height * 0.2), 2)
+
+        # semi-transparent boxes behind the caption and the corner label
+        overlay = Image.new('RGBA', img.size, (0, 0, 0, 0))
+        ImageDraw.Draw(overlay).rectangle(((0, img_size - line_height * len(lines) * 1.1), (img_size, img_size)), fill=(0, 0, 0, OVERLAY_OPACITY))
+        if label:
+            left, top, right, bottom = font.bbox(label)
+            label_pos = (img_size - (right - left) - padding - left, padding - top)
+            ImageDraw.Draw(overlay).rectangle(((img_size - (right - left) - 2 * padding, 0), (img_size, (bottom - top) + 2 * padding)), fill=(0, 0, 0, OVERLAY_OPACITY))
+        img  = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+        draw = ImageDraw.Draw(img)
+        if label:
+            font.draw(draw, label_pos, label, (255, 255, 255))
+
+        for i, line in enumerate(lines):
+            line, w = font.fit(line, img_size)
+            row_from_bottom = len(lines) - i
+            font.draw(draw, ((img_size - w) / 2, (img_size - line_height * row_from_bottom) * 0.99), line, (255, 255, 255))
+        return img
+
+
+
+    def render_grid(items: list[tuple], width: int, height: int, font_factor: int) -> bytes:
+        """items: (caption, image url, corner label or ''), returns jpg bytes"""
+        img_size = min(round(CHART_PIXELS / max(width, height)), MAX_CELL_PIXELS)
+        collage  = Image.new('RGB', (img_size * width, img_size * height))
+        font     = FontStack(max(round(img_size / 10 * font_factor / 100), 6))
+
+        contents = ChartUtils.download_all([item[1] for item in items])
+        for n, ((caption, _, label), content) in enumerate(zip(items, contents)):
+            collage.paste(ChartUtils.captioned_cell(content, img_size, font, caption, label), ((n % width) * img_size, (n // width) * img_size))
+        return ChartUtils.jpg_bytes(collage)

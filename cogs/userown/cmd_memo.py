@@ -1,7 +1,9 @@
-from   discord.ext              import commands
-from   cogs.utils.utl_checks    import ComCheckUtils as utl_c
-from   cogs.utils.utl_general   import GeneralUtils  as utl_g
-from   cogs.userown.fnc_memo    import MemoFunctions as fnc_m
+from   discord.ext                import commands
+from   cogs.music.utl_charts      import ChartUtils         as utl_ch
+from   cogs.utils.utl_checks      import ComCheckUtils      as utl_c
+from   cogs.utils.utl_general     import GeneralUtils       as utl_g
+from   cogs.userown.fnc_memo      import MemoFunctions      as fnc_m
+from   cogs.userown.fnc_memochart import MemoChartFunctions as fnc_mc
 
 # COG FOR THE MEMO/BACKLOG
 # memos are saved per user (not per server), so they work on all servers and in DMs
@@ -145,6 +147,26 @@ class Memo(commands.Cog):
     async def _bl_search(self, ctx, *, args: str = ""):
         """Search backlog"""
         await fnc_m.search(ctx, args.split())
+
+
+
+    @commands.command(name='blchart', aliases = ["backlogchart"])
+    @commands.check(utl_ch.check_image_charts_enabled)
+    async def _blchart(self, ctx, *, args: str = ""):
+        """Album cover chart of a backlog category
+
+        `<prefix>blchart <category>` for items like `artist - album (optional info)`, `<prefix>blchart @user <category> 4x5` for another user and size.
+        Layouts: `grid` (default), `list`, `ranked`, `notes`, e.g. `<prefix>blchart <category> ranked`
+        """
+        await fnc_mc.chart(ctx, args.split())
+
+
+
+    @_backlog.command(name='chart')
+    @commands.check(utl_ch.check_image_charts_enabled)
+    async def _bl_chart(self, ctx, *, args: str = ""):
+        """Album cover chart of a backlog category"""
+        await fnc_mc.chart(ctx, args.split())
 
 
 

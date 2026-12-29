@@ -39,6 +39,7 @@ DOCS_SECTIONS   = {
     "bl c roll":      "blc roll",
     "bl catedit":     "catedit",
     "bl catrename":   "catrename",
+    "bl chart":       "blchart",
     "bl clearall":    "clearall",
     "bl clearcat":    "clearcat",
     "bl del":         "del",

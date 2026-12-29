@@ -164,11 +164,20 @@ class FontStack():
 
     def fit(self, text: str, max_width: int) -> tuple[str, int]:
         """text shortened with '...' until it fits into max_width pixels, and its width"""
-        _, _, w, _ = self.bbox(text)
-        while w > max_width and len(text) > 3:
-            text = text.removesuffix("...")[:-1] + "..."
-            _, _, w, _ = self.bbox(text)
-        return text, w
+        w = self.bbox(text)[2]
+        if w <= max_width or len(text) <= 3:
+            return text, w
+        # binary search for the most characters that fit (one by one takes seconds for long texts)
+        base      = text.removesuffix("...")
+        low, high = 0, max(len(base) - 1, 0)
+        while low < high:
+            middle = (low + high + 1) // 2
+            if self.bbox(base[:middle] + "...")[2] <= max_width:
+                low = middle
+            else:
+                high = middle - 1
+        text = base[:low] + "..."
+        return text, self.bbox(text)[2]
 
 
 
