@@ -11,6 +11,7 @@ from cogs.music.external.utl_rym       import RymUtils            as utl_rym
 from cogs.utils.utl_discord            import DiscordUtils        as utl_d
 from cogs.utils.utl_pages              import PageUtils           as utl_p
 from cogs.utils.utl_simple             import SimpleUtils         as utl_s
+from cogs.utils.utl_time               import TimeUtils           as utl_tm, YEARS
 from cogs.utils.utl_trans              import TransformationUtils as utl_t
 
 # ALBUM RECOMMENDATIONS (rec command) from the RateYourMusic database rym.db (data and scores: utl_recommend)
@@ -26,8 +27,6 @@ TYPE_WORDS      = {"ep": {1}, "eps": {1}, "all": {0, 1, OTHER_TYPE}}
 OPTION          = re.compile(r"(-?)([a-z]+\d?):(.*)", re.IGNORECASE | re.DOTALL)
 OPTION_NAMES    = {"g": "genres", "genre": "genres", "g1": "genres_1", "g2": "genres_2", "d": "descriptors", "descriptor": "descriptors", "-g": "not_genres", "-genre": "not_genres",
                    "-d": "not_descriptors", "-descriptor": "not_descriptors", "sort": "sort", "min": "min", "max": "max", "year": "years", "years": "years"}
-DECADE          = re.compile(r"(\d{2}|\d{3}0)s", re.IGNORECASE)
-YEARS           = re.compile(r"([0-9]{4})(?:\s*[-–]\s*([0-9]{4}))?") # 1994, 1990-1999
 OPTIONS_TEXT    = "Modes: `obvious`, `niche`, `curveball`. Options: `g:<genre>`, `-g:<genre>`, `g1:<primary genre>`, `g2:<secondary genre>`, `d:<descriptor>`, `-d:<descriptor>`, `min:<votes>`, `max:<votes>`, `1994`, `1990-1999`, `90s`, `new`, `ep`, `all`, `sort:<match/help/rating/votes/year>`."
 
 
@@ -39,20 +38,8 @@ class RecommendFunctions():
     #########################################################################################################
 
 
-    def decade(word: str):
-        """(first, last year) of '90s', '1990s' or '20s' (2020s), None for other words"""
-        found = DECADE.fullmatch(word)
-        if not found or not found.group(1).endswith("0"):
-            return None
-        start = int(found.group(1))
-        if start < 100:
-            start += 2000 if start <= 20 else 1900
-        return start, start + 9
-
-
-
     def is_keyword(word: str) -> bool:
-        return word.lower() in MODES + ["new"] or word.lower() in TYPE_WORDS or RecommendFunctions.decade(word) is not None or YEARS.fullmatch(word) is not None
+        return word.lower() in MODES + ["new"] or word.lower() in TYPE_WORDS or utl_tm.decade(word) is not None or YEARS.fullmatch(word) is not None
 
 
 
@@ -83,18 +70,6 @@ class RecommendFunctions():
 
 
 
-    def years(value: str) -> tuple[int, int]:
-        """(first, last year) of '90s', '1994' or '1990-1999'"""
-        found = RecommendFunctions.decade(value)
-        if found:
-            return found
-        found = YEARS.fullmatch(value)
-        if not found or int(found.group(2) or found.group(1)) < int(found.group(1)):
-            raise ValueError("The release years need to be a year, a range or a decade, e.g. `1994`, `1990-1999` or `90s`.")
-        return int(found.group(1)), int(found.group(2) or found.group(1))
-
-
-
     def parse_args(words: list[str]) -> dict:
         """the options as given: names of genres and descriptors, see find_numbers; ValueError with a message for the user"""
         options = {"mode": MODES[0], "sort": None, "min": 0, "max": None, "types": {0}, "years": None, "new": False,
@@ -108,11 +83,11 @@ class RecommendFunctions():
                 elif name in TYPE_WORDS:
                     options["types"] = TYPE_WORDS[name]
                 else:
-                    options["years"] = RecommendFunctions.years(name)
+                    options["years"] = utl_tm.release_years(name)
             elif name in ["min", "max"]:
                 options[name] = RecommendFunctions.number(name, value)
             elif name == "years":
-                options["years"] = RecommendFunctions.years(value)
+                options["years"] = utl_tm.release_years(value)
             elif name == "sort":
                 if value.lower() not in SORTS:
                     raise ValueError("`sort:` needs `match`, `help`, `rating`, `votes` or `year`.")

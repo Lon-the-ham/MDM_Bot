@@ -2033,7 +2033,7 @@ Album cover chart of your recent music
 | `font: 150` | caption size in percent |
 | `num` (or `numbered`) | show the play counts in the top right corner of each cover |
 | `skip` | leave out albums without a cover (the next ones fill their places) |
-| `r2025` (or `release: 2025`) | only albums released in that year, of all your scrobbles unless you add a timeframe |
+| `r2025`, `r2015-2017`, `r90s` (or `release: 2025` etc.) | only albums released in that year, range of years or decade (`20s`: 2020-2029), of all your scrobbles unless you add a timeframe |
 
 E.g. `-chart month 5x5 num`.
 

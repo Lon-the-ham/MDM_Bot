@@ -47,6 +47,9 @@ TIMEFRAME_NAMES = {DAY: "past 24 hours", 7*DAY: "past week", 14*DAY: "past two w
                    180*DAY: "past half year", 365*DAY: "past year", None: "all time"}
 MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 
+DECADE = re.compile(r"(\d{2}|\d{3}0)s", re.IGNORECASE)
+YEARS  = re.compile(r"([0-9]{4})(?:\s*[-–]\s*([0-9]{4}))?") # 1994, 1990-1999
+
 
 
 class TimeUtils():
@@ -56,6 +59,30 @@ class TimeUtils():
         start = int(datetime(year, 1, 1, tzinfo=timezone.utc).timestamp())
         end   = int(datetime(year + 1, 1, 1, tzinfo=timezone.utc).timestamp())
         return start - 1, min(end - 1, now)
+
+
+
+    def decade(word: str):
+        """(first, last year) of '90s', '1990s' or '20s' (2020s), None for other words"""
+        found = DECADE.fullmatch(word)
+        if not found or not found.group(1).endswith("0"):
+            return None
+        start = int(found.group(1))
+        if start < 100:
+            start += 2000 if start <= 20 else 1900
+        return start, start + 9
+
+
+
+    def release_years(value: str) -> tuple[int, int]:
+        """(first, last year) of '90s', '1994' or '1990-1999', raises ValueError with a message for the user"""
+        found = TimeUtils.decade(value)
+        if found:
+            return found
+        found = YEARS.fullmatch(value)
+        if not found or int(found.group(2) or found.group(1)) < int(found.group(1)):
+            raise ValueError("The release years need to be a year, a range or a decade, e.g. `1994`, `1990-1999` or `90s`.")
+        return int(found.group(1)), int(found.group(2) or found.group(1))
 
 
 

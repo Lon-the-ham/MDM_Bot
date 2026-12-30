@@ -69,7 +69,7 @@ class Music_Scrobbling_Visuals(commands.Cog):
         """Album cover chart of your recent music
 
         `<prefix>chart month 5x5` (default `week` and `3x3`), mention a user or add `server` for other charts.
-        `<prefix>chart 2025` for albums played in 2025, `<prefix>chart r2025` for albums released in 2025.
+        `<prefix>chart 2025` for albums played in 2025, `<prefix>chart r2025` for albums released in 2025 (or `r2015-2017`, `r90s`).
         """
         await fnc_ch.chart(ctx, args, "albums")
 
