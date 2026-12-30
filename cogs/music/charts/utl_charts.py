@@ -34,6 +34,7 @@ MAX_CELL_PIXELS  = 300
 CAPTION_MAX      = 60
 OVERLAY_OPACITY  = int(255 * 0.6)
 DIM_OPACITY      = int(255 * 0.45) # darkened covers
+DIM_BOX_OPACITY  = int(255 * 0.8)  # boxes behind the grey text on them (else hard to read on bright covers)
 DEFAULT_COVER    = "other/resources/lastfm_default.jpg"
 DOWNLOAD_THREADS = 8
 IMAGE_FORMATS    = ["JPEG", "PNG", "GIF", "WEBP"] # (Pillow's other formats are rarely used and riskier)
@@ -381,14 +382,15 @@ class ChartUtils():
         line_height = ChartUtils.line_height(font)
         padding     = max(round(line_height * 0.2), 2)
         colour      = GREY if dim else WHITE
+        box         = (0, 0, 0, DIM_BOX_OPACITY if dim else OVERLAY_OPACITY)
 
         # semi-transparent boxes behind the caption and the corner label
         overlay = Image.new('RGBA', img.size, (0, 0, 0, DIM_OPACITY if dim else 0))
-        ImageDraw.Draw(overlay).rectangle(((0, img_size - line_height * len(lines) * 1.1), (img_size, img_size)), fill=(0, 0, 0, OVERLAY_OPACITY))
+        ImageDraw.Draw(overlay).rectangle(((0, img_size - line_height * len(lines) * 1.1), (img_size, img_size)), fill=box)
         if label:
             left, top, right, bottom = font.bbox(label)
             label_pos = (img_size - (right - left) - padding - left, padding - top)
-            ImageDraw.Draw(overlay).rectangle(((img_size - (right - left) - 2 * padding, 0), (img_size, (bottom - top) + 2 * padding)), fill=(0, 0, 0, OVERLAY_OPACITY))
+            ImageDraw.Draw(overlay).rectangle(((img_size - (right - left) - 2 * padding, 0), (img_size, (bottom - top) + 2 * padding)), fill=box)
         img  = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
         draw = ImageDraw.Draw(img)
         if label:
