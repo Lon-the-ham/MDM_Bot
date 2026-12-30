@@ -6,6 +6,7 @@ import re
 import threading
 
 from discord.ext import commands
+from cogs.music.charts.utl_visuals    import WHITE, GREY
 from cogs.music.core.utl_genre_data   import GenreDataUtils as utl_gd
 from cogs.music.core.utl_genre_data   import SOURCE_WORDS, MODE_WORDS
 from cogs.music.core.utl_genres       import DEFAULT_ENTITY_MODE
@@ -32,6 +33,7 @@ CHART_PIXELS     = 1200
 MAX_CELL_PIXELS  = 300
 CAPTION_MAX      = 60
 OVERLAY_OPACITY  = int(255 * 0.6)
+DIM_OPACITY      = int(255 * 0.45) # darkened covers
 DEFAULT_COVER    = "other/resources/lastfm_default.jpg"
 DOWNLOAD_THREADS = 8
 IMAGE_FORMATS    = ["JPEG", "PNG", "GIF", "WEBP"] # (Pillow's other formats are rarely used and riskier)
@@ -263,19 +265,19 @@ class ChartUtils():
 
     async def fill_places(entries: list, places: int, skip: bool, lookup) -> tuple[list[tuple], bool, int]:
         """(items for render_grid, whether one needs a spoiler, number of skipped entries without image) of the first entries
-        lookup(entry, limit): (caption, image url or '', corner label, spoiler), limit: how many lookups run at the same time
+        lookup(entry, limit): (*item, spoiler), item: (caption, image url or '', corner label, ...), limit: how many lookups run at the same time
         in parallel, in rounds of as many entries as places are still free (with 'skip' later entries are only looked up if earlier ones had no image)"""
         items, spoiler, skipped, position = [], False, 0, 0
         limit = asyncio.Semaphore(LOOKUP_PARALLEL)
         while len(items) < places and position < len(entries):
             batch     = entries[position:position + places - len(items)]
             position += len(batch)
-            for caption, image, label, entry_spoiler in await asyncio.gather(*(lookup(entry, limit) for entry in batch)):
-                if skip and not image:
+            for *item, entry_spoiler in await asyncio.gather(*(lookup(entry, limit) for entry in batch)):
+                if skip and not item[1]:
                     skipped += 1
                     continue
                 spoiler = spoiler or entry_spoiler
-                items.append((caption, image, label))
+                items.append(tuple(item))
         return items, spoiler, skipped
 
 
@@ -371,15 +373,17 @@ class ChartUtils():
 
 
 
-    def captioned_cell(content, img_size: int, font, caption: str, label: str):
-        """square cell with the image, the caption (several lines) at the bottom and the label (e.g. play count, '' for none) in the top right corner"""
+    def captioned_cell(content, img_size: int, font, caption: str, label: str, dim: bool = False):
+        """square cell with the image, the caption (several lines) at the bottom and the label (e.g. play count, '' for none) in the top right corner
+        dim: darkened image and grey text"""
         img         = ChartUtils.cell_image(content, img_size)
         lines       = [utl_s.shorten(line, CAPTION_MAX) for line in caption.split("\n")]
         line_height = ChartUtils.line_height(font)
         padding     = max(round(line_height * 0.2), 2)
+        colour      = GREY if dim else WHITE
 
         # semi-transparent boxes behind the caption and the corner label
-        overlay = Image.new('RGBA', img.size, (0, 0, 0, 0))
+        overlay = Image.new('RGBA', img.size, (0, 0, 0, DIM_OPACITY if dim else 0))
         ImageDraw.Draw(overlay).rectangle(((0, img_size - line_height * len(lines) * 1.1), (img_size, img_size)), fill=(0, 0, 0, OVERLAY_OPACITY))
         if label:
             left, top, right, bottom = font.bbox(label)
@@ -388,23 +392,23 @@ class ChartUtils():
         img  = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
         draw = ImageDraw.Draw(img)
         if label:
-            font.draw(draw, label_pos, label, (255, 255, 255))
+            font.draw(draw, label_pos, label, colour)
 
         for i, line in enumerate(lines):
             line, w = font.fit(line, img_size)
             row_from_bottom = len(lines) - i
-            font.draw(draw, ((img_size - w) / 2, (img_size - line_height * row_from_bottom) * 0.99), line, (255, 255, 255))
+            font.draw(draw, ((img_size - w) / 2, (img_size - line_height * row_from_bottom) * 0.99), line, colour)
         return img
 
 
 
     def render_grid(items: list[tuple], width: int, height: int, font_factor: int) -> bytes:
-        """items: (caption, image url, corner label or ''), returns jpg bytes"""
+        """items: (caption, image url, corner label or '', optionally whether to darken it), returns jpg bytes"""
         img_size = min(round(CHART_PIXELS / max(width, height)), MAX_CELL_PIXELS)
         collage  = Image.new('RGB', (img_size * width, img_size * height))
         font     = FontStack(max(round(img_size / 10 * font_factor / 100), 6))
 
         contents = ChartUtils.download_all([item[1] for item in items])
-        for n, ((caption, _, label), content) in enumerate(zip(items, contents)):
-            collage.paste(ChartUtils.captioned_cell(content, img_size, font, caption, label), ((n % width) * img_size, (n // width) * img_size))
+        for n, ((caption, _, label, *dim), content) in enumerate(zip(items, contents)):
+            collage.paste(ChartUtils.captioned_cell(content, img_size, font, caption, label, *dim), ((n % width) * img_size, (n // width) * img_size))
         return ChartUtils.jpg_bytes(collage)

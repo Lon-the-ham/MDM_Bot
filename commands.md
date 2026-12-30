@@ -2034,10 +2034,14 @@ Album cover chart of your recent music
 | `num` (or `numbered`) | show the play counts in the top right corner of each cover |
 | `skip` | leave out albums without a cover (the next ones fill their places) |
 | `r2025`, `r2015-2017`, `r90s` (or `release: 2025` etc.) | only albums released in that year, range of years or decade (`20s`: 2020-2029), of all your scrobbles unless you add a timeframe |
+| `new` (or `discoveries`) | highlight the albums first played in the timeframe: all others are darkened, with grey text |
+| `newonly` (or `discoveriesonly`, `new_only`, `discoveries_only`) | only albums first played in the timeframe |
 
 E.g. `-chart month 5x5 num`.
 
 `-chart 2025` shows what you played most in 2025, `-chart r2025` your most played albums that were released in 2025. The release years come from the bot's database (Metal Archives, MusicBrainz, RateYourMusic), albums without a saved year are left out.
+
+`-chart 2025 new` highlights the albums you discovered in 2025. For a server chart these are the albums none of its members had played before. Whether an album is new depends on the scrobbles in the bot's database, so import yours with [`-u`](#%EF%B8%8F-u) first. All time charts have no discoveries.
 
 For a chart of albums of your choice see [`-blchart`](#%EF%B8%8F-blchart).
 
@@ -2193,7 +2197,7 @@ aliases: `topartistchart`, `topchart`, `artistchart`
 
 Artist image chart of your recent music
 
-Takes the same arguments as [`-chart`](#%EF%B8%8F-chart): timeframe, size, user mention or `server`, `local`, `font`, `num`, `skip` (but no release year).
+Takes the same arguments as [`-chart`](#%EF%B8%8F-chart): timeframe, size, user mention or `server`, `local`, `font`, `num`, `skip`, `new`, `newonly` (but no release year).
 
 ### ▶️ userartistchart
 
