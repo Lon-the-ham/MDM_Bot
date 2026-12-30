@@ -582,6 +582,8 @@ if transfer:
         details  = item[7] or ""
         curU.execute("INSERT INTO np_reactions VALUES (?,?,?,?,?,?,?,?)", (user_id, username, *emojis, details))
 
+    curU.execute('''CREATE TABLE IF NOT EXISTS rym_ratings (user_id integer, artist_key text, album_key text, rating integer)''') # (new in v4: filled by -rymimport)
+
     print("Transfering memo/backlog")
     curU.execute('''CREATE TABLE IF NOT EXISTS memo (memo_id text, user_id integer, username text, content text, category text, utc_timestamp integer)''')
     for item in memobacklog_list:

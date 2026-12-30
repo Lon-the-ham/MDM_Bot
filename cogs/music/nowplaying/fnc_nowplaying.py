@@ -8,6 +8,7 @@ from cogs.music.core.utl_music         import MusicUtils          as utl_m
 from cogs.music.core.utl_music         import TAG_SEPARATOR, LFM_UNREACHABLE
 from cogs.music.core.utl_music_info    import MusicInfoUtils      as utl_mi
 from cogs.music.external.utl_metallum  import MetallumUtils       as utl_ma
+from cogs.music.nowplaying.fnc_ratings import RatingFunctions     as fnc_ra
 from cogs.utils.utl_discord            import DiscordUtils        as utl_d
 from cogs.utils.utl_general            import GeneralUtils        as utl_g
 from cogs.utils.utl_geo                import GeoUtils            as utl_geo
@@ -340,7 +341,7 @@ class NowPlayingFunctions():
             data["url"]   = url or data["url"]
         description = f"[{utl_t.escape_link_text(data['song'])}]({data['url']})" if data["url"] and data["song"] else utl_t.clean_text_escape_markdown(data["song"] or "")
         description += f"\nby **{utl_t.clean_text_escape_markdown(data['artist'])}**" + (f" | {utl_t.clean_text_escape_markdown(data['album'])}" if data["album"] else "")
-        embed = discord.Embed(description=description.strip()[:4096], color=data["colour"])
+        embed = discord.Embed(description=description.strip()[:3900], color=data["colour"])
         embed.set_author(name=data["author"][:256], icon_url=member.display_avatar.url)
 
         # cover: player image, or for last.fm without cover the database/default image
@@ -352,6 +353,12 @@ class NowPlayingFunctions():
             embed.set_thumbnail(url=cover)
 
         if show_tags:
+            try:
+                stars = fnc_ra.stars(await asyncio.to_thread(fnc_ra.rating, member.id, artist, data["album"]))
+                if stars:
+                    embed.description += f"\n{stars}"
+            except Exception as e:
+                utl_s.debug(f"Error while fetching the RYM rating: {e}")
             try:
                 async with ctx.typing():
                     settings = utl_m.get_tag_settings(ctx.author.id, custom)

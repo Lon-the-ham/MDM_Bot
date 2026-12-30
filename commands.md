@@ -1133,6 +1133,8 @@ NowPlaying
 
 Goes through all integrated music services (Spotify, MusicBee, Apple Music, last.fm) until it finds a track you are listening to and displays it. Mention a user to see what they are listening to.
 
+If the listener imported their RateYourMusic ratings with [`-rymimport`](#%EF%B8%8F-rymimport), their rating of the album is shown as stars (in all now playing commands except the ones without tags).
+
 Use [`-npx`](#%EF%B8%8F-npx) to display your customisable tags (see [`-tagsettings`](#%EF%B8%8F-tagsettings)), or [`-n`](#%EF%B8%8F-n) to display without *any* tags.
 
 ### ▶️ npx
@@ -1162,6 +1164,20 @@ aliases: `delfm`
 `-removefm <user>` with @mention, user ID or last.fm name. E.g. when someone loses access to their Discord account and rejoins with a new one, remove the last.fm account from the first Discord account.
 
 With a last.fm name it also removes scrobbles that belong to no account (e.g. of someone's previous account after [`-setfm`](#%EF%B8%8F-setfm), see [`-orphanedscrobbles`](#%EF%B8%8F-orphanedscrobbles)).
+
+### ▶️ rymimport
+
+aliases: `importrym`, `rymratings`, `rymupload`
+
+Import your RateYourMusic ratings
+
+Attach the `.csv` file of your RateYourMusic export to the command. The now playing commands like [`-np`](#%EF%B8%8F-nowplaying) then show your rating of the album as stars: 10 is ★★★★★, 7 is ★★★⯪☆.
+
+- Only the artist and album names and the ratings are used. Albums without rating (only in your collection) and reviews are left out.
+- The albums are recognised by name. If several albums can't be told apart by name and have different ratings, none is shown.
+- A new import replaces the old one, `-rymimport remove` removes your ratings.
+
+The stars can be changed with [`-set emoji`](#%EF%B8%8F-set-emoji) (`star_full`, `star_half`, `star_empty`).
 
 ### ▶️ serverplaying
 
@@ -2017,8 +2033,11 @@ Album cover chart of your recent music
 | `font: 150` | caption size in percent |
 | `num` (or `numbered`) | show the play counts in the top right corner of each cover |
 | `skip` | leave out albums without a cover (the next ones fill their places) |
+| `r2025` (or `release: 2025`) | only albums released in that year, of all your scrobbles unless you add a timeframe |
 
 E.g. `-chart month 5x5 num`.
+
+`-chart 2025` shows what you played most in 2025, `-chart r2025` your most played albums that were released in 2025. The release years come from the bot's database (Metal Archives, MusicBrainz, RateYourMusic), albums without a saved year are left out.
 
 For a chart of albums of your choice see [`-blchart`](#%EF%B8%8F-blchart).
 
@@ -2174,7 +2193,7 @@ aliases: `topartistchart`, `topchart`, `artistchart`
 
 Artist image chart of your recent music
 
-Takes the same arguments as [`-chart`](#%EF%B8%8F-chart): timeframe, size, user mention or `server`, `local`, `font`, `num`, `skip`.
+Takes the same arguments as [`-chart`](#%EF%B8%8F-chart): timeframe, size, user mention or `server`, `local`, `font`, `num`, `skip` (but no release year).
 
 ### ▶️ userartistchart
 

@@ -2,6 +2,7 @@ from   discord.ext                          import commands
 from   cogs.music.nowplaying.fnc_fake_np    import FakeNpFunctions     as fnc_fnp
 from   cogs.music.nowplaying.fnc_fm         import FmFunctions         as fnc_fm
 from   cogs.music.nowplaying.fnc_nowplaying import NowPlayingFunctions as fnc_np
+from   cogs.music.nowplaying.fnc_ratings    import RatingFunctions     as fnc_ra
 from   cogs.music.nowplaying.fnc_tags       import TagFunctions        as fnc_tag
 from   cogs.utils.utl_checks                import ComCheckUtils       as utl_c
 
@@ -213,6 +214,17 @@ class Music_NowPlaying(commands.Cog):
         Used by the now playing commands with x (`<prefix>npx`, `<prefix>fmx`, ...).
         """
         await fnc_tag.tag_settings(ctx, args.split())
+
+
+
+    @commands.command(name='rymimport', aliases = ['importrym', 'rymratings', 'rymupload'])
+    async def _rymimport(self, ctx, *, args: str = ""):
+        """Import your RateYourMusic ratings
+
+        Attach the `.csv` file of your RateYourMusic export: now playing then shows your rating of the album as stars.
+        A new import replaces the old one, `<prefix>rymimport remove` removes your ratings.
+        """
+        await fnc_ra.import_ratings(ctx, args)
 
 
 

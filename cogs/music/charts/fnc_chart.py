@@ -1,6 +1,8 @@
 import asyncio
 import discord
 import io
+import itertools
+import re
 
 from cogs.music.charts.utl_charts              import ChartUtils        as utl_ch
 from cogs.music.charts.utl_charts              import MAX_SIZE
@@ -16,6 +18,10 @@ from cogs.utils.utl_time                       import DAY
 SKIP_EXTRA       = (2, 10)  # with 'skip': candidates fetched = top * factor + extra, to fill the places of skipped entries
 API_PAGES_MAX    = 6        # 50 entries per page
 API_PERIODS      = [(6, 8, "7day"), (28, 33, "1month"), (85, 95, "3month"), (175, 185, "6month"), (360, 370, "12month")] # (min days, max days, last.fm period)
+RELEASED         = re.compile(r"(?<!\w)(?:r|released?(?:\s*(?:year|in))?)[\s:=]*([12]\d{3})(?!\w)", re.IGNORECASE) # `r2025`, `release: 2025`, `released in 2025`
+# release year of an info_releases row: Metal Archives first (matched by band), then MusicBrainz, but its singles, live albums, reissues etc. only after RYM
+# (they often only share the name with the album)
+RELEASE_YEAR     = "COALESCE(NULLIF(ma_year, 0), CASE WHEN mb_release_type = 'album' THEN NULLIF(mb_year, 0) END, NULLIF(rym_year, 0), NULLIF(mb_year, 0))"
 
 
 
@@ -28,9 +34,11 @@ class ChartFunctions():
 
     def parse_args(text: str) -> dict:
         """size `3x3`, `top 16`, time (`day` ... `alltime`, `time: 2023`), scope (`server` or mention), `font: 120`, source `local`/`api`,
-        `num` (play counts in the corner), `skip` (leave out entries without image)"""
-        now  = utl_s.utcnow()
-        args = {}
+        `num` (play counts in the corner), `skip` (leave out entries without image), `r2025`/`release: 2025` (albums released in that year)"""
+        now      = utl_s.utcnow()
+        released = RELEASED.search(text)
+        args     = {"released": int(released.group(1)) if released else None}
+        text     = RELEASED.sub(" ", text)
         if any(sep in text for sep in [": ", ",", ";", "="]) or "user" in text or "scope" in text:
             parts = text.replace(";", ",").split(",")
         else:
@@ -84,7 +92,7 @@ class ChartFunctions():
 
         args.setdefault("numbered", False)
         args.setdefault("skip", False)
-        args.setdefault("timecut", now - 7*DAY)
+        args.setdefault("timecut", 0 if args["released"] else now - 7*DAY)
         args.setdefault("timeend", now + 1)
         args.setdefault("timedisplay", "")
         args.setdefault("width", 3)
@@ -93,8 +101,8 @@ class ChartFunctions():
         args.setdefault("scope", "user")
         args.setdefault("source", "api")
         args.setdefault("fontfactor", 100)
-        # the last.fm API only knows fixed periods up to now (no specific years, no single days or fortnights)
-        if args["scope"] == "server" or args["timedisplay"] or args["timeend"] <= now or ChartFunctions.api_period(args) is None:
+        # the last.fm API only knows fixed periods up to now (no specific years, no single days or fortnights) and no release years
+        if args["released"] or args["scope"] == "server" or args["timedisplay"] or args["timeend"] <= now or ChartFunctions.api_period(args) is None:
             args["source"] = "local"
         return args
 
@@ -144,14 +152,19 @@ class ChartFunctions():
 
 
     def local_top(lfm_names: list[str], args: dict, charttype: str) -> list[tuple]:
-        """(artist, album or '', plays) of the top artists/albums in the timeframe, most common spellings"""
+        """(artist, album or '', plays) of the top artists/albums in the timeframe (with `released`: only albums of that release year), most common spellings"""
         keys  = "artist_key" if charttype == "artists" else "artist_key, album_key"
         conFm = utl_m.fm_connection()
         curFm = conFm.cursor()
         placeholders = ','.join('?' for _ in lfm_names)
         empty_album  = "" if charttype == "artists" else " AND album_key != ''"
-        rows = curFm.execute(f"SELECT {keys}, COUNT(*) FROM scrobbles WHERE lfm_name IN ({placeholders}) AND utc_time >= ? AND utc_time < ? AND artist_key != ''{empty_album} GROUP BY {keys} ORDER BY COUNT(*) DESC LIMIT ?",
-                             list(lfm_names) + [args["timecut"], args["timeend"], ChartFunctions.candidate_count(args)]).fetchall()
+        wanted = ChartFunctions.candidate_count(args)
+        rows   = curFm.execute(f"SELECT {keys}, COUNT(*) FROM scrobbles WHERE lfm_name IN ({placeholders}) AND utc_time >= ? AND utc_time < ? AND artist_key != ''{empty_album} GROUP BY {keys} ORDER BY COUNT(*) DESC LIMIT ?",
+                               list(lfm_names) + [args["timecut"], args["timeend"], -1 if args["released"] else wanted]) # (-1: no limit)
+        if args["released"]: # (not as part of the query above: for a whole server sqlite then takes much longer)
+            releases = set(conFm.execute(f"SELECT artist_key, album_key FROM info_releases WHERE {RELEASE_YEAR} = ?", (args["released"],)))
+            rows     = (row for row in rows if row[:2] in releases)
+        rows = list(itertools.islice(rows, wanted))
         # spellings: the most scrobbled ones of these users (as in the other lists)
         artists = utl_m.artist_spellings([row[0] for row in rows], lfm_names)
         result  = []
@@ -229,6 +242,9 @@ class ChartFunctions():
         if "error" in args:
             await ctx.send(args["error"])
             return
+        if args["released"] and charttype == "artists":
+            await ctx.send(f"The release year only works for album charts, see `{ctx.bot.prfx}chart`.")
+            return
         async with ctx.typing():
             try:
                 lfm_names, name = utl_ch.resolve_scope(ctx, args)
@@ -246,13 +262,13 @@ class ChartFunctions():
             if entries is None:
                 # the scrobble database is only kept up to date with the host setting 'scrobbling' on
                 if not ctx.bot.webinfo_import.get("lfm"):
-                    reason = "the last.fm API couldn't be reached" if args["source"] == "api" else "this chart (server scope, specific year, day/fortnight or `local`) needs the scrobble database"
+                    reason = "the last.fm API couldn't be reached" if args["source"] == "api" else "this chart (server scope, specific year, release year, day/fortnight or `local`) needs the scrobble database"
                     await utl_d.safe_reply(ctx, f"Error: {reason}, but scrobbling is disabled on this bot.")
                     return
                 rows    = await asyncio.to_thread(ChartFunctions.local_top, lfm_names, args, charttype)
                 entries = [(artist, album, plays, "") for artist, album, plays in rows]
             if not entries:
-                await utl_d.safe_reply(ctx, "No scrobbles found in this timeframe. :(")
+                await utl_d.safe_reply(ctx, f"No scrobbles of albums released in {args['released']} found. :(" if args["released"] else "No scrobbles found in this timeframe. :(")
                 return
 
             own    = await asyncio.to_thread(utl_ir.own_images, ctx.author.id) if args["scope"] in ["user", ctx.author.id] else {} # (only in the users' charts of themselves)
@@ -275,6 +291,7 @@ class ChartFunctions():
             timestring = "`all time`" if args["timecut"] < MIN_VALID_TIME else f"<t:{args['timecut']}:R> **up to now**"
         source   = "`[from last.fm api]`" if from_api else "`[from local database]`"
         kind     = "artist" if charttype == "artists" else "album"
+        released = f" of {args['released']} releases" if args["released"] else ""
         filename = ("SPOILER_" if spoiler else "") + "chart.jpg"
         extra    = f" `[{skipped} without image skipped]`" if skipped else ""
-        await utl_d.safe_reply(ctx, f"**{discord.utils.escape_markdown(name)}'s top {len(items)} {kind} chart from** {timestring} {source}{extra}", file=discord.File(io.BytesIO(picture), filename=filename))
+        await utl_d.safe_reply(ctx, f"**{discord.utils.escape_markdown(name)}'s top {len(items)} {kind} chart{released} from** {timestring} {source}{extra}", file=discord.File(io.BytesIO(picture), filename=filename))

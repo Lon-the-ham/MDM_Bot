@@ -112,6 +112,7 @@ class BootLoadFunctions():
             "location     (user_id integer, username text, city text, state text, country text, zip_code text, longitude text, latitude text)",
             "memo         (memo_id text, user_id integer, username text, content text, category text, utc_timestamp integer)",
             "np_reactions (user_id integer, username text, emoji1 text, emoji2 text, emoji3 text, emoji4 text, emoji5 text, details text)",
+            "rym_ratings  (user_id integer, artist_key text, album_key text, rating integer)", # (see fnc_ratings)
             "tag_settings (user_id integer, username text, artist_scrobbles integer, album_scrobbles integer, track_scrobbles integer, server_rank integer, server_crown integer, server_artistplays integer, spotify_monthlylisteners integer, spotify_genretags integer, lastfm_listeners integer, lastfm_total_artistplays integer, lastfm_tags integer, musicbrainz_tags integer, musicbrainz_area integer, musicbrainz_date integer, rym_genretags integer, rym_area integer, rym_date integer, rym_releasetype integer, rym_average_rating integer, rym_individual_rating integer, redundancy_filter integer, metallum_tags integer)",
         ])
         # (metallum_tags of a later version: added at the end, as set_tag_settings writes the columns in the order of TAG_SETTINGS)
