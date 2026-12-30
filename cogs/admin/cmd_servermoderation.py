@@ -102,6 +102,7 @@ class Administration_of_Server(commands.Cog):
         """🔒 Verifies user
 
         `<prefix>verify <user>` lets them through the access wall with a welcome message (`nomsg` for none).
+        As a reply to a message of the user, `<user>` can be left out.
         """
         await fnc_mod.verify(ctx, args.split())
 
@@ -112,7 +113,7 @@ class Administration_of_Server(commands.Cog):
     async def _verifyall(self, ctx: commands.Context):
         """🔒 Verifies all members
 
-        For a new access wall: verifies all members who don't have the access wall role.
+        For a new access wall: verifies all members who don't have the access wall role (muted and inactive ones are skipped).
         """
         await fnc_mod.verify_all(ctx)
 

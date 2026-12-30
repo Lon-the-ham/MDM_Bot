@@ -2486,7 +2486,9 @@ aliases: `verifying`
 `-verify <user>` removes the access wall role, adds the verified role and posts a welcome message in the general channel.
 
 - `-verify <user> nomsg` verifies without a welcome message.
-- If the command is a reply to the user's introduction, the introduction is shown in the general channel as well.
+- If the command is a reply to a message of the user, `<user>` can be left out: `-verify` or `-verify nomsg`.
+- If the command is a reply to the user's introduction, its text and images are shown in the general channel after the welcome message (so not with `nomsg`, with [welcome messages](#%EF%B8%8F-set-welcome) off or if the user was already verified).
+- Muted and inactive users can't be verified, only after the unmute or [`-letmeout`](#%EF%B8%8F-letmeout).
 
 ### ▶️ verifyall
 
@@ -2494,7 +2496,7 @@ aliases: `verifyingall`
 
 🔒 Verifies all members
 
-Handy when newly setting up an access wall, to verify all users who were members before. Members who have the access wall role are skipped.
+Handy when newly setting up an access wall, to verify all users who were members before. Members who have the access wall role are skipped, muted and inactive members as well.
 
 ### ▶️ yeetaccesswall
 

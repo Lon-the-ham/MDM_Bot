@@ -339,6 +339,27 @@ class ServerModerationFunctions():
         prefix = ctx.bot.prfx
         server = ctx.guild
 
+        no_msg_args = ["nomsg", "nomessage", "nom"]
+        no_msg      = any(arg.lower() in no_msg_args for arg in args)
+        args        = [arg for arg in args if arg.lower() not in no_msg_args]
+
+        # replied-to message: the user's introduction, its author is the user if none is given
+        replied = None
+        if ctx.message.reference is not None:
+            try:
+                replied = await ctx.channel.fetch_message(ctx.message.reference.message_id)
+            except Exception as e:
+                utl_s.debug("Error while fetching replied-to message:", e)
+                if len(args) == 0:
+                    await ctx.send("Error: Could not load the message you replied to.")
+                    return
+
+        if len(args) == 0 and replied is not None:
+            if replied.author.bot: # e.g. the bot's greeting in the access wall channel
+                await ctx.send("Error: That's a message of a bot. Reply to a message of the user or mention them.")
+                return
+            args = [str(replied.author.id)]
+
         if len(args) < 1:
             await ctx.send(f"Error: Missing arguments. {utl_g.emoji('pout')}")
             return
@@ -358,6 +379,10 @@ class ServerModerationFunctions():
             await ctx.send('Error: User is not a member of this server.')
             return
 
+        if utl_r.has_saved_roles(server, member):
+            await ctx.send(f"Error: User is muted or marked as inactive. Verify them after the unmute or `{prefix}letmeout`.")
+            return
+
         verified_role       = utl_d.get_special_role(server, "verified role")
         accesswall_role     = utl_d.get_special_role(server, "access wall role")
         if verified_role is None or accesswall_role is None:
@@ -370,12 +395,7 @@ class ServerModerationFunctions():
             botspam_channel   = ctx.channel
             additional_notes += "-check on botspam channel in settings\n"
 
-        # SWAP ROLES
-
-        if accesswall_role in member.roles:
-            await member.remove_roles(accesswall_role)
-        else:
-            await botspam_channel.send(f"{member.display_name} did not have `{accesswall_role.name}` role. {utl_g.emoji('shrug')}")
+        # SWAP ROLES (verified role first: if that fails, the member is still behind the access wall)
 
         newly_verified = verified_role not in member.roles
         if newly_verified:
@@ -383,17 +403,23 @@ class ServerModerationFunctions():
         else:
             await botspam_channel.send(f"{member.display_name} did already have the `{verified_role.name}` role. {utl_g.emoji('think_smug')}")
 
-        await ctx.send(f'Verified {member.display_name}!')
+        if accesswall_role in member.roles:
+            await member.remove_roles(accesswall_role)
+        else:
+            await botspam_channel.send(f"{member.display_name} did not have `{accesswall_role.name}` role. {utl_g.emoji('shrug')}")
+
+        if newly_verified:
+            await ctx.send(f'Verified {member.display_name}!')
+        else:
+            await ctx.send(f'{member.display_name} was already verified. Uh... welcome anyway? {utl_g.emoji("derpy_playful")}')
         # their reactions in the access wall role channel (only there) go, the roles stay
         await utl_r.remove_access_wall_reactions(server, [member.id])
 
         # WELCOME MESSAGE
 
-        if len(args) > 1 and args[1].lower() in ["nomsg", "nomessage", "nom"]:
+        if no_msg:
             await botspam_channel.send(f'Verified <@{user_id}> without welcome message.')
-        elif not newly_verified:
-            await ctx.send(f'{member.display_name} was already verified. Uh... welcome anyway? {utl_g.emoji("derpy_playful")}')
-        else:
+        elif newly_verified:
             welcome_active, _, welcome_text = utl_g.get_functionality(server.id, "welcome message")
             if welcome_active:
                 general_channel = utl_d.get_special_channel(ctx.guild, "general channel")
@@ -402,28 +428,32 @@ class ServerModerationFunctions():
                     additional_notes += "-check on general channel in settings\n"
 
                 welcome_text = utl_g.custom_text_parse(welcome_text if welcome_text.strip() else DEFAULT_WELCOME_VERIFIED, user_id)
-                await general_channel.send(welcome_text)
-
-                # if the command was a reply to the user's introduction: show it in general channel
                 try:
-                    await ServerModerationFunctions.forward_introduction(ctx, member, general_channel)
+                    await general_channel.send(welcome_text[:2000])
                 except Exception as e:
-                    utl_s.debug("Error while forwarding introduction:", e)
+                    additional_notes += f"-could not send the welcome message to {general_channel.mention}: {e}\n"
+
+                if replied is not None and replied.author.id == member.id:
+                    try:
+                        await ServerModerationFunctions.forward_introduction(replied, member, general_channel)
+                    except Exception as e:
+                        utl_s.debug("Error while forwarding introduction:", e)
 
         if additional_notes != "":
-            await botspam_channel.send(f"@MODS There were errors that need inspection:\n{additional_notes}")
+            await botspam_channel.send(f"@MODS There were errors that need inspection:\n{additional_notes}"[:2000])
 
 
 
-    async def forward_introduction(ctx, member, general_channel) -> None:
-        if ctx.message.reference is None:
+    async def forward_introduction(message, member, general_channel) -> None:
+        """shows the introduction (text and images) in general channel, nothing if there is neither (e.g. discord's join message)"""
+        images = [attachment for attachment in message.attachments if str(attachment.content_type).startswith("image")]
+        if message.content == "" and len(images) == 0:
             return
-        target_message = await ctx.channel.fetch_message(ctx.message.reference.message_id)
-        if target_message.author.id != member.id:
-            return
-        embed = discord.Embed(title=f"Introducing {member.display_name} {utl_g.emoji('yay')}", description=str(target_message.content)[:4000], color=0xFFFFFF)
+        embed = discord.Embed(title=f"Introducing {member.display_name} {utl_g.emoji('yay')}", description=message.content[:4000], color=0xFFFFFF)
         embed.set_footer(text=f"- {member.name}")
         await general_channel.send(embed=embed)
+        if len(images) > 0: # (separately: the text is there even if the images are too large)
+            await general_channel.send(files=[await image.to_file(spoiler=image.is_spoiler()) for image in images])
 
 
 
@@ -433,11 +463,12 @@ class ServerModerationFunctions():
             await ctx.send('Error while trying to fetch verified role.')
             return
 
-        # members behind the access wall are waiting for their verification, they don't get the role
+        # members behind the access wall are waiting for their verification, muted/inactive ones get their saved roles back later: they don't get the role
         accesswall_role = utl_d.get_special_role(ctx.guild, "access wall role")
-        members         = [member for member in ctx.guild.members if verified_role not in member.roles and (accesswall_role is None or accesswall_role not in member.roles)]
+        members         = [member for member in ctx.guild.members if verified_role not in member.roles and (accesswall_role is None or accesswall_role not in member.roles)
+                           and not utl_r.has_saved_roles(ctx.guild, member)]
 
-        if not await utl_d.confirmation_check(ctx, f"Are you sure you want to give the verified role to all {len(members)} current members without it (except the ones behind the access wall)? Respond with `yes` or click ✅ to confirm."):
+        if not await utl_d.confirmation_check(ctx, f"Are you sure you want to give the verified role to all {len(members)} current members without it (except muted, inactive and the ones behind the access wall)? Respond with `yes` or click ✅ to confirm."):
             return
 
         failed = []
