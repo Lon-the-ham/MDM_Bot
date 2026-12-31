@@ -2,10 +2,13 @@ import asyncio
 import discord
 import io
 import itertools
+import math
 import re
 
+from cogs.music.charts.utl_chart_layouts       import ChartLayoutUtils  as utl_cl
+from cogs.music.charts.utl_chart_layouts       import LAYOUTS, MAX_COLUMNS, MAX_ENTRIES
 from cogs.music.charts.utl_charts              import ChartUtils        as utl_ch
-from cogs.music.charts.utl_charts              import MAX_SIZE
+from cogs.music.charts.utl_charts              import FILLER_WORDS, MAX_SIZE, USER_ERROR
 from cogs.music.core.utl_music                 import MusicUtils        as utl_m
 from cogs.music.core.utl_scrobbles             import MIN_VALID_TIME
 from cogs.music.maintenance.utl_image_requests import ImageRequestUtils as utl_ir
@@ -16,6 +19,8 @@ from cogs.utils.utl_time                       import DAY
 
 # IMAGE CHARTS (collage of album covers / artist images) OF A USER OR SERVER, from the last.fm API or the local scrobble database
 
+DEFAULT_SIZE     = (3, 3)
+DEFAULT_TOP      = 10       # of the layouts without size
 SKIP_EXTRA       = (2, 10)  # with 'skip': candidates fetched = top * factor + extra, to fill the places of skipped entries
 API_PAGES_MAX    = 6        # 50 entries per page
 API_PERIODS      = [(6, 8, "7day"), (28, 33, "1month"), (85, 95, "3month"), (175, 185, "6month"), (360, 370, "12month")] # (min days, max days, last.fm period)
@@ -33,66 +38,62 @@ class ChartFunctions():
     #########################################################################################################
 
 
-    def parse_args(text: str) -> dict:
-        """size `3x3`, `top 16`, time (`day` ... `alltime`, `time: 2023`), scope (`server` or mention), `font: 120`, source `local`/`api`,
+    def parse_args(text: str, charttype: str = "albums") -> dict:
+        """size `3x3` or `top 16`, layout (`list` etc.), time (`day` ... `alltime`, `time: 2023`), scope (`server` or mention), `font: 120`, source `local`/`api`,
         `num` (play counts in the corner), `skip` (leave out entries without image), `r2025`/`release: 2015-2017`/`r90s` (albums released in these years),
-        `new`/`discoveries` (frame the entries first played in the timeframe, darken the others), `newonly`/`discoveriesonly` (leave the others out)"""
+        `new`/`discoveries` (frame the entries first played in the timeframe, darken the others), `newonly`/`discoveriesonly` (leave the others out)
+        "error": message for the user if arguments are unknown or don't fit together, then the others may be incomplete"""
         now      = utl_s.utcnow()
         released = RELEASED.search(text)
         args     = {"released": None} # (first, last year)
-        if released:
+        if len(RELEASED.findall(text)) > 1:
+            args["error"] = "There can only be one release year or range, e.g. `r2015-2017`."
+        elif released:
             try:
                 args["released"] = utl_tm.release_years(released.group(1))
             except ValueError as e:
                 args["error"] = str(e)
-        text = RELEASED.sub(" ", text)
+        text = re.sub(r"\b(top|font)\s+(?=\d{1,3}\b)", r"\1:", RELEASED.sub(" ", text), flags=re.IGNORECASE) # (`top 16` is `top: 16`)
         only = False
-        if any(sep in text for sep in [": ", ",", ";", "="]) or "user" in text or "scope" in text:
-            parts = text.replace(";", ",").split(",")
-        else:
-            parts = text.split()
-
-        for raw in parts:
-            raw = raw.strip()
-            user_id = utl_s.user_id(raw, plain=False)
-            if user_id is not None and "scope" not in args:
-                args["scope"] = user_id
+        for raw in utl_ch.split_args(text):
+            arg     = utl_s.alphanum(raw)
+            user_id = utl_s.user_id(raw)
+            size    = utl_ch.parse_size(arg)
+            if not arg or arg in FILLER_WORDS or arg in [charttype, charttype[:-1]]:
                 continue
-            arg = utl_s.alphanum(raw)
-            if not arg:
+            if arg in ["album", "albums", "artist", "artists"]:
+                args.setdefault("error", "The command `chart` is for albums, `top` for artists.")
                 continue
-
-            size = utl_ch.parse_size(arg)
-            if size is not None and "width" not in args:
-                width, height = size
-                args.update({"width": width, "height": height, "top": width * height})
-            elif arg.startswith("top") and len(arg) > 3 and "top" not in args:
+            if user_id is not None:
+                utl_ch.add_once(args, "scope", user_id, "user (or `server`)")
+            elif size is not None:
+                utl_ch.add_once(args, "size", size, "size")
+            elif arg.startswith("top"):
                 top = utl_s.bounded_integer(arg[3:], 1, MAX_SIZE * MAX_SIZE)
-                if top is not None:
-                    width, height = utl_ch.grid_size(top)
-                    args.update({"top": top, "width": width, "height": height})
-            elif arg.startswith(("scope", "user")) and "scope" not in args:
-                utl_ch.parse_scope(arg, args)
-            elif arg in ["server", "guild"] and "scope" not in args:
-                args["scope"] = "server"
-            elif arg.startswith("time") and len(arg) > 4 and "timecut" not in args:
-                utl_ch.parse_time(raw, arg[4:], now, args)
-            elif "timecut" not in args and utl_ch.timeframe_start(now, arg) is not None:
-                args["timecut"] = utl_ch.timeframe_start(now, arg)
-            elif "timecut" not in args and len(arg) == 4 and arg.isdecimal():
-                utl_ch.parse_time(raw, arg, now, args) # a year without argument name
-            elif arg.startswith("font") and len(arg) > 4:
+                if top is None:
+                    args.setdefault("error", "`top` needs a number, e.g. `top 16`.")
+                utl_ch.add_once(args, "top", top, "number of entries")
+            elif arg in ["server", "guild"]:
+                utl_ch.add_once(args, "scope", "server", "user (or `server`)")
+            elif arg.startswith(("scope", "user")):
+                found = {}
+                utl_ch.parse_scope(arg, found)
+                if not found:
+                    args.setdefault("error", USER_ERROR)
+                utl_ch.add_once(args, "scope", found.get("scope"), "user (or `server`)")
+            elif utl_ch.is_time(raw):
+                utl_ch.add_time(args, raw, now)
+            elif arg.startswith("font"):
                 value = utl_s.force_integer(arg.removeprefix("fontfactor").removeprefix("fontsize").removeprefix("font"))
-                if value > 0:
-                    args["fontfactor"] = min(value, 500)
-            elif arg.startswith("source") and len(arg) > 6:
-                value = arg[6:]
-                if value in ["loc", "local", "db", "database"]:
-                    args["source"] = "local"
-                elif value in ["lastfm", "lfm", "api"]:
-                    args["source"] = "api"
-            elif arg in ["local", "api"]:
-                args["source"] = arg
+                if value <= 0:
+                    args.setdefault("error", "`font` needs a size in percent, e.g. `font: 150`.")
+                utl_ch.add_once(args, "fontfactor", min(value, 500), "font size")
+            elif arg.removeprefix("source") in ["loc", "local", "db", "database"]:
+                utl_ch.add_once(args, "source", "local", "source (`local` or `api`)")
+            elif arg.removeprefix("source") in ["lastfm", "lfm", "api"]:
+                utl_ch.add_once(args, "source", "api", "source (`local` or `api`)")
+            elif arg in LAYOUTS:
+                utl_ch.add_once(args, "layout", arg, "layout")
             elif arg in ["num", "numbered"]:
                 args["numbered"] = True
             elif arg == "skip":
@@ -103,27 +104,65 @@ class ChartFunctions():
                 args["discoveries"] = "only"
             elif arg == "only": # (of `new only`)
                 only = True
+            else:
+                args.setdefault("error", utl_ch.unknown_argument(raw))
 
         args.setdefault("numbered", False)
         args.setdefault("skip", False)
         args.setdefault("discoveries", None)
-        if only and args["discoveries"]:
-            args["discoveries"] = "only"
+        args.setdefault("layout", LAYOUTS[0])
         args.setdefault("timecut", 0 if args["released"] else now - 7*DAY)
         args.setdefault("timeend", now + 1)
         args.setdefault("timedisplay", "")
-        args.setdefault("width", 3)
-        args.setdefault("height", 3)
-        args.setdefault("top", args["width"] * args["height"])
         args.setdefault("scope", "user")
-        args.setdefault("source", "api")
         args.setdefault("fontfactor", 100)
+        if only:
+            if args["discoveries"] is None:
+                args.setdefault("error", "`only` needs `new`: `new only` shows only the entries first played in the timeframe.")
+            args["discoveries"] = "only"
+        try:
+            args["top"], args["size"] = ChartFunctions.places(args["layout"], args.get("size"), args.get("top"))
+        except ValueError as e:
+            args.setdefault("error", str(e))
+        ChartFunctions.check_times(args, now)
+        # the last.fm API only knows fixed periods up to now (no specific years, no single days or fortnights), no release years and no first plays
+        if args["released"] or args["discoveries"] or args["scope"] == "server" or args["timedisplay"] or ChartFunctions.api_period(args) is None:
+            if args.get("source") == "api":
+                args.setdefault("error", "`api` only works for charts of one user and `week`, `month`, `quarter`, `half`, `year` or `alltime`, without release years and `new`. Leave it out to use the bot's database.")
+            args["source"] = "local"
+        args.setdefault("source", "api")
+        return args
+
+
+
+    def places(layout: str, size, top) -> tuple:
+        """(number of entries, (columns, rows) or None for layouts without) for the size and top arguments (None if not given), raises ValueError with a message for the user"""
+        if size:
+            utl_cl.check_size(layout, size, " Use e.g. `top 20` instead.")
+        if size and top:
+            raise ValueError("Use either a size like `5x5` or a number like `top 16`, not both.")
+        if layout in MAX_ENTRIES:
+            most = MAX_ENTRIES[layout]
+            if top and top > most:
+                raise ValueError(f"The layout `{layout}` has at most {most} entries.")
+            return top or DEFAULT_TOP, None
+        most = MAX_COLUMNS[layout]
+        if top:
+            width = min(utl_ch.grid_size(top)[0], most)
+            size  = width, math.ceil(top / width)
+            if size[1] > MAX_SIZE:
+                raise ValueError(f"The layout `{layout}` has at most {most * MAX_SIZE} entries.")
+        size = size or DEFAULT_SIZE
+        return top or size[0] * size[1], size
+
+
+
+    def check_times(args: dict, now: int) -> None:
+        """errors for discoveries without timeframe and albums released after it"""
         if args["discoveries"] and args["timecut"] < MIN_VALID_TIME:
             args.setdefault("error", "To find new discoveries the chart needs a timeframe, e.g. `month` or `2025` (all time everything is a discovery).")
-        # the last.fm API only knows fixed periods up to now (no specific years, no single days or fortnights), no release years and no first plays
-        if args["released"] or args["discoveries"] or args["scope"] == "server" or args["timedisplay"] or args["timeend"] <= now or ChartFunctions.api_period(args) is None:
-            args["source"] = "local"
-        return args
+        if args["released"] and args["released"][0] > utl_tm.year_of(min(args["timeend"] - 1, now)):
+            args.setdefault("error", f"Albums released in {args['released'][0]} or later can't have been played in this timeframe yet.")
 
 
 
@@ -133,14 +172,15 @@ class ChartFunctions():
 
 
     async def entry_item(ctx, entry: tuple, args: dict, charttype: str, lfm_names: list[str], from_api: bool, limit: asyncio.Semaphore, own: dict):
-        """(caption, image url or '', corner label, new, spoiler) of one chart entry (artist, album or '', plays, last.fm image, new)
+        """(caption, image links, corner label, new, spoiler) of one chart entry (artist, album or '', plays, last.fm image, new)
         new: whether it is a discovery, None if discoveries aren't highlighted
         own: images the user requested, they come first (see utl_ir.own_images)
         limit: how many lookups run at the same time (the last.fm and spotify lookups of a chart run in parallel)"""
         artist, album, plays, lfm_image, new = entry
         async with limit:
             artist_shown = utl_m.addendum_filter(artist, "artist").strip()
-            label        = str(plays) if args["numbered"] and plays > 0 else ""
+            numbered     = args["numbered"] and plays > 0
+            label        = str(plays) if numbered and args["layout"] in MAX_COLUMNS else ""
             if charttype == "artists":
                 caption = artist_shown
                 image   = utl_ir.own_image(own, artist) or await utl_ch.artist_image(artist)
@@ -152,8 +192,10 @@ class ChartFunctions():
                 # with 'skip' and last.fm data: no extra last.fm request if the top albums list already had no cover
                 caption = f"{artist_shown}\n{utl_m.addendum_filter(album, 'album').strip()}"
                 image   = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
-            image, spoiler = await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, artist, album, image)
-            return caption, image, label, new, spoiler
+            if args["layout"] == "notes" or (numbered and args["layout"] == "ranked"): # (there the corner shows the place)
+                caption += f"\n{plays} play{'' if plays == 1 else 's'}"
+            links, spoiler = await asyncio.to_thread(utl_ch.image_links, ctx.guild, artist, album, image)
+            return caption, links, label, new, spoiler
 
 
 
@@ -272,7 +314,7 @@ class ChartFunctions():
 
     async def chart(ctx, text: str, charttype: str) -> None:
         """charttype 'albums' or 'artists'"""
-        args = ChartFunctions.parse_args(text)
+        args = ChartFunctions.parse_args(text, charttype)
         if "error" in args:
             await ctx.send(args["error"])
             return
@@ -315,7 +357,8 @@ class ChartFunctions():
                 return
 
             try:
-                picture = await asyncio.to_thread(utl_ch.render_grid, items, args["width"], args["height"], args["fontfactor"])
+                items, failed = await asyncio.to_thread(utl_ch.load_images, items)
+                picture       = await asyncio.to_thread(utl_cl.render, items, args["layout"], args["size"], args["fontfactor"])
             except Exception as e:
                 utl_s.debug(f"Error while rendering chart: {e}")
                 await utl_d.safe_reply(ctx, f"Error while creating the chart image: {e}")
@@ -330,7 +373,10 @@ class ChartFunctions():
         releases = f" of {released} releases" if released else ""
         filename = ("SPOILER_" if spoiler else "") + "chart.jpg"
         extra    = f" `[{skipped} without image skipped]`" if skipped else ""
+        if failed:
+            extra += f" `[{failed}]`"
         if args["discoveries"] == "highlight":
-            extra += f" `[{sum(new for *_, new in items)} new discoveries highlighted]`"
+            count  = sum(new for *_, new in items)
+            extra += f" `[{count} new {'discovery' if count == 1 else 'discoveries'} highlighted]`"
         newly    = "newly discovered " if args["discoveries"] == "only" else ""
         await utl_d.safe_reply(ctx, f"**{discord.utils.escape_markdown(name)}'s top {len(items)} {newly}{kind} chart{releases} from** {timestring} {source}{extra}", file=discord.File(io.BytesIO(picture), filename=filename))

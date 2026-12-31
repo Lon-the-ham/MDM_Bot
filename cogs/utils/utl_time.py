@@ -62,6 +62,12 @@ class TimeUtils():
 
 
 
+    def year_of(timestamp: int) -> int:
+        """calendar year in UTC"""
+        return datetime.fromtimestamp(timestamp, timezone.utc).year
+
+
+
     def decade(word: str):
         """(first, last year) of '90s', '1990s' or '20s' (2020s), None for other words"""
         found = DECADE.fullmatch(word)

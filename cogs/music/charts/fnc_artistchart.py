@@ -74,25 +74,23 @@ class ArtistChartFunctions():
 
 
 
-    def render(scope: str, artist_url: str, header_lines: list[str], albums: list[tuple], users_title: str, users: list[tuple]) -> bytes:
-        """albums: (caption lines, image url), users: (name, plays)"""
+    def render(scope: str, artist_image, header_lines: list[str], albums: list[tuple], users_title: str, users: list[tuple]) -> bytes:
+        """artist_image: its content or None, albums: (caption lines, image content), users: (name, plays)"""
         collage = Image.open(SERVER_TEMPLATE if scope == "server" else USER_TEMPLATE).convert("RGB")
         font    = ArtistChartFunctions.fonts()
         draw    = ImageDraw.Draw(collage)
         _, _, _, line_height = font["normal"].bbox("Ff Gg Jj Pp Qq Yy Zz")
 
-        contents = utl_ch.download_all([artist_url] + [url for _, url in albums])
-
         # artist image and title
         x, y = ARTIST_POSITION
-        collage.paste(utl_ch.cell_image(contents[0], ARTIST_SIZE), (x, y))
+        collage.paste(utl_ch.cell_image(artist_image, ARTIST_SIZE), (x, y))
         for k, line in enumerate(header_lines):
             line_font = font["large"] if k == 0 else font["normal"]
             line, w   = line_font.fit(line, ARTIST_SIZE)
             line_font.draw(draw, (x + (ARTIST_SIZE - w) // 2, y + ARTIST_SIZE + 2 * (1 + k) * BUFFER + line_height * k), line, (255, 255, 255))
 
         # albums with name and plays
-        for (lines, _), content, (x, y) in zip(albums, contents[1:], ALBUM_POSITIONS):
+        for (lines, content), (x, y) in zip(albums, ALBUM_POSITIONS):
             collage.paste(utl_ch.cell_image(content, ALBUM_SIZE), (x, y))
             for k, line in enumerate(lines):
                 line_font = font["normal"] if k == 0 else font["small"]
@@ -174,21 +172,22 @@ class ArtistChartFunctions():
 
             async def artist_lookup():
                 async with limit:
-                    return utl_ir.own_image(own, artist) or await utl_ch.artist_image(artist)
+                    image = utl_ir.own_image(own, artist) or await utl_ch.artist_image(artist)
+                    return (await asyncio.to_thread(utl_ch.image_links, ctx.guild, artist, "", image))[0]
 
             async def album_lookup(album: str):
                 async with limit:
                     image = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album)
-                    return await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, artist, album, image)
+                    return await asyncio.to_thread(utl_ch.image_links, ctx.guild, artist, album, image)
 
             # the artist image and the covers are looked up in parallel
             # (the image via artist_image, not the one of find_target: the same saved image, but with spotify searched again when outdated)
             top_albums = albums[:ALBUM_SLOTS]
-            image, *covers = await asyncio.gather(artist_lookup(), *(album_lookup(album) for album, _ in top_albums))
+            links, *covers = await asyncio.gather(artist_lookup(), *(album_lookup(album) for album, _ in top_albums))
             items      = [([utl_m.addendum_filter(album, "album").strip() or album, f"{plays} plays"], cover) for (album, plays), (cover, _) in zip(top_albums, covers)]
             spoiler    = any(album_spoiler for _, album_spoiler in covers)
-            if not image and items:
-                image = items[0][1] # cover of the top album if there is no artist image
+            if items:
+                links = links + items[0][1] # cover of the top album if there is no artist image or it can't be loaded
 
             artist_shown = utl_m.addendum_filter(artist, "artist").strip()
             listeners    = sum(1 for _, n in users if n > 0)
@@ -207,11 +206,12 @@ class ArtistChartFunctions():
                 user_lines  = [(ArtistChartFunctions.display_name(ctx, name), played.get(name, 0)) for name in ranking[:USER_LINES]]
 
             try:
-                picture = await asyncio.to_thread(ArtistChartFunctions.render, scope, image, header, items, users_title, user_lines)
+                ((_, artist_image), *items), failed = await asyncio.to_thread(utl_ch.load_images, [("", links), *items])
+                picture = await asyncio.to_thread(ArtistChartFunctions.render, scope, artist_image, header, items, users_title, user_lines)
             except Exception as e:
                 utl_s.debug(f"Error while rendering artist album chart: {e}")
                 await utl_d.safe_reply(ctx, f"Error while creating the chart image: {e}")
                 return
 
         filename = ("SPOILER_" if spoiler else "") + f"{scope}_artist_album_chart.jpg"
-        await utl_d.safe_reply(ctx, file=discord.File(io.BytesIO(picture), filename=filename))
+        await utl_d.safe_reply(ctx, f"`[{failed}]`" if failed else None, file=discord.File(io.BytesIO(picture), filename=filename))

@@ -4,6 +4,7 @@ import io
 import math
 import re
 import threading
+import time
 
 from discord.ext import commands
 from cogs.music.charts.utl_visuals    import WHITE, GREY
@@ -38,11 +39,16 @@ DIM_BOX_OPACITY  = int(255 * 0.8)  # boxes behind the grey text on them (else ha
 FRAME_COLOUR     = (255, 0, 0)     # frame of highlighted covers
 DEFAULT_COVER    = "other/resources/lastfm_default.jpg"
 DOWNLOAD_THREADS = 8
+LOAD_PAUSE       = 5  # seconds without a newly loaded image until the other saved images are tried
+LOAD_STOP        = 10 # ... until the chart is drawn without the missing ones
 IMAGE_FORMATS    = ["JPEG", "PNG", "GIF", "WEBP"] # (Pillow's other formats are rarely used and riskier)
 IMAGE_PIXELS     = 25_000_000 # (a small file can have so many pixels that it needs more memory than a Raspberry Pi has)
 DRAW_LOCK        = threading.Lock() # image checks draw one image after another, to save memory
 LOOKUP_PARALLEL  = 4        # image url lookups (database, last.fm album.getInfo, spotify search) at the same time
+FILLER_WORDS     = ["chart", "charts", "clock", "for", "from", "in", "last", "my", "of", "past", "the", "this", "time", "timeframe", "user", "scope", "font", "size", "top"] # have no meaning on their own (`past month`, `user @name`)
+USER_ERROR       = "To choose someone else mention them or use their user ID."
 TEXT_WORDS       = ["text", "txt", "list", "debug"]
+TIME_PERIOD      = re.compile(r"(?:\btime:|(?<![\w:+.-]))(?:\s*\d{1,3}(?:\.\d+)?\s*[dhwmy][a-z]*\b)+", re.IGNORECASE) # `3 months 2 weeks`, `time:3 months`
 
 
 
@@ -57,6 +63,45 @@ class ChartUtils():
         if not image_charts_enabled:
             raise commands.CheckFailure("This functionality is turned off (Pillow module not installed).")
         return True
+
+
+
+    def split_args(text: str) -> list[str]:
+        """arguments separated by spaces, commas or semicolons, 'name: value' and time periods (`3 months`) as one word"""
+        text = re.sub(r"\s*[:=]\s*", ":", text)
+        text = re.sub(r"\b(?:timeframe|from):", "time:", text, flags=re.IGNORECASE)
+        text = re.sub(r"\ba\s+(?=(?:day|week|fortnight|month|quarter|half|year)\b)", "", text, flags=re.IGNORECASE) # (`a` alone is all time)
+        text = re.sub(r"\bhalf\s+year\b", "halfyear", text, flags=re.IGNORECASE) # (else two timeframes)
+        text = TIME_PERIOD.sub(lambda found: f" {''.join(found.group().split())} ", text)
+        return re.split(r"[\s,;]+", text.replace("<", " <").replace(">", "> "))
+
+
+
+    def add_once(args: dict, key: str, value, name: str) -> None:
+        """sets the argument, an error if it already has another value"""
+        if args.setdefault(key, value) != value:
+            args.setdefault("error", f"There can only be one {name}.")
+
+
+
+    def is_time(raw: str) -> bool:
+        """whether the argument (of split_args) is meant as timeframe (also an unreadable one): `month`, `2023`, `3months` or `time:...`"""
+        return utl_s.alphanum(raw) in TIMEFRAMES or raw[0].isdecimal() or raw.lower().startswith("time")
+
+
+
+    def add_time(args: dict, raw: str, now: int) -> None:
+        """timeframe argument (see is_time) into args like parse_time, an error if there already is one"""
+        if "timecut" in args:
+            args.setdefault("error", "There can only be one timeframe, e.g. `month`, `3 months` or `2023`.")
+            return
+        named = raw.lower().startswith("time")
+        ChartUtils.parse_time(raw if named else f"time:{raw}", utl_s.alphanum(raw)[4 if named else 0:], now, args)
+
+
+
+    def unknown_argument(raw: str) -> str:
+        return f"Unknown argument `{utl_s.shorten(raw.replace('`', ''), 40)}`."
 
 
 
@@ -102,7 +147,7 @@ class ChartUtils():
         if len(value) == 4 and value.isdecimal():
             year = utl_sc.calendar_year(value)
             if year is None:
-                args["error"] = utl_sc.year_error(value)
+                args.setdefault("error", utl_sc.year_error(value))
                 return
             since, until = utl_tm.year_bounds(year, now)
             args["timecut"]     = since + 1 # (charts count from timecut up to before timeend)
@@ -116,6 +161,9 @@ class ChartUtils():
             seconds, _, _ = utl_tm.timeparse(raw.split(":", 1)[-1] if ":" in raw else raw[4:])
             if seconds is not None and seconds >= DAY:
                 args["timecut"] = max(now - int(seconds), 0)
+            else:
+                shown = utl_s.shorten((raw.split(":", 1)[-1] if ":" in raw else raw[4:]).strip().replace("`", ""), 40)
+                args.setdefault("error", f"`{shown}` isn't a timeframe. Use e.g. `month`, `alltime`, a year like `2023` or `time: 3 months` (at least one day).")
 
 
 
@@ -185,7 +233,7 @@ class ChartUtils():
             elif not colon and no_user and not raw.startswith("--"):
                 args["name"] = raw
             else:
-                raise ValueError(f"Unknown argument `{utl_s.shorten(raw, 40)}`.")
+                raise ValueError(ChartUtils.unknown_argument(raw))
         return args
 
 
@@ -265,9 +313,28 @@ class ChartUtils():
 
 
 
+    def saved_artist_images(artist_key: str) -> list[str]:
+        """all saved images of an artist, in the order of stored_artist_image"""
+        found = utl_m.fm_connection().execute("SELECT spotify_image, lfm_image FROM info_artists WHERE artist_key = ?", (artist_key,)).fetchone()
+        links = [utl_m.custom_image(artist_key), *(found or ()), utl_ma.band_photo(artist_key)]
+        return [str(link) for link in links if link and not utl_m.is_placeholder_image(str(link))]
+
+
+
+    def image_links(server, artist: str, album: str, image: str) -> tuple[list[str], bool]:
+        """(links for download_all, whether to spoiler it) of the image chosen for an album (album '': for an artist): the image, then the other saved ones,
+        in case it can't be loaded; no links without image, only the NSFW picture if it's replaced on this server"""
+        image, spoiler = utl_m.spoiler_cover(server, artist, album, image)
+        if not image or image == NSFW_IMAGE:
+            return [image] if image else [], spoiler
+        saved = utl_m.saved_covers(artist, album, True) if album else ChartUtils.saved_artist_images(utl_m.artist_key(artist))
+        return list(dict.fromkeys([image, *saved])), spoiler
+
+
+
     async def fill_places(entries: list, places: int, skip: bool, lookup) -> tuple[list[tuple], bool, int]:
-        """(items for render_grid, whether one needs a spoiler, number of skipped entries without image) of the first entries
-        lookup(entry, limit): (*item, spoiler), item: (caption, image url or '', corner label, ...), limit: how many lookups run at the same time
+        """(items for load_images, whether one needs a spoiler, number of skipped entries without image) of the first entries
+        lookup(entry, limit): (*item, spoiler), item: (caption, image links, corner label, ...), limit: how many lookups run at the same time
         in parallel, in rounds of as many entries as places are still free (with 'skip' later entries are only looked up if earlier ones had no image)"""
         items, spoiler, skipped, position = [], False, 0, 0
         limit = asyncio.Semaphore(LOOKUP_PARALLEL)
@@ -285,34 +352,81 @@ class ChartUtils():
 
 
     def download(url: str):
+        """content of the image, None if it can't be loaded or isn't an image"""
         if not url or not url.startswith("http"):
             return None
         try:
             if url == NSFW_IMAGE:
                 with open(NSFW_FILE, "rb") as file:
                     return file.read()
-            return utl_m.download_image(url)[0]
+            content = utl_m.download_image(url)[0]
+            if content:
+                ChartUtils.image_header(content)
+            return content
         except Exception as e:
             utl_s.debug(f"Error while downloading chart image {url}: {e}")
             return None
 
 
 
-    def download_all(urls: list[str]) -> list:
-        """contents of the urls in their order (None for failed ones), each address only downloaded once"""
-        unique = list(dict.fromkeys(urls))
-        with concurrent.futures.ThreadPoolExecutor(max_workers=DOWNLOAD_THREADS) as pool:
-            found = dict(zip(unique, pool.map(ChartUtils.download, unique)))
-        return [found[url] for url in urls]
+    def download_all(images: list[list[str]]) -> list:
+        """contents of the images in their order (None for failed ones), each address only downloaded once
+        images: their links (see image_links), a further one is only downloaded if the ones before it failed or take too long (LOAD_PAUSE, LOAD_STOP)"""
+        found, asked, waiting, pools = {}, set(), {}, []
+        content = lambda links: next((found[url] for url in links if found.get(url)), None)
+        rounds  = max([2, *map(len, images)]) # (at least 2: see queued)
+        last    = time.monotonic() # (when the last image was loaded)
+        for n in range(rounds):
+            if time.monotonic() >= last + LOAD_STOP:
+                break
+            queued = [waiting.pop(future) for future in list(waiting) if future.cancel()] # (not started yet, as sites that don't answer keep all threads busy)
+            urls   = [url for url in dict.fromkeys(links[n] for links in images if len(links) > n and content(links) is None) if url not in asked]
+            pool   = concurrent.futures.ThreadPoolExecutor(max_workers=DOWNLOAD_THREADS) # (a new one: the threads of the last one may still wait for a site)
+            start  = time.monotonic()
+            pools.append(pool)
+            asked.update(urls)
+            waiting.update({pool.submit(ChartUtils.download, url): url for url in urls + queued})
+            while True:
+                missing = {url for links in images if content(links) is None for url in links}
+                waiting = {future: url for future, url in waiting.items() if url in missing}
+                stop    = last + LOAD_STOP
+                if n + 1 < rounds:
+                    stop = min(stop, max(last, start) + LOAD_PAUSE)
+                done, _ = concurrent.futures.wait(waiting, max(stop - time.monotonic(), 0), concurrent.futures.FIRST_COMPLETED)
+                if not done: # (nothing left to wait for or too slow)
+                    break
+                for future in done:
+                    url        = waiting.pop(future)
+                    found[url] = future.result()
+                    if found[url]:
+                        last = time.monotonic()
+        for pool in pools:
+            pool.shutdown(wait=False, cancel_futures=True)
+        return [content(links) for links in images]
+
+
+
+    def load_images(items: list[tuple]) -> tuple[list[tuple], str]:
+        """(items with the content of their image instead of its links, note for the reply if some couldn't be loaded, else ''), item: (caption, image links, ...)"""
+        contents = ChartUtils.download_all([item[1] for item in items])
+        failed   = sum(1 for item, content in zip(items, contents) if item[1] and content is None) # (without links there is no image at all)
+        note     = f"{failed} image{'s' if failed > 1 else ''} couldn't be loaded" if failed else ""
+        return [(item[0], content, *item[2:]) for item, content in zip(items, contents)], note
+
+
+
+    def image_header(content: bytes):
+        """the image without reading its pixels yet, raises OverflowError if it has too many, other errors if it isn't an image"""
+        image = Image.open(io.BytesIO(content), formats=IMAGE_FORMATS)
+        if image.width * image.height > IMAGE_PIXELS:
+            raise OverflowError("too many pixels")
+        return image
 
 
 
     def open_image(content: bytes):
-        """raises OverflowError if the image has too many pixels, other errors if it can't be read"""
-        image = Image.open(io.BytesIO(content), formats=IMAGE_FORMATS)
-        if image.width * image.height > IMAGE_PIXELS:
-            raise OverflowError("too many pixels")
-        return image.convert("RGB")
+        """raises errors as image_header, also if the image is damaged"""
+        return ChartUtils.image_header(content).convert("RGB")
 
 
 
@@ -342,7 +456,7 @@ class ChartUtils():
 
 
     def cell_image(content, img_size: int):
-        """square cell with the image centered (default cover if missing, grey if broken)"""
+        """square cell with the image centered (default cover if missing, grey if damaged)"""
         try:
             img_cell = ChartUtils.open_image(content) if content else Image.open(DEFAULT_COVER).convert("RGB")
         except Exception:
@@ -375,21 +489,28 @@ class ChartUtils():
 
 
 
+    def text_colour(new: bool = None) -> tuple:
+        """colour of the texts of an entry, see captioned_cell"""
+        return GREY if new is False else WHITE
+
+
+
     def captioned_cell(content, img_size: int, font, caption: str, label: str, new: bool = None):
-        """square cell with the image, the caption (several lines) at the bottom and the label (e.g. play count, '' for none) in the top right corner
+        """square cell with the image, the caption (several lines, '' for none) at the bottom and the label (e.g. play count, '' for none) in the top right corner
         new: True for a red frame, False for a darkened image with grey text, None for neither"""
         img         = ChartUtils.cell_image(content, img_size)
-        lines       = [utl_s.shorten(line, CAPTION_MAX) for line in caption.split("\n")]
+        lines       = [utl_s.shorten(line, CAPTION_MAX) for line in caption.split("\n")] if caption else []
         line_height = ChartUtils.line_height(font)
         padding     = max(round(line_height * 0.2), 2)
         dim         = new is False
-        colour      = GREY if dim else WHITE
+        colour      = ChartUtils.text_colour(new)
         box         = (0, 0, 0, DIM_BOX_OPACITY if dim else OVERLAY_OPACITY)
         frame       = max(round(img_size / 50), 2) if new else 0 # (the texts are moved inside of it)
 
         # semi-transparent boxes behind the caption and the corner label
         overlay = Image.new('RGBA', img.size, (0, 0, 0, DIM_OPACITY if dim else 0))
-        ImageDraw.Draw(overlay).rectangle(((0, img_size - frame - line_height * len(lines) * 1.1), (img_size, img_size)), fill=box)
+        if lines:
+            ImageDraw.Draw(overlay).rectangle(((0, img_size - frame - line_height * len(lines) * 1.1), (img_size, img_size)), fill=box)
         if label:
             left, top, right, bottom = font.bbox(label)
             label_pos = (img_size - frame - (right - left) - padding - left, frame + padding - top)
@@ -410,12 +531,11 @@ class ChartUtils():
 
 
     def render_grid(items: list[tuple], width: int, height: int, font_factor: int) -> bytes:
-        """items: (caption, image url, corner label or '', optionally whether it is new, see captioned_cell), returns jpg bytes"""
+        """items: (caption, image content, corner label or '', optionally whether it is new, see captioned_cell), returns jpg bytes"""
         img_size = min(round(CHART_PIXELS / max(width, height)), MAX_CELL_PIXELS)
         collage  = Image.new('RGB', (img_size * width, img_size * height))
         font     = FontStack(max(round(img_size / 10 * font_factor / 100), 6))
 
-        contents = ChartUtils.download_all([item[1] for item in items])
-        for n, ((caption, _, label, *new), content) in enumerate(zip(items, contents)):
+        for n, (caption, content, label, *new) in enumerate(items):
             collage.paste(ChartUtils.captioned_cell(content, img_size, font, caption, label, *new), ((n % width) * img_size, (n // width) * img_size))
         return ChartUtils.jpg_bytes(collage)

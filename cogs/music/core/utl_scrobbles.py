@@ -23,7 +23,7 @@ PAGE_SIZE            = 200
 RETRY_WAITS          = [5, 10, 15, 20] # seconds before each retry of a failed page request (no wait after the last attempt)
 MAX_COOLDOWN_WAITS   = 120 # seconds a bot-side request waits at most for the bot-wide cooldown
 MIN_VALID_TIME       = 1000000000 # scrobbles with an earlier timestamp have no proper date
-FIRST_YEAR           = datetime.datetime.fromtimestamp(MIN_VALID_TIME, datetime.timezone.utc).year # earliest year a command accepts as timeframe
+FIRST_YEAR           = utl_tm.year_of(MIN_VALID_TIME) # earliest year a command accepts as timeframe
 LFM_PERMANENT_ERRORS = [6, 17] # user not found, private profile (login required): not retried
 LOADINGBAR_LEN       = 16
 RESYNC_WINDOW        = DAY # updates fetch this much before the newest saved scrobble again, for scrobbles that reach last.fm late
@@ -45,7 +45,7 @@ class ScrobbleUtils():
     def calendar_year(word: str):
         """the year of a word like '2023' or '--2023' (FIRST_YEAR up to the current year), else None (the year option of the genre and plays commands)"""
         word = str(word).removeprefix("--")
-        if len(word) == 4 and word.isdecimal() and FIRST_YEAR <= int(word) <= datetime.datetime.fromtimestamp(utl_s.utcnow(), datetime.timezone.utc).year:
+        if len(word) == 4 and word.isdecimal() and FIRST_YEAR <= int(word) <= utl_tm.year_of(utl_s.utcnow()):
             return int(word)
         return None
 

@@ -559,7 +559,7 @@ Album cover chart of a backlog category
 | `ranked` | numbered covers in the order of your backlog, the first places are larger | 50 albums |
 | `notes` | one row per album with its name and the optional info | 20 albums |
 
-E.g. `-blchart example 5x4` or `-blchart example ranked`. If there are more albums, the first ones are shown.
+E.g. `-blchart example 5x4` or `-blchart example ranked`. If there are more albums, the first ones are shown. If arguments don't fit together (e.g. two layouts, or a size for `ranked`), the bot tells you what's wrong.
 
 Categories that are named like an argument need brackets, e.g. `-blchart [skip]`; this also goes for `grid`, `list`, `ranked` and `notes`.
 
@@ -2025,23 +2025,34 @@ Album cover chart of your recent music
 
 | Argument | |
 |---|---|
-| timeframe | `day`, `week` (default), `fortnight`, `month`, `quarter`, `half`, `year`, `alltime` or a calendar year like `2023` |
-| size | `3x3` (default), `4x5`, `10x10` etc. (up to 12x12) |
-| user mention | the chart of that user |
+| timeframe | `day`, `week` (default), `fortnight`, `month`, `quarter`, `half`, `year`, `alltime`, a calendar year like `2023` or a time like `time: 3 months` |
+| size | `3x3` (default), `4x5`, `10x10` etc. (up to 12x12, only for the layouts `grid` and `list`) |
+| `top 16` | the number of albums instead of a size |
+| layout | `grid` (default), `list`, `ranked` or `notes`, see below |
+| user mention | the chart of that user (or their ID) |
 | `server` | a chart of this server |
 | `local` | use this bot's scrobble database instead of last.fm |
 | `font: 150` | caption size in percent |
-| `num` (or `numbered`) | show the play counts in the top right corner of each cover |
+| `num` (or `numbered`) | show the play counts in the top right corner of each cover (`ranked`: below the name) |
 | `skip` | leave out albums without a cover (the next ones fill their places) |
 | `r2025`, `r2015-2017`, `r90s` (or `release: 2025` etc.) | only albums released in that year, range of years or decade (`20s`: 2020-2029), of all your scrobbles unless you add a timeframe |
 | `new` (or `discoveries`) | highlight the albums first played in the timeframe with a red frame, all others are darkened, with grey text |
 | `newonly` (or `discoveriesonly`, `new_only`, `discoveries_only`) | only albums first played in the timeframe |
 
-E.g. `-chart month 5x5 num`.
+| Layout | | At most |
+|---|---|---|
+| `grid` | covers with captions | 12x12 |
+| `list` | covers without text, the names of each row next to it | 6 columns, 12 rows |
+| `ranked` | numbered covers, the first places are larger | 50 albums (default 10) |
+| `notes` | one row per album with its name and plays | 20 albums (default 10) |
+
+E.g. `-chart month 5x5 num`, `-chart year list 5x5` or `-chart 2025 ranked top 30`. The order of the arguments doesn't matter. If arguments are unknown or don't fit together (e.g. two timeframes, or a size for `ranked`), the bot tells you what's wrong instead of drawing a chart.
 
 `-chart 2025` shows what you played most in 2025, `-chart r2025` your most played albums that were released in 2025. The release years come from the bot's database (Metal Archives, MusicBrainz, RateYourMusic), albums without a saved year are left out.
 
 `-chart 2025 new` highlights the albums you discovered in 2025. For a server chart these are the albums none of its members had played before. Whether an album is new depends on the scrobbles in the bot's database, so import yours with [`-u`](#%EF%B8%8F-u) first. All time charts have no discoveries.
+
+If a cover can't be loaded (e.g. its site is down), the bot uses another saved cover of the album. If there is none that works, it shows a white star. Once no further cover has loaded for 10 seconds, the chart is posted without the missing ones. The reply then says how many images couldn't be loaded.
 
 For a chart of albums of your choice see [`-blchart`](#%EF%B8%8F-blchart).
 
@@ -2084,9 +2095,9 @@ Mention a user (or use their ID) to see their clock (default: you).
 | Argument | |
 |---|---|
 | timeframe | `day`, `week`, `fortnight`, `month`, `quarter`, `half`, `year`, `alltime`, a calendar year like `2023` or a time like `time: 3 months` (default: past 4 weeks) |
-| `split` | two clocks next to each other: Monday to Friday and the weekend |
+| `split` | two clocks next to each other: Monday to Friday and the weekend (for timeframes of at least a week) |
 | `split4` (also `--split 4`, `split: 4`) | four clocks: Monday to Thursday, Friday, Saturday and Sunday (compared by scrobbles per day) |
-| `--daystart 6` (or `daystart: 0`) | for the split a day starts at 04:00 by default, so listening until 2 AM in the night to Saturday still counts to Friday (the bars stay at their real hour); 0 to 12, 0 = midnight |
+| `--daystart 6` (or `daystart: 0`) | only with `split` or `split4`: for the split a day starts at 04:00 by default, so listening until 2 AM in the night to Saturday still counts to Friday (the bars stay at their real hour); 0 to 12, 0 = midnight |
 | `minutes` | weigh by listening time (track lengths, 3 minutes if unknown) instead of scrobbles; a track that runs into the next hour counts to both hours by the part played in each, and lasts at most until the next scrobble (skipped tracks) |
 | `--tz Europe/Berlin` (or `tz: america/new_york`, `--tz CET`, `--tz EST`, `--tz UTC+2`, `--tz UTC-5:30`, `utc`) | time zone of the hours; default: the zone of the user's location set with [`-weather set`](#%EF%B8%8F-weather-set), UTC if not set |
 
@@ -2197,7 +2208,7 @@ aliases: `topartistchart`, `topchart`, `artistchart`
 
 Artist image chart of your recent music
 
-Takes the same arguments as [`-chart`](#%EF%B8%8F-chart): timeframe, size, user mention or `server`, `local`, `font`, `num`, `skip`, `new`, `newonly` (but no release year).
+Takes the same arguments as [`-chart`](#%EF%B8%8F-chart): timeframe, size or `top 16`, layout, user mention or `server`, `local`, `font`, `num`, `skip`, `new`, `newonly` (but no release year).
 
 ### ▶️ userartistchart
 

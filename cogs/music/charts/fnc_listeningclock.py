@@ -9,6 +9,7 @@ import sqlite3
 
 from cogs.general.fnc_location      import LocationFunctions as fnc_loc
 from cogs.music.charts.utl_charts   import ChartUtils        as utl_ch
+from cogs.music.charts.utl_charts   import FILLER_WORDS, USER_ERROR
 from cogs.music.charts.utl_visuals  import BLACK as BACKGROUND, WHITE as TEXT, GREY as SUBTEXT
 from cogs.music.core.utl_music      import MusicUtils        as utl_m
 from cogs.music.core.utl_music_info import MusicInfoUtils    as utl_mi
@@ -46,6 +47,7 @@ SCALE             = 2    # drawn at twice the size, then scaled down (smooth edg
 BUCKET            = 900  # scrobbles are counted per 15 minutes (UTC offsets are multiples of 15 minutes)
 SPLIT_WORDS       = ["split", "split2", "weekend", "weekends", "weekday", "weekdays", "workdays"]
 SPLIT4_WORDS      = ["split4", "4split"]
+SPLIT_NAME        = "kind of split (`split` or `split4`)"
 
 # clocks per split: (title, weekdays with 0 = monday)
 SPLITS = {1: [("", range(7))],
@@ -68,9 +70,10 @@ ZONE_ABBREVIATIONS = {
     "AWST": "Australia/Perth", "NZST": "Pacific/Auckland", "NZDT": "Pacific/Auckland"}
 UTC_WORDS = ["UTC", "GMT", "Z", "ZULU", "UCT"]
 
-# `--tz CET`, `--daystart 6`, `--split 4` (also with `:` or `=`), taken out of the text before it is split into arguments
-FLAG_PATTERN   = re.compile(r"--(tz|timezone|zone|daystart|day-start|day_start)(?:\s*[:=]\s*|\s+)([^\s,;]+)", re.IGNORECASE)
-SPLIT_PATTERN  = re.compile(r"(?<![\w-])(?:--split|split)(?:\s*[:=]\s*|\s+)?([24])\b(?!\s*[a-z])|(?<![\w-])--split\b", re.IGNORECASE)
+# `--tz CET`, `--daystart 6`, `--split 4` (also with `:` or `=` and without `--`), taken out of the text before it is split into arguments
+FLAG_PATTERN   = re.compile(r"(?<![\w-])(?:--)?(tz|timezone|zone|day[ _-]?start)(?:\s*[:=]\s*|\s+)((?:(?:utc|gmt)\s*)?[+-]\s*\d[^\s,;]*|\d{1,2}(?::00)?\s*(?:am|h)\b|[^\s,;]+)", re.IGNORECASE)
+SPLIT_PATTERN  = re.compile(r"(?<![\w-])(?:--split|split)(?:\s*[:=]\s*|\s+)?([24])\b(?!\s*(?:days|weeks|months|years)\b)|(?<![\w-])--split\b", re.IGNORECASE)
+SPACED_ZONES   = re.compile("|".join(sorted((rf"\b{name.replace('_', '[ ]+')}\b" for name in pytz.all_timezones if "_" in name), key=len, reverse=True)), re.IGNORECASE) # `america/new york`
 OFFSET_PATTERN = re.compile(r"(?:UTC|GMT)?\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?", re.IGNORECASE)
 
 # colours
@@ -100,26 +103,28 @@ class ListeningClockFunctions():
 
 
     def set_day_start(args: dict, value: str) -> None:
-        args["daystart"] = ListeningClockFunctions.day_start(value)
-        if args["daystart"] is None:
-            args["error"] = f"The day start must be an hour from 0 to {MAX_DAY_START}, e.g. `--daystart 6` (0 = midnight)."
+        hour = ListeningClockFunctions.day_start(value)
+        utl_ch.add_once(args, "daystart", hour, "day start")
+        if hour is None:
+            args.setdefault("error", f"The day start must be an hour from 0 to {MAX_DAY_START}, e.g. `--daystart 6` (0 = midnight).")
 
 
 
     def take_flags(text: str, args: dict) -> str:
-        """`--tz <zone>`, `--daystart <hour>` and `--split <2|4>` / `split: 4` into args, returns the rest of the text"""
+        """`--tz <zone>` / `tz: <zone>`, `--daystart <hour>` and `--split <2|4>` into args, returns the rest of the text"""
         def flag(found):
             name, value = found.group(1).lower(), found.group(2)
             if name in ["tz", "timezone", "zone"]:
-                args.setdefault("tz", "UTC" if value.lower() in ["utc", "gmt"] else value)
-            elif "daystart" not in args:
+                utl_ch.add_once(args, "tz", "UTC" if value.lower() in ["utc", "gmt"] else value, "time zone")
+            else:
                 ListeningClockFunctions.set_day_start(args, value)
             return " "
 
         def split(found):
-            args.setdefault("split", int(found.group(1) or 2))
+            utl_ch.add_once(args, "split", int(found.group(1) or 2), SPLIT_NAME)
             return " "
 
+        text = SPACED_ZONES.sub(lambda found: re.sub(" +", "_", found.group()), text)
         text = FLAG_PATTERN.sub(flag, text)
         return SPLIT_PATTERN.sub(split, text)
 
@@ -131,46 +136,31 @@ class ListeningClockFunctions():
         now  = utl_s.utcnow()
         args = {}
         text = ListeningClockFunctions.take_flags(text, args)
-        if any(sep in text for sep in [": ", ",", ";", "="]):
-            parts = text.replace(";", ",").split(",")
-        else:
-            parts = text.split()
-
-        for raw in parts:
-            raw = raw.strip()
+        for raw in utl_ch.split_args(text):
+            arg     = utl_s.alphanum(raw)
             user_id = utl_s.user_id(raw)
-            if user_id is not None and "user" not in args:
-                args["user"] = user_id
+            if user_id is None and arg.startswith("user"):
+                user_id = utl_s.user_id(arg[4:])
+            if not arg or arg in FILLER_WORDS:
                 continue
-            arg = utl_s.alphanum(raw)
-            if not arg:
-                continue
-
-            unified = raw.replace("=", ":")
-            name, _, value = unified.partition(":") if ":" in unified else unified.partition(" ")
-            name = name.strip().lower().lstrip("-")
-            if name in ["tz", "timezone", "zone"] and value.strip() and "tz" not in args:
-                args["tz"] = value.strip()
-            elif name in ["daystart", "day start", "day-start", "day_start"] and value.strip() and "daystart" not in args:
-                ListeningClockFunctions.set_day_start(args, value)
-            elif arg in ["utc", "gmt"] and "tz" not in args:
-                args["tz"] = "UTC"
-            elif re.fullmatch(r"(?:utc|gmt)[+-]\d{1,2}(?::?\d{2})?", raw.lower()) and "tz" not in args:
-                args["tz"] = raw # e.g. `utc+2` without argument name
-            elif arg.startswith("user") and utl_s.user_id(arg[4:]) is not None and "user" not in args:
-                args["user"] = int(arg[4:])
+            if user_id is not None:
+                utl_ch.add_once(args, "user", user_id, "user")
+            elif arg in ["utc", "gmt"]:
+                utl_ch.add_once(args, "tz", "UTC", "time zone")
+            elif re.fullmatch(r"(?:utc|gmt)[+-]\d{1,2}(?::?\d{2})?", raw.lower()):
+                utl_ch.add_once(args, "tz", raw, "time zone") # e.g. `utc+2` without argument name
             elif arg in MINUTE_WORDS:
                 args["minutes"] = True
-            elif arg in SPLIT_WORDS and "split" not in args:
-                args["split"] = 2
-            elif arg in SPLIT4_WORDS and "split" not in args:
-                args["split"] = 4
-            elif arg.startswith(("time", "from")) and len(arg) > 4 and "timecut" not in args:
-                utl_ch.parse_time(raw, arg[4:], now, args)
-            elif "timecut" not in args and utl_ch.timeframe_start(now, arg) is not None:
-                args["timecut"] = utl_ch.timeframe_start(now, arg)
-            elif "timecut" not in args:
-                utl_ch.parse_time(f"time: {raw}", arg, now, args) # e.g. `3 months` without argument name
+            elif arg in SPLIT_WORDS:
+                utl_ch.add_once(args, "split", 2, SPLIT_NAME)
+            elif arg in SPLIT4_WORDS:
+                utl_ch.add_once(args, "split", 4, SPLIT_NAME)
+            elif utl_ch.is_time(raw):
+                utl_ch.add_time(args, raw, now)
+            elif arg.startswith("user"):
+                args.setdefault("error", USER_ERROR)
+            else:
+                args.setdefault("error", utl_ch.unknown_argument(raw))
 
         if "timecut" not in args:
             args["timecut"]     = now - DEFAULT_DAYS * DAY
@@ -180,8 +170,11 @@ class ListeningClockFunctions():
         args.setdefault("split", 1)
         args.setdefault("minutes", False)
         args.setdefault("tz", None)
-        if args.get("daystart") is None:
-            args["daystart"] = DEFAULT_DAY_START
+        if args["split"] == 1 and "daystart" in args:
+            args.setdefault("error", "The day start only matters for clocks split by weekdays, add `split` or `split4`.")
+        if args["split"] > 1 and args["timeend"] - args["timecut"] < 7 * DAY:
+            args.setdefault("error", "`split` compares the weekdays, so it needs a timeframe of at least a week.")
+        args.setdefault("daystart", DEFAULT_DAY_START)
         return args
 
 

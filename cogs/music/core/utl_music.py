@@ -752,9 +752,15 @@ class MusicUtils():
     def database_cover(artist: str, album: str, any_age: bool = False) -> str:
         """album cover from fm.db, '' if none: manually set, else last.fm or Spotify (within 'music cover days'), else RYM (of any age)
         any_age: also older last.fm/Spotify ones (for when last.fm can't be asked)"""
+        return next(MusicUtils.saved_covers(artist, album, any_age), "")
+
+
+
+    def saved_covers(artist: str, album: str, any_age: bool = False):
+        """yields the covers database_cover chooses from, in its order"""
         custom = MusicUtils.custom_cover(artist, album)
         if custom:
-            return custom
+            yield custom
         try:
             conFm = MusicUtils.fm_connection()
             curFm = conFm.cursor()
@@ -762,13 +768,12 @@ class MusicUtils():
             for cover, updated in [("lfm_cover", "lfm_cover_updated"), ("spotify_cover", "spotify_cover_updated")]: # (column names only come from code)
                 found = curFm.execute(f"SELECT {cover}, {updated} FROM info_releases WHERE artist_key = ? AND album_key = ? AND {cover} != '' AND {cover} NOT LIKE ? ORDER BY {updated} DESC", keys + (f"%{LFM_DEFAULT_IMAGE}%",)).fetchone() # (last.fm's placeholder isn't a cover)
                 if found and (any_age or utl_s.force_integer(found[1]) > utl_s.utcnow() - MusicUtils.cover_max_age()):
-                    return str(found[0])
+                    yield str(found[0])
             for (cover,) in curFm.execute("SELECT rym_cover FROM info_releases WHERE artist_key = ? AND album_key = ? AND rym_cover IS NOT NULL AND rym_cover != ''", keys).fetchall():
                 if not MusicUtils.is_rym_placeholder(str(cover)):
-                    return str(cover)
+                    yield str(cover)
         except Exception as e:
             utl_s.debug(f"Error while fetching cover from database: {e}")
-        return ""
 
 
 
