@@ -35,6 +35,7 @@ CAPTION_MAX      = 60
 OVERLAY_OPACITY  = int(255 * 0.6)
 DIM_OPACITY      = int(255 * 0.45) # darkened covers
 DIM_BOX_OPACITY  = int(255 * 0.8)  # boxes behind the grey text on them (else hard to read on bright covers)
+FRAME_COLOUR     = (255, 0, 0)     # frame of highlighted covers
 DEFAULT_COVER    = "other/resources/lastfm_default.jpg"
 DOWNLOAD_THREADS = 8
 IMAGE_FORMATS    = ["JPEG", "PNG", "GIF", "WEBP"] # (Pillow's other formats are rarely used and riskier)
@@ -374,43 +375,47 @@ class ChartUtils():
 
 
 
-    def captioned_cell(content, img_size: int, font, caption: str, label: str, dim: bool = False):
+    def captioned_cell(content, img_size: int, font, caption: str, label: str, new: bool = None):
         """square cell with the image, the caption (several lines) at the bottom and the label (e.g. play count, '' for none) in the top right corner
-        dim: darkened image and grey text"""
+        new: True for a red frame, False for a darkened image with grey text, None for neither"""
         img         = ChartUtils.cell_image(content, img_size)
         lines       = [utl_s.shorten(line, CAPTION_MAX) for line in caption.split("\n")]
         line_height = ChartUtils.line_height(font)
         padding     = max(round(line_height * 0.2), 2)
+        dim         = new is False
         colour      = GREY if dim else WHITE
         box         = (0, 0, 0, DIM_BOX_OPACITY if dim else OVERLAY_OPACITY)
+        frame       = max(round(img_size / 50), 2) if new else 0 # (the texts are moved inside of it)
 
         # semi-transparent boxes behind the caption and the corner label
         overlay = Image.new('RGBA', img.size, (0, 0, 0, DIM_OPACITY if dim else 0))
-        ImageDraw.Draw(overlay).rectangle(((0, img_size - line_height * len(lines) * 1.1), (img_size, img_size)), fill=box)
+        ImageDraw.Draw(overlay).rectangle(((0, img_size - frame - line_height * len(lines) * 1.1), (img_size, img_size)), fill=box)
         if label:
             left, top, right, bottom = font.bbox(label)
-            label_pos = (img_size - (right - left) - padding - left, padding - top)
-            ImageDraw.Draw(overlay).rectangle(((img_size - (right - left) - 2 * padding, 0), (img_size, (bottom - top) + 2 * padding)), fill=box)
+            label_pos = (img_size - frame - (right - left) - padding - left, frame + padding - top)
+            ImageDraw.Draw(overlay).rectangle(((img_size - frame - (right - left) - 2 * padding, 0), (img_size, frame + (bottom - top) + 2 * padding)), fill=box)
         img  = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
         draw = ImageDraw.Draw(img)
+        if frame:
+            draw.rectangle((0, 0, img_size - 1, img_size - 1), outline=FRAME_COLOUR, width=frame)
         if label:
             font.draw(draw, label_pos, label, colour)
 
         for i, line in enumerate(lines):
-            line, w = font.fit(line, img_size)
+            line, w = font.fit(line, img_size - 2 * frame)
             row_from_bottom = len(lines) - i
-            font.draw(draw, ((img_size - w) / 2, (img_size - line_height * row_from_bottom) * 0.99), line, colour)
+            font.draw(draw, ((img_size - w) / 2, (img_size - line_height * row_from_bottom) * 0.99 - frame), line, colour)
         return img
 
 
 
     def render_grid(items: list[tuple], width: int, height: int, font_factor: int) -> bytes:
-        """items: (caption, image url, corner label or '', optionally whether to darken it), returns jpg bytes"""
+        """items: (caption, image url, corner label or '', optionally whether it is new, see captioned_cell), returns jpg bytes"""
         img_size = min(round(CHART_PIXELS / max(width, height)), MAX_CELL_PIXELS)
         collage  = Image.new('RGB', (img_size * width, img_size * height))
         font     = FontStack(max(round(img_size / 10 * font_factor / 100), 6))
 
         contents = ChartUtils.download_all([item[1] for item in items])
-        for n, ((caption, _, label, *dim), content) in enumerate(zip(items, contents)):
-            collage.paste(ChartUtils.captioned_cell(content, img_size, font, caption, label, *dim), ((n % width) * img_size, (n // width) * img_size))
+        for n, ((caption, _, label, *new), content) in enumerate(zip(items, contents)):
+            collage.paste(ChartUtils.captioned_cell(content, img_size, font, caption, label, *new), ((n % width) * img_size, (n // width) * img_size))
         return ChartUtils.jpg_bytes(collage)

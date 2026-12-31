@@ -36,7 +36,7 @@ class ChartFunctions():
     def parse_args(text: str) -> dict:
         """size `3x3`, `top 16`, time (`day` ... `alltime`, `time: 2023`), scope (`server` or mention), `font: 120`, source `local`/`api`,
         `num` (play counts in the corner), `skip` (leave out entries without image), `r2025`/`release: 2015-2017`/`r90s` (albums released in these years),
-        `new`/`discoveries` (darken the entries played before the timeframe), `newonly`/`discoveriesonly` (leave them out)"""
+        `new`/`discoveries` (frame the entries first played in the timeframe, darken the others), `newonly`/`discoveriesonly` (leave the others out)"""
         now      = utl_s.utcnow()
         released = RELEASED.search(text)
         args     = {"released": None} # (first, last year)
@@ -133,10 +133,11 @@ class ChartFunctions():
 
 
     async def entry_item(ctx, entry: tuple, args: dict, charttype: str, lfm_names: list[str], from_api: bool, limit: asyncio.Semaphore, own: dict):
-        """(caption, image url or '', corner label, whether to darken it, spoiler) of one chart entry (artist, album or '', plays, last.fm image, whether to darken it)
+        """(caption, image url or '', corner label, new, spoiler) of one chart entry (artist, album or '', plays, last.fm image, new)
+        new: whether it is a discovery, None if discoveries aren't highlighted
         own: images the user requested, they come first (see utl_ir.own_images)
         limit: how many lookups run at the same time (the last.fm and spotify lookups of a chart run in parallel)"""
-        artist, album, plays, lfm_image, dim = entry
+        artist, album, plays, lfm_image, new = entry
         async with limit:
             artist_shown = utl_m.addendum_filter(artist, "artist").strip()
             label        = str(plays) if args["numbered"] and plays > 0 else ""
@@ -152,7 +153,7 @@ class ChartFunctions():
                 caption = f"{artist_shown}\n{utl_m.addendum_filter(album, 'album').strip()}"
                 image   = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
             image, spoiler = await asyncio.to_thread(utl_m.spoiler_cover, ctx.guild, artist, album, image)
-            return caption, image, label, dim, spoiler
+            return caption, image, label, new, spoiler
 
 
 
@@ -171,8 +172,8 @@ class ChartFunctions():
 
 
     def local_top(lfm_names: list[str], args: dict, charttype: str) -> list[tuple]:
-        """(artist, album or '', plays, whether to darken it) of the top artists/albums in the timeframe, most common spellings
-        with `released`: only albums of these release years, with `discoveries`: the ones played before are darkened or left out"""
+        """(artist, album or '', plays, new) of the top artists/albums in the timeframe, most common spellings
+        with `released`: only albums of these release years, with `discoveries`: the ones played before are left out or have new = False, the others True (None without highlighting)"""
         keys  = "artist_key" if charttype == "artists" else "artist_key, album_key"
         conFm = utl_m.fm_connection()
         curFm = conFm.cursor()
@@ -193,7 +194,8 @@ class ChartFunctions():
         result  = []
         for row in rows:
             album = ChartFunctions.album_spelling(curFm, lfm_names, row[0], row[1]) if charttype == "albums" else ""
-            result.append((artists.get(row[0], str(row[0])), album, utl_s.force_integer(row[-1]), args["discoveries"] == "highlight" and known(row)))
+            new   = not known(row) if args["discoveries"] == "highlight" else None
+            result.append((artists.get(row[0], str(row[0])), album, utl_s.force_integer(row[-1]), new))
         return result
 
 
@@ -288,7 +290,7 @@ class ChartFunctions():
             entries, from_api = None, False
             if args["source"] == "api":
                 try:
-                    entries  = [(*entry, False) for entry in await ChartFunctions.api_top(ctx, lfm_names[0], args, charttype)]
+                    entries  = [(*entry, None) for entry in await ChartFunctions.api_top(ctx, lfm_names[0], args, charttype)]
                     from_api = True
                 except Exception as e:
                     utl_s.debug(f"last.fm API error while fetching chart data, using database instead: {e}")
@@ -299,7 +301,7 @@ class ChartFunctions():
                     await utl_d.safe_reply(ctx, f"Error: {reason}, but scrobbling is disabled on this bot.")
                     return
                 rows    = await asyncio.to_thread(ChartFunctions.local_top, lfm_names, args, charttype)
-                entries = [(artist, album, plays, "", dim) for artist, album, plays, dim in rows]
+                entries = [(artist, album, plays, "", new) for artist, album, plays, new in rows]
             if not entries:
                 missing = "new discoveries" if args["discoveries"] == "only" else "scrobbles"
                 await utl_d.safe_reply(ctx, f"No {missing} of albums released in {released} found. :(" if released else f"No {missing} found in this timeframe. :(")
@@ -329,6 +331,6 @@ class ChartFunctions():
         filename = ("SPOILER_" if spoiler else "") + "chart.jpg"
         extra    = f" `[{skipped} without image skipped]`" if skipped else ""
         if args["discoveries"] == "highlight":
-            extra += f" `[{sum(not dim for _, _, _, dim in items)} new discoveries highlighted]`"
-        new      = "newly discovered " if args["discoveries"] == "only" else ""
-        await utl_d.safe_reply(ctx, f"**{discord.utils.escape_markdown(name)}'s top {len(items)} {new}{kind} chart{releases} from** {timestring} {source}{extra}", file=discord.File(io.BytesIO(picture), filename=filename))
+            extra += f" `[{sum(new for *_, new in items)} new discoveries highlighted]`"
+        newly    = "newly discovered " if args["discoveries"] == "only" else ""
+        await utl_d.safe_reply(ctx, f"**{discord.utils.escape_markdown(name)}'s top {len(items)} {newly}{kind} chart{releases} from** {timestring} {source}{extra}", file=discord.File(io.BytesIO(picture), filename=filename))
