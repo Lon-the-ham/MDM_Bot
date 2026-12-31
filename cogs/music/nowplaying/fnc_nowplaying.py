@@ -352,13 +352,14 @@ class NowPlayingFunctions():
         if cover:
             embed.set_thumbnail(url=cover)
 
-        if show_tags:
+        if custom:
             try:
                 stars = fnc_ra.stars(await asyncio.to_thread(fnc_ra.rating, member.id, artist, data["album"]))
                 if stars:
                     embed.description += f"\n{stars}"
             except Exception as e:
                 utl_s.debug(f"Error while fetching the RYM rating: {e}")
+        if show_tags:
             try:
                 async with ctx.typing():
                     settings = utl_m.get_tag_settings(ctx.author.id, custom)

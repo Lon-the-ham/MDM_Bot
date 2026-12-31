@@ -1133,8 +1133,6 @@ NowPlaying
 
 Goes through all integrated music services (Spotify, MusicBee, Apple Music, last.fm) until it finds a track you are listening to and displays it. Mention a user to see what they are listening to.
 
-If the listener imported their RateYourMusic ratings with [`-rymimport`](#%EF%B8%8F-rymimport), their rating of the album is shown as stars (in all now playing commands except the ones without tags).
-
 Use [`-npx`](#%EF%B8%8F-npx) to display your customisable tags (see [`-tagsettings`](#%EF%B8%8F-tagsettings)), or [`-n`](#%EF%B8%8F-n) to display without *any* tags.
 
 ### ▶️ npx
@@ -1146,6 +1144,8 @@ NowPlaying with customisable tags
 Like [`-np`](#%EF%B8%8F-nowplaying), but with the tags of your [`-tagsettings`](#%EF%B8%8F-tagsettings). Mention a user to see what they are listening to.
 
 With `get:` followed by services (`spotify`, `lfm`, `mb`, `ma`) you can request tags that are set to *callable* in your tag settings, e.g. `-npx get: spotify mb`.
+
+If the listener imported their RateYourMusic ratings with [`-rymimport`](#%EF%B8%8F-rymimport), their rating of the album is shown as stars (in all now playing commands with customisable tags, like `-fmx`, `-spx` or `-fnpx`).
 
 ### ▶️ orphanedscrobbles
 
@@ -1171,10 +1171,11 @@ aliases: `importrym`, `rymratings`, `rymupload`
 
 Import your RateYourMusic ratings
 
-Attach the `.csv` file of your RateYourMusic export (also works if it ends with `.txt`) to the command. The now playing commands like [`-np`](#%EF%B8%8F-nowplaying) then show your rating of the album as stars: 10 is ★★★★★, 7 is ★★★⯪☆.
+Attach the `.csv` file of your RateYourMusic export (also works if it ends with `.txt`) to the command. The now playing commands with customisable tags like [`-npx`](#%EF%B8%8F-npx) then show your rating of the album as stars: 10 is ★★★★★, 7 is ★★★⯪☆.
 
 - Only the artist and album names and the ratings are used. Albums without rating (only in your collection) and reviews are left out.
 - The albums are recognised by name. If several albums can't be told apart by name and have different ratings, none is shown.
+- RateYourMusic has only the original titles: Cyrillic and Greek ones are also recognised if your player sends them in Latin letters (`Этажи` as `Etazhi`), but not if it sends a translation. Titles in other scripts (e.g. Japanese) need to be the same.
 - A new import replaces the old one, `-rymimport remove` removes your ratings.
 
 The stars can be changed with [`-set emoji`](#%EF%B8%8F-set-emoji) (`star_full`, `star_half`, `star_empty`).

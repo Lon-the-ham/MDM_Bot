@@ -221,7 +221,7 @@ class Music_NowPlaying(commands.Cog):
     async def _rymimport(self, ctx, *, args: str = ""):
         """Import your RateYourMusic ratings
 
-        Attach the `.csv` or `.txt` file of your RateYourMusic export: `<prefix>np`/`<prefix>npx` then shows your rating of the album as stars.
+        Attach the `.csv` or `.txt` file of your RateYourMusic export: `<prefix>npx` then shows your rating of the album as stars.
         A new import replaces the old one, `<prefix>rymimport remove` removes your ratings.
         """
         await fnc_ra.import_ratings(ctx, args)
