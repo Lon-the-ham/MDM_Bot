@@ -1795,7 +1795,7 @@ Serverwide top tracks
 
 ### ▶️ stats
 
-aliases: `stat`
+aliases: `stat`, `scrobbles`
 
 Shows your scrobble stats
 

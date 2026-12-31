@@ -430,7 +430,7 @@ class Music_Scrobbling(commands.Cog):
 
 
 
-    @commands.command(name='stats', aliases = ["stat"])
+    @commands.command(name='stats', aliases = ["stat", "scrobbles"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
     async def _stats(self, ctx, *, args: str = ""):
         """Shows your scrobble stats
