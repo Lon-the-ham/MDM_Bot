@@ -1171,7 +1171,7 @@ aliases: `importrym`, `rymratings`, `rymupload`
 
 Import your RateYourMusic ratings
 
-Attach the `.csv` file of your RateYourMusic export to the command. The now playing commands like [`-np`](#%EF%B8%8F-nowplaying) then show your rating of the album as stars: 10 is ★★★★★, 7 is ★★★⯪☆.
+Attach the `.csv` file of your RateYourMusic export (also works if it ends with `.txt`) to the command. The now playing commands like [`-np`](#%EF%B8%8F-nowplaying) then show your rating of the album as stars: 10 is ★★★★★, 7 is ★★★⯪☆.
 
 - Only the artist and album names and the ratings are used. Albums without rating (only in your collection) and reviews are left out.
 - The albums are recognised by name. If several albums can't be told apart by name and have different ratings, none is shown.

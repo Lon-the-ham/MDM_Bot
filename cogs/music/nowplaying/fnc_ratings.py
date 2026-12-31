@@ -71,8 +71,8 @@ class RatingFunctions():
             await utl_d.safe_reply(ctx, "Removed your RateYourMusic ratings." if removed else "You have no imported RateYourMusic ratings.")
             return
         attachment = ctx.message.attachments[0] if ctx.message.attachments else None
-        if attachment is None or not attachment.filename.lower().endswith(".csv"):
-            await utl_d.safe_reply(ctx, f"Please attach the `.csv` file of your RateYourMusic export to the command. `{ctx.bot.prfx}rymimport remove` removes your imported ratings.")
+        if attachment is None or not attachment.filename.lower().endswith((".csv", ".txt")): # (some get the export as .csv.txt)
+            await utl_d.safe_reply(ctx, f"Please attach the `.csv` or `.txt` file of your RateYourMusic export to the command. `{ctx.bot.prfx}rymimport remove` removes your imported ratings.")
             return
         if attachment.size > EXPORT_MAX_BYTES:
             await utl_d.safe_reply(ctx, f"Error: The file is too large (at most {EXPORT_MAX_BYTES // 1_000_000} MB).")
