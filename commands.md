@@ -1368,7 +1368,7 @@ aliases: `newalbumalias`
 
 `-addalbumalias <artist>; <alias album>; <official album>`, e.g. `-addalbumalias Batushka; Литоургиiа; Litourgiya`. Album names with semicolons can't be used.
 
-Scrobbles of the alias are counted as scrobbles of the official album from then on (also the already saved ones), in all statistics and charts. Tracks aren't changed. The album is shown with the name that was scrobbled most often. [`-showalias`](#%EF%B8%8F-showalias) shows the album aliases of an artist.
+Scrobbles of the alias are counted as scrobbles of the official album from then on (also the already saved ones), in all statistics and charts. Tracks aren't changed. The album is shown with the name that was scrobbled most often. If both names have a custom image or an NSFW mark, only the newer one is kept. [`-showalias`](#%EF%B8%8F-showalias) shows the album aliases of an artist.
 
 ### ▶️ addalias
 
@@ -1378,7 +1378,9 @@ aliases: `newalias`
 
 `-addalias <alias name>, <official name>` (leave out any commas in the artist names). Several pairs are separated by semicolons.
 
-Scrobbles of the alias are counted as scrobbles of the official name from then on (also the already saved ones). Album aliases of the alias move to the official name. If two of them contradict each other, the one of the official name counts.
+Scrobbles of the alias are counted as scrobbles of the official name from then on (also the already saved ones). Album aliases of the alias move to the official name. If two of them contradict each other, the one of the official name counts. If both names have a custom image or an NSFW mark, only the newer one is kept.
+
+If the alias already exists, it is applied to the saved scrobbles again (e.g. if that failed before).
 
 ### ▶️ aliasexport
 
@@ -1394,7 +1396,7 @@ aliases: `importalias`
 
 🔒 Import artist name alias/redirect list
 
-Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the left column is the alias, the right column the artist name it is redirected to.
+Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the left column is the alias, the right column the artist name it is redirected to. With more than 10 pairs the answer only names the first few that couldn't be added.
 
 ### ▶️ aliasqueue
 
@@ -1691,7 +1693,9 @@ aliases: `delalbumalias`
 
 🔒 Remove album name alias/redirect
 
-`-removealbumalias <artist>; <album>` with the alias or the official album name. All redirects from and to this name are removed.
+`-removealbumalias <artist>; <album>` with the alias or the official album name. All redirects from and to this name are removed. Custom images and NSFW marks that were dropped have to be set again, other saved info of these albums is looked up again (RateYourMusic data stays).
+
+If the command failed halfway (e.g. because the bot was stopped), add the alias again and then remove it.
 
 ### ▶️ removealias
 
@@ -1700,6 +1704,10 @@ aliases: `delalias`
 🔒 Remove artist name alias/redirect
 
 `-removealias <name>` with the alias or redirect target name, several separated by semicolons. All redirects from and to these names are removed. Album aliases stay with the official name, the answer lists them.
+
+Not everything is as before the alias: custom images and NSFW marks that were dropped have to be set again, the saved info of the artists and the albums both have (e.g. tags) is looked up again when it's needed or by `music info auto fetch` (RateYourMusic data of albums stays), and a crown can be free until the next [`-wk`](#%EF%B8%8F-wk).
+
+If the command failed halfway (e.g. because the bot was stopped), add the alias again and then remove it.
 
 ### ▶️ removeimage
 
@@ -2065,7 +2073,7 @@ Album cover chart of your recent music
 | layout | `grid` (default), `list`, `ranked` or `notes`, see below |
 | user mention | the chart of that user (or their ID) |
 | `server` | a chart of this server |
-| `local` | use this bot's scrobble database instead of last.fm |
+| `local` | use this bot's scrobble database instead of last.fm (aliases are joined in both, with last.fm only among the entries loaded for the chart) |
 | `font: 150` | caption size in percent |
 | `num` (or `numbered`) | show the play counts in the top right corner of each cover (`ranked`: below the name) |
 | `skip` | leave out albums without a cover (the next ones fill their places) |
@@ -3268,7 +3276,7 @@ aliases: `hostcom`, `hostcommand`, `hostset`
 | `known image hosts` | `on` or `off`: whether mods can set images only from the sites users can request images from, see [`-requestimage`](#%EF%B8%8F-requestimage). Links to other sites show their owners the IP address of the bot. Applies to [`-setimage`](#%EF%B8%8F-setimage) and [`-imageimport`](#%EF%B8%8F-imageimport), images that are already set stay (default: off) |
 | `metallum scraping` | `on` or `off`, see [`-ma`](#%EF%B8%8F-metal) |
 | `metallum data` | `on` or `off`: the saved Metal Archives genre tags in the genre features and now playing, and the band photos as artist images, no requests (default: on) |
-| `metallum import` | the path of a Metal Archives CSV dump on the bot's machine (its zip file or the folder with `metal_bands.csv` and `all_bands_discography.csv`): imports the bands and releases, then matches the scrobbled artists (by their MusicBrainz link, else by name if they already have a metal tag; several bands of that name: by country) |
+| `metallum import` | the path of a Metal Archives CSV dump on the bot's machine (its zip file or the folder with `metal_bands.csv` and `all_bands_discography.csv`): imports the bands and releases, then matches the scrobbled artists (by their MusicBrainz link, else by name if they already have a metal tag; several bands of that name: by country; else by their artist aliases) |
 | `metallum match` | only matches the scrobbled artists again (also done daily) |
 | `scrobbling` | `on` or `off` |
 | `scrobble auto update` | `on` or `off`: hourly update of the scrobbles of all users, needs `scrobbling` on |

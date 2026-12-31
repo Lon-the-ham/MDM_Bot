@@ -188,6 +188,18 @@ class MusicMaintenanceFunctions():
             entry[1] += plays
             if album_key and album:
                 albums.append((artist_key, album_key, album, plays))
+        # with aliases: the official name, not the spelling of an alias (few, as it only matters if that comes first)
+        def official(name: str, own_key, column: str, condition: str, *keys) -> str:
+            if own_key(name) == keys[-1]:
+                return name
+            names = [other for (other,) in conFm.execute(f"SELECT DISTINCT {column} FROM scrobbles WHERE {condition}", keys) if other and own_key(other) == keys[-1]]
+            return min(names, default=name)
+        for (key,) in conFm.execute("SELECT DISTINCT artist_key FROM namealias_artists").fetchall():
+            if key in artists:
+                artists[key][0] = official(artists[key][0], lambda name: utl_m.compact_name(name, "artist"), "artist_full", "artist_key = ?", key)
+        aliased = set(conFm.execute("SELECT artist_key, album_key FROM namealias_releases").fetchall())
+        albums  = [(artist_key, album_key, official(album, utl_m.album_key, "album_full", "artist_key = ? AND album_key = ?", artist_key, album_key) if (artist_key, album_key) in aliased else album, plays)
+                   for artist_key, album_key, album, plays in albums]
         # albums with the spelling chosen for their artist, entries without names (missing in the scrobbles) are left out
         albums = [((artist_key, album_key), (artists[artist_key][0], album), plays) for artist_key, album_key, album, plays in albums if artists[artist_key][0]]
 

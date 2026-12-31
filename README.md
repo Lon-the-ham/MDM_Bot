@@ -139,7 +139,7 @@ Version 4 uses a new database structure. To keep your data (settings, roles, rem
 2. Copy all `.db` files of your v3 `databases` folder into `other/old_v3_databases/` (they are only read, never changed).
 3. Change directory into the `other` folder and run `python3 transfer_v3_to_v4.py` (or run `other/start_transfer.sh` from the bot's folder).
 
-The script first saves a zip of your current v4 databases (if there are any) in `other/backup/`, then removes them and writes the new ones from your v3 data. Depending on the amount of scrobbles this can take a while. Afterwards start the bot as usual.
+The script first saves a zip of your current v4 databases (if there are any) in `other/backup/`, then removes them and writes the new ones from your v3 data. Depending on the amount of scrobbles this can take a while. Afterwards start the bot as usual and use `-reloaddbs` once, so that the name aliases count for all scrobbles.
 
 ---
 

@@ -69,9 +69,11 @@ class CrownUtils():
 
 
 
-    def clean_up_crowns() -> int:
-        """recalculates the artist keys of all crowns (e.g. after alias changes) and keeps only the highest crown per artist, returns number of changed rows"""
+    def clean_up_crowns(artist_keys: list[str] = ()) -> int:
+        """recalculates the artist keys of all crowns (e.g. after alias changes) and keeps only the highest crown per artist, returns number of changed rows
+        artist_keys: artists whose plays changed, their crowns get the current plays of the holder (with too few it's free until the next -wk)"""
         aliases = utl_sc.artist_alias_dict()
+        names   = {name.lower(): name for name in utl_sc.all_lfm_names()} if artist_keys else {} # (crowns can have other capitals)
         changed = 0
         for server_id in CrownUtils.server_ids_with_crowns():
             try:
@@ -81,9 +83,14 @@ class CrownUtils():
                 for artist_full, artist_key, holder, discord_name, playcount in crowns:
                     key = utl_m.compact_name(artist_full, "artist") if artist_full else artist_key
                     key = aliases.get(key, key)
-                    rekeyed += key != artist_key
-                    if key not in best or playcount > best[key][4]:
-                        best[key] = (artist_full, key, holder, discord_name, playcount)
+                    plays = playcount
+                    if artist_key in artist_keys or key in artist_keys:
+                        plays = utl_m.plays(names.get(holder.lower(), holder), key)
+                        if plays < CROWN_MIN_PLAYS:
+                            continue
+                    rekeyed += (key, plays) != (artist_key, playcount)
+                    if key not in best or plays > best[key][4]:
+                        best[key] = (artist_full, key, holder, discord_name, plays)
                 if rekeyed == 0 and len(best) == len(crowns):
                     continue
                 conC = sqlite3.connect(f'databases/{server_id}/community.db')

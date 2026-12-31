@@ -29,6 +29,7 @@ LOADINGBAR_LEN       = 16
 RESYNC_WINDOW        = DAY # updates fetch this much before the newest saved scrobble again, for scrobbles that reach last.fm late
 REKEY_BATCH          = 100000 # scrobbles per batch when rekeying everyone
 REKEY_CACHE          = 200000 # distinct names whose keys are kept while rekeying
+REKEY_ROWS           = 500 # scrobbles per query when rekeying one user or some artists
 ARTIST_TABLES        = ["info_artists", "info_releases", "info_tracks", "custom_images", "nsfw_releases", "image_requests"] # artist based tables with artist_full besides the scrobbles
 NOT_GIVEN            = object() # no timeframe given (None is all time)
 # sorting rules of the server top lists: l(isteners), p(lays), c(ombined score)
@@ -428,7 +429,8 @@ class ScrobbleUtils():
         album_aliases = utl_m.album_alias_dict(aliases)
         conFm = utl_m.fm_connection()
         curFm = conFm.cursor()
-        query, conditions, params = "SELECT rowid, artist_key, album_key, track_key, album_extra, track_extra, artist_full, album_full, track_full FROM scrobbles", [], []
+        query              = "SELECT rowid, artist_key, album_key, track_key, album_extra, track_extra, artist_full, album_full, track_full FROM scrobbles"
+        conditions, params = [], []
         if lfm_name is not None:
             conditions.append("lfm_name = ?")
             params.append(lfm_name)
@@ -436,10 +438,13 @@ class ScrobbleUtils():
             conditions.append(f"artist_key IN ({','.join('?' for _ in artist_keys)})")
             params += list(artist_keys)
 
-        # one user or some artists: all at once, everyone: in rowid batches (all scrobbles at once would need several GB of memory)
+        # in batches (all scrobbles at once would need several GB of memory); one user or some artists: only the rowids at once, as the changes move the index entries
         def batches():
             if conditions:
-                yield curFm.execute(query + " WHERE " + " AND ".join(conditions), params).fetchall()
+                rowids = sorted(rowid for (rowid,) in curFm.execute("SELECT rowid FROM scrobbles WHERE " + " AND ".join(conditions), params))
+                for i in range(0, len(rowids), REKEY_ROWS):
+                    chunk = rowids[i:i+REKEY_ROWS]
+                    yield curFm.execute(f"{query} WHERE rowid IN ({','.join('?' for _ in chunk)})", chunk).fetchall()
                 return
             last = -1
             while True:
@@ -533,12 +538,37 @@ class ScrobbleUtils():
 
 
 
-    def rekey_artists(artist_keys: list[str]) -> int:
-        """applies changed artist or album aliases of these artists to the scrobbles and the other artist based data, returns the number of changed scrobbles"""
+    def rekey_artists(artist_keys: list[str]) -> tuple[int, int]:
+        """applies changed artist or album aliases of these artists to the scrobbles and the other artist based data
+        returns (changed scrobbles, custom images and NSFW marks dropped because both names had one)"""
+        marks  = lambda: utl_m.fm_connection().execute("SELECT (SELECT COUNT(*) FROM custom_images) + (SELECT COUNT(*) FROM nsfw_releases)").fetchone()[0]
+        before = marks()
         ScrobbleUtils.move_album_aliases()
         _, changed = ScrobbleUtils.rekey_scrobbles(None, artist_keys)
         ScrobbleUtils.rekey_artist_tables(artist_keys)
-        return changed
+        return changed, before - marks()
+
+
+
+    def forget_merged_info(artist_keys: list[str], album_keys: list[str] = None) -> None:
+        """deletes the info of artists that aren't aliases of each other any more, and of the albums both have (album_keys: of these albums of the artist only)
+        after an alias is removed (and the keys are adjusted): it was merged and could belong to the other one, so it's looked up again
+        only the RYM data of albums stays: rym.db doesn't have everything the v3 transfer brought (the next matching corrects what belongs to another release)"""
+        con     = utl_m.fm_connection()
+        artists = f"artist_key IN ({','.join('?' for _ in artist_keys)})"
+        albums  = album_keys
+        if albums is None: # (before the first change: it takes a while and would block other writes)
+            albums = [key for (key,) in con.execute(f"SELECT album_key FROM scrobbles WHERE {artists} AND album_key != '' GROUP BY album_key HAVING COUNT(DISTINCT artist_key) > 1", artist_keys)]
+        columns = [row[1] for row in con.execute("PRAGMA table_info(info_releases)")]
+        has_rym = ' OR '.join(f"COALESCE({column}, '') != ''" for column in columns if column.startswith("rym_") and not column.endswith("_updated"))
+        emptied = ', '.join(f"{column} = NULL" for column in columns if not column.startswith("rym_") and column not in ["artist_key", "ambiguity_id", "album_key", "album_extra", "artist_full", "album_full"])
+        params  = [(*artist_keys, key) for key in albums]
+        with con:
+            if album_keys is None:
+                con.execute(f"DELETE FROM info_artists WHERE {artists}", artist_keys)
+            con.executemany(f"DELETE FROM info_releases WHERE {artists} AND album_key = ? AND NOT ({has_rym})", params)
+            con.executemany(f"UPDATE info_releases SET {emptied} WHERE {artists} AND album_key = ?", params)
+        utl_m.artist_tags_changed()
 
 
 
@@ -595,11 +625,11 @@ class ScrobbleUtils():
     def merge_rows(cur, table: str, key_columns: list[str]) -> int:
         """merges rows with the same keys into one, returns number of removed rows
         column with its own update time (lfm_tags, lfm_tags_updated): both from the row where a value was found most recently
-        other columns: the value of the most recently updated row that has one, artist_full: the artist's own spelling (not an alias)
-        RYM columns of rows matched to different RYM entries: all from the same row"""
+        other columns: the value of the most recently updated row that has one, artist_full and album_full: the official name (not an alias)
+        RYM or Metal Archives columns of rows matched to different entries there: all from the same row"""
         columns = [row[1] for row in cur.execute(f"PRAGMA table_info({table})").fetchall()]
         times   = [column for column in columns if column.endswith("_updated")]
-        rym_id  = next((column for column in ["rym_album_id", "rym_id"] if column in columns), None)
+        matches = [(column, prefix) for column, prefix in [("rym_album_id", "rym_"), ("rym_id", "rym_"), ("ma_id", "ma_")] if column in columns]
         paired  = {column: column + "_updated" for column in columns if column + "_updated" in times}
         when    = lambda row, column: utl_s.force_integer(row[column]) if row[column] is not None else -1
         empty   = lambda column: 0 if column == "ambiguity_id" else "" # (missing keys count as the same, as in GROUP BY; a missing ambiguity id as 0, the default)
@@ -611,7 +641,9 @@ class ScrobbleUtils():
         removed = 0
         for rows in groups.values():
             rows.sort(key=lambda row: max([utl_s.force_integer(row[column]) for column in times] or [0]), reverse=True)
-            own_name = sorted(rows, key=lambda row: utl_m.compact_name(str(row["artist_full"] or ""), "artist") != row["artist_key"]) # (stable: else the newest)
+            official = {"artist_full": sorted(rows, key=lambda row: utl_m.compact_name(str(row["artist_full"] or ""), "artist") != row["artist_key"])} # (stable: else the newest)
+            if "album_full" in columns:
+                official["album_full"] = sorted(rows, key=lambda row: utl_m.album_key(str(row["album_full"] or "")) != row["album_key"])
             merged = {}
             for column in columns:
                 if column in paired.values():
@@ -628,11 +660,11 @@ class ScrobbleUtils():
                 elif column in times:
                     merged[column] = max((utl_s.force_integer(row[column]) for row in rows if row[column] is not None), default=None)
                 else:
-                    ordered        = own_name if column == "artist_full" else rows
-                    merged[column] = next((row[column] for row in ordered if row[column] not in (None, "")), rows[0][column])
-            matched = [row for row in rows if rym_id and row[rym_id]]
-            if len({row[rym_id] for row in matched}) > 1:
-                merged.update({column: matched[0][column] for column in columns if column.startswith("rym_")})
+                    merged[column] = next((row[column] for row in official.get(column, rows) if row[column] not in (None, "")), rows[0][column])
+            for match_id, prefix in matches:
+                matched = [row for row in rows if row[match_id]]
+                if len({row[match_id] for row in matched}) > 1:
+                    merged.update({column: matched[0][column] for column in columns if column.startswith(prefix)})
             cur.execute(f"UPDATE {table} SET {', '.join(f'{column} = ?' for column in columns)} WHERE rowid = ?", [merged[column] for column in columns] + [rows[0]["rowid"]])
             cur.executemany(f"DELETE FROM {table} WHERE rowid = ?", [(row["rowid"],) for row in rows[1:]])
             removed += len(rows) - 1

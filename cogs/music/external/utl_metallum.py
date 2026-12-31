@@ -19,7 +19,7 @@ from cogs.utils.utl_trans      import TransformationUtils as utl_t
 # (info_artists.ma_tags, the tag source 'metallum') and the release types of their albums (info_releases.ma_release_type, ma_year) copied into fm.db,
 # so the commands don't read metallum.db themselves (except for -ma and the band photos)
 # matching: the MA link of the artist's MusicBrainz page, else the name if the artist already has a metal tag of another source
-# (one MA band of that name, or exactly one of them from the artist's country), else none; manual matches stay
+# (one MA band of that name, or exactly one of them from the artist's country), else the same with the names of its artist aliases, else none; manual matches stay
 
 MA_DB          = 'databases/music/metallum.db'
 MA_TABLES      = [
@@ -293,26 +293,30 @@ class MetallumUtils():
         if not os.path.isfile(MA_DB):
             return counts
 
-        # MA bands: name key -> [(ma_id, country code)], ma_id -> genre
-        conMa  = MetallumUtils.connection()
+        # MA bands: name key -> [(ma_id, country code)], the same for the official names of artist aliases, ma_id -> genre
+        conMa   = MetallumUtils.connection()
+        conFm   = utl_m.fm_connection()
+        curFm   = conFm.cursor()
+        aliases = dict(curFm.execute("SELECT artist_alias, artist_key FROM namealias_artists").fetchall())
         codes  = {} # (country name -> code, each looked up once)
         def code(name: str) -> str:
             if name not in codes:
                 codes[name] = MetallumUtils.country_code(name)
             return codes[name]
-        by_name, genres = {}, {}
+        by_name, by_alias, genres = {}, {}, {}
         for ma_id, key, country, genre in conMa.execute("SELECT ma_id, name_key, country, genre FROM ma_bands"):
             if key:
                 by_name.setdefault(str(key), []).append((int(ma_id), code(country)))
+                if key in aliases:
+                    by_alias.setdefault(str(aliases[key]), []).append((int(ma_id), code(country)))
             genres[int(ma_id)] = genre or ""
         conMa.close()
         if not genres:
+            conFm.close()
             return counts
 
         # saved MusicBrainz pages: mbid -> (linked MA band, country)
-        conFm  = utl_m.fm_connection()
-        curFm  = conFm.cursor()
-        pages  = {}
+        pages = {}
         for mbid, page in curFm.execute("SELECT mbid, page FROM info_bands WHERE page IS NOT NULL AND page != ''"):
             try:
                 found = json.loads(page)
@@ -320,7 +324,7 @@ class MetallumUtils():
                 continue
             pages[str(mbid)] = (MetallumUtils.ma_id_of_relations(found.get("relations")), str(found.get("country") or ""))
 
-        # each artist: kept match, else link, else name
+        # each artist: kept match, else link, else name, else its aliases
         now, updates, matched = utl_s.utcnow(), [], {}
         rows = curFm.execute("SELECT rowid, artist_key, rym_tags, mb_tags, spotify_tags, lfm_tags, mb_area, mbid, ma_id, ma_match, ma_tags FROM info_artists WHERE artist_key != ''").fetchall()
         for rowid, artist_key, rym, mb, spotify, lfm, area, mbid, old_id, old_how, old_tags in rows:
@@ -329,8 +333,9 @@ class MetallumUtils():
                 found = (int(old_id), old_how)
             elif page_id is not None:
                 found = (page_id, "mb")
-            elif MetallumUtils.has_metal_tag(rym, mb, spotify, lfm) and str(artist_key) in by_name:
-                found = MetallumUtils.choose_band(by_name[str(artist_key)], [code(area or ""), code(page_country)])
+            elif MetallumUtils.has_metal_tag(rym, mb, spotify, lfm):
+                countries = [code(area or ""), code(page_country)]
+                found     = next(filter(None, (MetallumUtils.choose_band(bands.get(str(artist_key), []), countries) for bands in [by_name, by_alias])), None)
             else:
                 found = None
             ma_id, how = found if found else (None, None)

@@ -3,6 +3,7 @@ import asyncio
 from cogs.admin.utl_backup         import BackupUtils       as utl_bu
 from cogs.music.core.utl_scrobbles import ScrobbleUtils     as utl_sc
 from cogs.music.core.utl_music     import MusicUtils        as utl_m
+from cogs.music.stats.utl_crowns   import CrownUtils        as utl_cr
 from cogs.utils.prc_bootload       import BootLoadFunctions as blf
 from cogs.utils.utl_discord        import DiscordUtils      as utl_d
 
@@ -15,6 +16,7 @@ class CloudFunctions():
         loaded, report = await asyncio.to_thread(utl_bu.cloud_download, force)
         if loaded:
             blf.create_necessary_databases(bot) # tables missing in an upload of an older version
+            await asyncio.to_thread(utl_cr.clean_up_crowns) # (they aren't in fm.db, its artist aliases can be others)
             utl_m.artist_tags_changed() # (another fm.db: the genre tag index is rebuilt within a minute)
         return report
 

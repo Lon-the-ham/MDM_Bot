@@ -11,6 +11,7 @@ from cogs.music.charts.utl_charts              import ChartUtils        as utl_c
 from cogs.music.charts.utl_charts              import FILLER_WORDS, MAX_SIZE, USER_ERROR
 from cogs.music.core.utl_music                 import MusicUtils        as utl_m
 from cogs.music.core.utl_scrobbles             import MIN_VALID_TIME
+from cogs.music.core.utl_scrobbles             import ScrobbleUtils     as utl_sc
 from cogs.music.maintenance.utl_image_requests import ImageRequestUtils as utl_ir
 from cogs.utils.utl_discord                    import DiscordUtils      as utl_d
 from cogs.utils.utl_simple                     import SimpleUtils       as utl_s
@@ -301,9 +302,31 @@ class ChartFunctions():
                 if item[:2] not in seen:
                     seen.add(item[:2])
                     result.append(item)
-            if len(result) >= wanted or len(entries) < 50:
+            joined = await asyncio.to_thread(ChartFunctions.join_aliases, result)
+            if len(joined) >= wanted or len(entries) < 50:
                 break
-        return result[:wanted]
+        return joined[:wanted]
+
+
+
+    def join_aliases(entries: list[tuple]) -> list[tuple]:
+        """last.fm knows no aliases: entries (artist, album or '', plays, image) of aliases joined under the name with more plays, sorted by plays
+        (other spellings and editions stay apart as on last.fm)"""
+        aliases       = utl_sc.artist_alias_dict()
+        album_aliases = utl_m.album_alias_dict(aliases)
+        joined, found = [], {} # (found: official keys and edition -> [(index in joined, own keys of the names in this entry)])
+        for artist, album, plays, image in entries:
+            own_artist, own_album = own = (utl_m.compact_name(artist, "artist"), utl_m.album_key(album))
+            artist_key = aliases.get(own_artist, own_artist)
+            same       = found.setdefault((artist_key, album_aliases.get((artist_key, own_album), own_album), utl_m.album_extra(album)), [])
+            i, names   = next(((i, names) for i, names in same if own not in names), (None, None))
+            if i is None:
+                same.append((len(joined), {own}))
+                joined.append((artist, album, plays, image))
+            else:
+                names.add(own)
+                joined[i] = (*joined[i][:2], joined[i][2] + plays, joined[i][3] or image)
+        return sorted(joined, key=lambda entry: -entry[2])
 
 
 

@@ -10,6 +10,7 @@ from cogs.music.charts.utl_charts              import ChartUtils          as utl
 from cogs.music.core.utl_current_track         import CurrentTrackUtils   as utl_ct
 from cogs.music.core.utl_music                 import MusicUtils          as utl_m
 from cogs.music.core.utl_scrobbles             import ScrobbleUtils       as utl_sc
+from cogs.music.core.utl_suggest               import SuggestionKeys
 from cogs.music.maintenance.utl_alias_queue    import AliasQueueUtils     as utl_aq
 from cogs.music.maintenance.utl_image_requests import ImageRequestUtils   as utl_ir
 from cogs.music.maintenance.utl_image_requests import OPEN_LIMIT
@@ -323,7 +324,7 @@ class ScrobbleAdminFunctions():
 
 
     def check_and_add_alias(alias_name: str, artist_name: str, author: str) -> tuple[bool, str]:
-        """(added, message) for an alias rule alias -> artist"""
+        """(whether to apply it, message) for an alias rule alias -> artist (an existing one is applied again: that could have failed)"""
         alias, artist = ScrobbleAdminFunctions.alias_key(alias_name), ScrobbleAdminFunctions.alias_key(artist_name)
         rule = f"```{alias} ➡️ {artist}```"
         if alias == "" or artist == "":
@@ -335,7 +336,7 @@ class ScrobbleAdminFunctions():
         curFm = conFm.cursor()
         existing = curFm.execute("SELECT artist_key FROM namealias_artists WHERE artist_alias = ?", (alias,)).fetchone()
         if existing is not None and existing[0] == artist:
-            return False, f"🟡 Note: The conversion rule {rule}already exists in the database. No action taken."
+            return True, f"🟡 Note: The conversion rule {rule}already exists in the database. It is only applied again."
         if existing is not None:
             return False, f"🔴 Error: The conversion rule ```{alias} ➡️ {existing[0]}```already exists in the database. You cannot redirect one alias to multiple names."
         target_is_alias = curFm.execute("SELECT artist_key FROM namealias_artists WHERE artist_alias = ?", (artist,)).fetchone()
@@ -351,12 +352,15 @@ class ScrobbleAdminFunctions():
 
 
 
-    def apply_alias_changes(artist_keys: list[str]) -> tuple[int, int]:
-        """rekeys the affected scrobbles and the other artist based data (info, custom images, NSFW marks) and cleans up the crowns
-        returns (changed scrobbles, changed crowns)"""
-        if not artist_keys:
-            return 0, 0
-        return utl_sc.rekey_artists(list(dict.fromkeys(artist_keys))), utl_cr.clean_up_crowns()
+    def apply_alias_changes(artist_keys: list[str], album_keys: list[str] = None) -> str:
+        """applies changed aliases of these artists (or of these albums of an artist) to the scrobbles, the other artist based data
+        (info, custom images, NSFW marks), the crowns and the spelling suggestions, returns the answer"""
+        artist_keys        = list(dict.fromkeys(artist_keys))
+        scrobbles, dropped = utl_sc.rekey_artists(artist_keys)
+        crowns             = utl_cr.clean_up_crowns(artist_keys) if album_keys is None else 0
+        SuggestionKeys.add_keys(*(("artist_key", artist_keys) if album_keys is None else ("album_key", album_keys)))
+        return (f"Adjusted {scrobbles} scrobbles" + (f" and {crowns} crown entries" if crowns else "") + "."
+                + (f"\nBoth names had custom images or NSFW marks: the newer ones were kept, {dropped} dropped." if dropped else ""))
 
 
 
@@ -385,11 +389,16 @@ class ScrobbleAdminFunctions():
                 for message in messages:
                     await ctx.send(message[:2000])
             else:
-                added = sum(1 for m in messages if m.startswith("🟢"))
-                await ctx.send(f"Added {added} of {len(messages)} alias rules ({len(messages) - added} skipped because of conflicts, duplicates or invalid names).")
+                added  = sum(1 for m in messages if m.startswith("🟢"))
+                failed = [ScrobbleAdminFunctions.code(utl_s.shorten(', '.join(pair), 100)) for pair, message in zip(pairs, messages) if message.startswith("🔴")]
+                notes  = [f"{number} {what}" for number, what in [(len(failed), "skipped because of conflicts or invalid names"), (len(messages) - added - len(failed), "already existed or change nothing")] if number]
+                text   = f"Added {added} of {len(messages)} alias rules" + (f" ({', '.join(notes)})" if notes else "") + "."
+                if failed:
+                    more  = len(failed) - IMPORT_EXAMPLES
+                    text += f"\nConflicts or invalid names: {', '.join(failed[:IMPORT_EXAMPLES])}" + (f" and {more} more" if more > 0 else "")
+                await ctx.send(text)
             if changed_keys:
-                scrobbles, crowns = await asyncio.to_thread(ScrobbleAdminFunctions.apply_alias_changes, changed_keys)
-                await ctx.send(f"Adjusted {scrobbles} scrobbles" + (f" and {crowns} crown entries" if crowns else "") + ".")
+                await ctx.send(await asyncio.to_thread(ScrobbleAdminFunctions.apply_alias_changes, changed_keys))
         await ScrobbleAdminFunctions.run_blocking_alias_action(ctx, action)
 
 
@@ -437,8 +446,9 @@ class ScrobbleAdminFunctions():
             if not removed:
                 await ctx.send("No matching alias or name found. Nothing to remove.")
                 return
-            scrobbles, crowns = await asyncio.to_thread(ScrobbleAdminFunctions.apply_alias_changes, keys)
-            text = f"Removed alias rules:```{chr(10).join(removed)[:1200]}```Adjusted {scrobbles} scrobbles" + (f" and {crowns} crown entries" if crowns else "") + "."
+            answer = await asyncio.to_thread(ScrobbleAdminFunctions.apply_alias_changes, keys)
+            await asyncio.to_thread(utl_sc.forget_merged_info, list(dict.fromkeys(keys)))
+            text = f"Removed alias rules:```{chr(10).join(removed)[:1200]}```{answer}"
             albums = await asyncio.to_thread(ScrobbleAdminFunctions.album_alias_lines, keys)
             if albums: # (it isn't saved which name they were added for)
                 text += "\nThese album aliases stay with the official artist:\n" + '\n'.join(albums)
@@ -476,7 +486,7 @@ class ScrobbleAdminFunctions():
 
 
     def save_album_alias(artist: str, alias_name: str, album_name: str, author: str) -> tuple[bool, str]:
-        """(added, message) for an album alias rule of an artist"""
+        """(whether to apply it, message) for an album alias rule of an artist (an existing one is applied again: that could have failed)"""
         artist_key, alias, album = utl_m.artist_key(artist), utl_m.album_key(alias_name), utl_m.album_key(album_name)
         if not artist_key or not alias or not album:
             return False, "🔴 Error: Cannot use names without alphanumerals."
@@ -484,6 +494,8 @@ class ScrobbleAdminFunctions():
             return False, f"🟡 Note: Both names are already the same album for the bot (`{alias}`). No action taken."
         conFm = utl_m.fm_connection()
         rules = dict(conFm.execute("SELECT album_alias, album_key FROM namealias_releases WHERE artist_key = ?", (artist_key,)).fetchall())
+        if rules.get(alias) == album:
+            return True, f"🟡 Note: The conversion rule ```{alias} ➡️ {album}```already exists for `{artist_key}`. It is only applied again."
         if alias in rules:
             return False, f"🔴 Error: The conversion rule ```{alias} ➡️ {rules[alias]}```already exists for `{artist_key}`. Remove it first to change it."
         if album in rules:
@@ -512,21 +524,21 @@ class ScrobbleAdminFunctions():
             added, message = await asyncio.to_thread(ScrobbleAdminFunctions.save_album_alias, artist, alias, album, ctx.author.name)
             await ctx.send(message[:2000])
             if added:
-                scrobbles = await asyncio.to_thread(utl_sc.rekey_artists, [utl_m.artist_key(artist)])
+                answer = await asyncio.to_thread(ScrobbleAdminFunctions.apply_alias_changes, [utl_m.artist_key(artist)], [utl_m.album_key(alias), utl_m.album_key(album)])
                 note = f"\nNote: no one had scrobbled {ScrobbleAdminFunctions.code(album)} before, check the spelling. `{ctx.bot.prfx}removealbumalias` removes the alias again." if unknown else ""
-                await ctx.send(f"Adjusted {scrobbles} scrobbles." + note)
+                await ctx.send(answer + note)
         await ScrobbleAdminFunctions.run_blocking_alias_action(ctx, action)
 
 
 
-    def delete_album_alias(artist: str, album: str) -> list[str]:
-        """removes the redirects from and to the album name, returns the removed rules as text"""
-        artist_key, key = utl_m.artist_key(artist), utl_m.album_key(album)
+    def delete_album_alias(artist_key: str, album: str) -> list[tuple]:
+        """removes the redirects from and to the album name, returns the removed rules (alias, official key)"""
+        key             = utl_m.album_key(album)
         condition       = "artist_key = ? AND (album_alias = ? OR album_key = ?)"
         with utl_m.fm_connection() as con:
             rules = con.execute(f"SELECT album_alias, album_key FROM namealias_releases WHERE {condition}", (artist_key, key, key)).fetchall()
             con.execute(f"DELETE FROM namealias_releases WHERE {condition}", (artist_key, key, key))
-        return [f"{alias} ➡️ {target}" for alias, target in rules]
+        return rules
 
 
 
@@ -538,12 +550,16 @@ class ScrobbleAdminFunctions():
             return
 
         async def action():
-            removed = await asyncio.to_thread(ScrobbleAdminFunctions.delete_album_alias, *names)
+            artist_key = utl_m.artist_key(names[0])
+            removed    = await asyncio.to_thread(ScrobbleAdminFunctions.delete_album_alias, artist_key, names[1])
             if not removed:
                 await ctx.send("No matching album alias found. Nothing to remove.")
                 return
-            scrobbles = await asyncio.to_thread(utl_sc.rekey_artists, [utl_m.artist_key(names[0])])
-            await utl_d.safe_reply(ctx, f"Removed album alias rules:```{chr(10).join(removed)[:1800]}```Adjusted {scrobbles} scrobbles.")
+            album_keys = list(dict.fromkeys(key for rule in removed for key in rule))
+            answer     = await asyncio.to_thread(ScrobbleAdminFunctions.apply_alias_changes, [artist_key], album_keys)
+            await asyncio.to_thread(utl_sc.forget_merged_info, [artist_key], album_keys)
+            rules      = '\n'.join(f"{alias} ➡️ {album}" for alias, album in removed)
+            await utl_d.safe_reply(ctx, f"Removed album alias rules:```{rules[:1700]}```{answer}")
         await ScrobbleAdminFunctions.run_blocking_alias_action(ctx, action)
 
 

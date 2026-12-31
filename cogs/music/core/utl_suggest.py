@@ -129,6 +129,16 @@ class SuggestionKeys():
 
 
     @staticmethod
+    def add_keys(column: str, keys: list[str]) -> None:
+        """adds keys that got scrobbles without new rows (after alias changes), ones without scrobbles don't matter"""
+        entry = SuggestionKeys.columns[column]
+        with entry.lock:
+            entry.added.update(keys)
+            entry.chars.update(*keys)
+
+
+
+    @staticmethod
     def min_matches(jaro: float, length_a: int, length_b: int) -> int:
         """fewest matching characters two strings of these lengths need for this Jaro similarity (jaro <= (m/la + m/lb + 1) / 3)"""
         return math.ceil((3 * jaro - 1) / (1 / length_a + 1 / length_b) - 1e-9)
