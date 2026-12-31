@@ -69,13 +69,15 @@ class NsfwUtils():
         con   = utl_m.fm_connection()
         marks = set(con.execute("SELECT artist_key, album_key FROM nsfw_releases").fetchall())
         alias = dict(con.execute("SELECT artist_alias, artist_key FROM namealias_artists").fetchall())
+        album_aliases = utl_m.album_alias_dict(alias)
         rows  = con.execute(f"""SELECT artist_key, album_key, number, artist_full, album_full, plays, {cover('lfm_cover')}, {cover('spotify_cover')} FROM {SUGGESTION_TABLE} AS s
                                 WHERE dismissed_by = '' ORDER BY plays DESC, number""").fetchall()
 
         def is_marked(artist_key: str, album_key: str, artist: str, album: str) -> bool:
             """by the saved keys or the ones of the names (the marks have these, the saved ones can be from older key rules)"""
             name_key = utl_m.compact_name(artist, "artist")
-            return (artist_key, album_key) in marks or (alias.get(name_key, name_key), utl_m.album_key(album)) in marks
+            pair     = (alias.get(name_key, name_key), utl_m.album_key(album))
+            return (artist_key, album_key) in marks or (pair[0], album_aliases.get(pair, pair[1])) in marks
 
         return {number: (artist, album, plays, next((c for c in covers if not utl_m.is_placeholder_image(c)), ""))
                 for artist_key, album_key, number, artist, album, plays, *covers in rows if not is_marked(artist_key, album_key, artist, album)}

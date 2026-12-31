@@ -94,7 +94,7 @@ class MusicInfoUtils():
         """saves the lengths of an album's tracks [(track name, seconds)] found by a service in info_tracks (one row per album and track),
         and the album's marker row (track_key ''), which shows that its track list was looked up (also if nothing was found)"""
         artist_key = artist_key or utl_m.artist_key(artist_full)
-        album_key  = album_key or utl_m.album_key(album_full)
+        album_key  = album_key or utl_m.album_key(album_full, artist_key)
         if not artist_key or not album_key:
             return
         try:
@@ -111,7 +111,7 @@ class MusicInfoUtils():
         stays due for the automatic music info fetch; album_full may be empty (the listening time then uses it for the track on any album)
         True if a length was saved (lengths of 0 or above TRACK_LENGTH_MAX and unknown names are left out, an unchanged length isn't written again)"""
         artist_key = utl_m.artist_key(utl_m.first_artist(artist_full or ""))
-        album_key  = utl_m.album_key(album_full) if album_full else ""
+        album_key  = utl_m.album_key(album_full, artist_key) if album_full else ""
         track_key  = utl_m.track_key(track_full or "")
         try:
             seconds = float(seconds or 0)

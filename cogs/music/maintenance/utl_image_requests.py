@@ -55,13 +55,13 @@ class ImageRequestUtils():
 
     def check_request(artist: str, album: str, url: str, user_id: int) -> tuple[str, int]:
         """see refusal, before the image is opened"""
-        return ImageRequestUtils.refusal(utl_m.fm_connection(), (utl_m.artist_key(artist), utl_m.album_key(album)), url, user_id)
+        return ImageRequestUtils.refusal(utl_m.fm_connection(), utl_m.release_keys(artist, album), url, user_id)
 
 
 
     def add_request(artist: str, album: str, url: str, user_id: int, username: str) -> tuple[str, int]:
         """requests the image, returns the result ('added', 'joined' if someone else already requested it, or a refusal) and the number of the request"""
-        keys, now = (utl_m.artist_key(artist), utl_m.album_key(album)), utl_s.utcnow()
+        keys, now = utl_m.release_keys(artist, album), utl_s.utcnow()
         with utl_m.fm_connection() as con:
             con.execute("BEGIN IMMEDIATE") # (checks and saving in one go: two requests at the same time would else create a duplicate)
             refused, number = ImageRequestUtils.refusal(con, keys, url, user_id)
@@ -86,7 +86,7 @@ class ImageRequestUtils():
 
     def own_image(own: dict, artist: str, album: str = "") -> str:
         """link of the artist or album in own_images, '' if none"""
-        return own.get((utl_m.artist_key(artist), utl_m.album_key(album)), "") if own else ""
+        return own.get(utl_m.release_keys(artist, album), "") if own else ""
 
 
 

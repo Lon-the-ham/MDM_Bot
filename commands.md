@@ -1360,6 +1360,16 @@ Your track plays of each song on an album
 
 `-abt <artist> - <album>` or just `-abt <album>` (see [album names](#about-album-and-track-names)). Mention a user to see their album track plays. Add a [timeframe](#about-timeframes), the default is all time.
 
+### ▶️ addalbumalias
+
+aliases: `newalbumalias`
+
+🔒 Add album name alias/redirect
+
+`-addalbumalias <artist>; <alias album>; <official album>`, e.g. `-addalbumalias Batushka; Литоургиiа; Litourgiya`. Album names with semicolons can't be used.
+
+Scrobbles of the alias are counted as scrobbles of the official album from then on (also the already saved ones), in all statistics and charts. Tracks aren't changed. The album is shown with the name that was scrobbled most often. [`-showalias`](#%EF%B8%8F-showalias) shows the album aliases of an artist.
+
 ### ▶️ addalias
 
 aliases: `newalias`
@@ -1368,7 +1378,7 @@ aliases: `newalias`
 
 `-addalias <alias name>, <official name>` (leave out any commas in the artist names). Several pairs are separated by semicolons.
 
-Scrobbles of the alias are counted as scrobbles of the official name from then on (also the already saved ones).
+Scrobbles of the alias are counted as scrobbles of the official name from then on (also the already saved ones). Album aliases of the alias move to the official name. If two of them contradict each other, the one of the official name counts.
 
 ### ▶️ aliasexport
 
@@ -1385,6 +1395,21 @@ aliases: `importalias`
 🔒 Import artist name alias/redirect list
 
 Attach a TAB-delimited .txt file or a semicolon-delimited .csv file: the left column is the alias, the right column the artist name it is redirected to.
+
+### ▶️ aliasqueue
+
+aliases: `aq`
+
+🔒 List of artists or albums in other scripts without alias
+
+Scrobbled artists whose names aren't only in Latin letters (e.g. Cyrillic, Japanese or Korean) and that have no alias yet, most listeners first. Only artists with at least 2 listeners and 10 plays. Only on the main server, with `music_settings` permission.
+
+- `-aliasqueue` shows the list. The names link to last.fm. A name after ➡️ is a suggestion: an artist in Latin letters with at least two albums of the same names. It can be wrong, so check it first.
+- `-aliasqueue albums` shows the albums, with the same limits. Only albums where the artist has another scrobbled album in Latin letters that is likely the same one (similar title in Cyrillic or Greek, or common tracks). It is shown after ➡️, check it here as well. Add other albums with [`-addalbumalias`](#%EF%B8%8F-addalbumalias).
+- `-aliasqueue <number> <official name>` adds the alias like [`-addalias`](#%EF%B8%8F-addalias), e.g. `-aliasqueue 12 Yorushika`. `-aliasqueue <number>` takes the suggested name. With the number of an album it adds an album alias.
+- `-aliasqueue dismiss <numbers>` removes artists or albums from the list for good, e.g. if they are only scrobbled under this name or the entry is a collaboration.
+
+Artists and albums keep their number (if two albums become the same one through an artist alias, one of the numbers remains). If an alias is removed with [`-removealias`](#%EF%B8%8F-removealias) or [`-removealbumalias`](#%EF%B8%8F-removealbumalias), the entry is on the list again.
 
 ### ▶️ as
 
@@ -1658,7 +1683,15 @@ aliases: `reloadscrobbles`, `reloadrwdb`
 
 🔒 Resync the scrobble data of everyone
 
-Recalculates how all scrobbled artist/album/track names are matched (e.g. after artist aliases were added, or after an update changed how names are compared, such as which letters with diacritics count as plain letters). The name aliases and the saved Metallum names are updated first. `-reloaddbs full` also removes duplicate scrobbles of all users. This might take a while and blocks scrobble updates in the meantime.
+Recalculates how all scrobbled artist/album/track names are matched (e.g. after artist or album aliases were added, or after an update changed how names are compared, such as which letters with diacritics count as plain letters). The name aliases and the saved Metallum names are updated first. `-reloaddbs full` also removes duplicate scrobbles of all users. This might take a while and blocks scrobble updates in the meantime.
+
+### ▶️ removealbumalias
+
+aliases: `delalbumalias`
+
+🔒 Remove album name alias/redirect
+
+`-removealbumalias <artist>; <album>` with the alias or the official album name. All redirects from and to this name are removed.
 
 ### ▶️ removealias
 
@@ -1666,7 +1699,7 @@ aliases: `delalias`
 
 🔒 Remove artist name alias/redirect
 
-`-removealias <name>` with the alias or redirect target name, several separated by semicolons. All redirects from and to these names are removed.
+`-removealias <name>` with the alias or redirect target name, several separated by semicolons. All redirects from and to these names are removed. Album aliases stay with the official name, the answer lists them.
 
 ### ▶️ removeimage
 
@@ -1782,9 +1815,9 @@ aliases: `marksfw`, `unmarknsfw`
 
 aliases: `alias`
 
-Show artist name aliases/redirects of an artist
+Show artist and album name aliases/redirects of an artist
 
-`-showalias <artist>` shows which names are counted as this artist, and whether the artist itself is redirected to another name.
+`-showalias <artist>` shows which names are counted as this artist, whether the artist itself is redirected to another name and which of its albums have aliases.
 
 ### ▶️ st
 

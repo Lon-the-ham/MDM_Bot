@@ -398,6 +398,7 @@ class RecommendUtils():
         """the best results with their names, links and covers from rym.db ('index': their place in data), without albums the user has scrobbled under that name
         (editions, albums without a clear match, scrobbled since the last matching), new: without scrobbled artists; the same album (artists and name) only once, at most artist_limit albums per artist"""
         aliases, seen, per_artist, results = utl_sc.artist_alias_dict(), set(), {}, []
+        album_aliases = utl_m.album_alias_dict(aliases)
         columns = ["rym_id", "artist", "album", "artist_ids", "release_type", "year", "genres_1", "genres_2", "rym_link", "cover"]
         con     = utl_rym.connection()
         try:
@@ -414,7 +415,7 @@ class RecommendUtils():
                     artist_keys = {aliases.get(key, key) for name in credits for key in utl_rym.name_keys(name, "artist")}
                     album_keys  = utl_rym.name_keys(row["album"], "album")
                     same        = (frozenset(artist_keys), frozenset(album_keys), row["artist_ids"])
-                    if same in seen or (new and artist_keys & profile["artists"]) or any((artist_key, album_key) in profile["pairs"] for artist_key in artist_keys for album_key in album_keys):
+                    if same in seen or (new and artist_keys & profile["artists"]) or any((artist_key, album_aliases.get((artist_key, album_key), album_key)) in profile["pairs"] for artist_key in artist_keys for album_key in album_keys):
                         continue
                     seen.add(same)
                     per_artist[same[0]] = per_artist.get(same[0], 0) + 1

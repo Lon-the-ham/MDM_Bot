@@ -108,8 +108,8 @@ class ScrobbleInfoFunctions():
     def hyphen_album(argument: str, artist_from: list[list[str]]) -> str:
         """'artist - album' of an album whose own name has a hyphen (it looks like artist and album), '' if it isn't one"""
         pair = utl_m.split_pair(argument)
-        key  = utl_m.album_key(argument)
-        if pair is None or utl_su.scrobbled(utl_m.fm_connection().cursor(), "artist_key = ? AND album_key = ?", [utl_m.artist_key(pair[0]), utl_m.album_key(pair[1])]):
+        key  = utl_m.album_key_without_artist(argument)
+        if pair is None or utl_su.scrobbled(utl_m.fm_connection().cursor(), "artist_key = ? AND album_key = ?", list(utl_m.release_keys(*pair))):
             return ""
         found = utl_tg.top_matched_artist({"type": "album without artist", "name_key": key}, artist_from)
         return utl_su.suggested_pair(found[0], key, "album")[1] if found else ""

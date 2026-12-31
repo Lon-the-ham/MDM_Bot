@@ -266,7 +266,7 @@ class NowPlayingFunctions():
         if settings["artist_scrobbles"] == 1:
             artist_plays = await asyncio.to_thread(utl_m.plays, lfm_name, artist_key)
         if settings["album_scrobbles"] == 1 and data["album"]:
-            album_plays = await asyncio.to_thread(utl_m.plays, lfm_name, artist_key, utl_m.album_key(data["album"]))
+            album_plays = await asyncio.to_thread(utl_m.plays, lfm_name, artist_key, utl_m.album_key(data["album"], artist_key))
         if settings["track_scrobbles"] == 1 and data["song"]:
             track_plays = await asyncio.to_thread(utl_m.plays, lfm_name, artist_key, None, utl_m.track_key(data["song"]))
 

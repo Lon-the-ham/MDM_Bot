@@ -147,7 +147,7 @@ class TargetUtils():
         else:
             pair = utl_m.split_pair(argument)
             if pair is None:
-                key = utl_m.album_key(argument) if wk_type == "album" else utl_m.track_key(argument)
+                key = utl_m.album_key_without_artist(argument) if wk_type == "album" else utl_m.track_key(argument)
                 target.update({"type": f"{wk_type} without artist", "name": argument, "name_key": key,
                                "header": f"{wk_type.capitalize()}: {utl_m.addendum_filter(argument, wk_type).strip()}"})
                 resolved = await asyncio.to_thread(TargetUtils.top_matched_artist, target, artist_from) if artist_from else None
@@ -162,7 +162,7 @@ class TargetUtils():
         artist_key = resolved[0] if resolved else utl_m.artist_key(artist)
         if artist_key == "":
             raise ValueError("Could not make sense of this artist name.")
-        name_key = (utl_m.album_key(name) if wk_type == "album" else utl_m.track_key(name)) if wk_type != "artist" else ""
+        name_key = (utl_m.album_key(name, artist_key) if wk_type == "album" else utl_m.track_key(name)) if wk_type != "artist" else ""
         db_artist, db_album, db_track = await asyncio.to_thread(TargetUtils.display_names, artist_key,
                                                                 name_key if wk_type == "album" else None, name_key if wk_type == "track" else None)
         artist = db_artist or artist

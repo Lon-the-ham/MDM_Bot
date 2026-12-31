@@ -1,12 +1,12 @@
 import os
 import re
 import sqlite3
-import unicodedata
 
-from cogs.music.core.utl_music       import MusicUtils     as utl_m
-from cogs.music.core.utl_music_info  import MusicInfoUtils as utl_mi, TRACK_LENGTH_COLUMNS, TRACK_LENGTH_MAX
-from cogs.music.core.utl_scrobbles   import ScrobbleUtils  as utl_sc
-from cogs.music.maintenance.utl_nsfw import NsfwUtils      as utl_ns
+from cogs.music.core.utl_music       import MusicUtils          as utl_m
+from cogs.music.core.utl_music_info  import MusicInfoUtils      as utl_mi, TRACK_LENGTH_COLUMNS, TRACK_LENGTH_MAX
+from cogs.music.core.utl_scrobbles   import ScrobbleUtils       as utl_sc
+from cogs.music.maintenance.utl_nsfw import NsfwUtils           as utl_ns
+from cogs.utils.utl_trans            import TransformationUtils as utl_t
 
 # RATEYOURMUSIC DATABASE (plan: other/plans/rym_plan.md)
 # databases/music/rym.db is filled by a separate scraper, the bot only reads it; once a day (and with '-hostsetting rym match') the scrobbled albums are
@@ -120,7 +120,7 @@ class RymUtils():
     def name_keys(name: str, kind: str) -> set:
         """keys (without aliases) of a RYM name, kind 'artist' or 'album': of a name in another script also the key of its transliteration ('暴君 [Boukun]')"""
         name  = str(name or "")
-        other = any(c.isalpha() and not unicodedata.name(c, "").startswith("LATIN") for c in BRACKET_PART.sub("", name))
+        other = utl_t.has_other_script(BRACKET_PART.sub("", name))
         names = [name] + (BRACKET_PART.findall(name) if other else [])
         return {key for key in (utl_m.compact_name(n, kind) for n in names) if key}
 
@@ -148,7 +148,7 @@ class RymUtils():
 
 
 
-    def match(con, aliases: dict, pairs: set, saved_albums: set, saved_artists: set, old_votes: dict) -> dict:
+    def match(con, aliases: dict, pairs: set, saved_albums: set, saved_artists: set, old_votes: dict, album_aliases: dict = {}) -> dict:
         """matches the scrobbled (artist key, album key) pairs to the releases of rym.db, returns
         'albums' (pair -> RYM ID), 'artists' (artist key -> RYM ID), 'left_out' (number of pairs with several equally good releases, or one with less than half the ratings
         fm.db already has: another release of that name; old_votes: pair -> ratings of the albums without saved ID) and the saved IDs that contradict the data:
@@ -172,7 +172,7 @@ class RymUtils():
             if artist not in credit_keys:
                 credit_keys[artist] = {aliases.get(key, key) for key in RymUtils.name_keys(artist, "artist")}
             keys = credit_keys[artist].union(*(artist_keys.get(artist_id, set()) for artist_id in ids)) & wanted_artists
-            hits = {(artist_key, album_key) for album_key in (RymUtils.name_keys(album, "album") if keys else []) for artist_key in keys} & wanted
+            hits = {(artist_key, album_aliases.get((artist_key, album_key), album_key)) for album_key in (RymUtils.name_keys(album, "album") if keys else []) for artist_key in keys} & wanted
             for pair in hits:
                 found.setdefault(pair, {})[rym_id] = TYPE_ORDER.get(str(release_type or "").lower(), len(TYPE_ORDER))
             if hits or rym_id in saved_ids:
@@ -421,7 +421,8 @@ class RymUtils():
             saved_albums  = {((str(a), str(b)), i) for a, b, i in conFm.execute("SELECT artist_key, album_key, rym_album_id FROM info_releases WHERE rym_album_id IS NOT NULL")}
             saved_artists = {(str(a), i) for a, i in conFm.execute("SELECT artist_key, rym_id FROM info_artists WHERE rym_id IS NOT NULL")}
             old_votes     = {(str(a), str(b)): RymUtils.number(votes) for a, b, votes in conFm.execute("SELECT artist_key, album_key, MAX(rym_voters) FROM info_releases WHERE rym_voters > 0 AND rym_album_id IS NULL GROUP BY artist_key, album_key")}
-            matched       = RymUtils.match(con, utl_sc.artist_alias_dict(), pairs, saved_albums, saved_artists, old_votes)
+            aliases       = utl_sc.artist_alias_dict()
+            matched       = RymUtils.match(con, aliases, pairs, saved_albums, saved_artists, old_votes, utl_m.album_alias_dict(aliases))
             counts        = {"albums": len(matched["albums"]), "artists": len(matched["artists"]), "left_out": matched["left_out"], "new": 0, "album_rows": 0, "artist_rows": 0, "emptied": 0}
             RymUtils.add_missing_rows(conFm, matched["albums"])
             blocked = RymUtils.save_releases(conFm, con, matched, counts)

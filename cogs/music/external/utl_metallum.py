@@ -357,6 +357,9 @@ class MetallumUtils():
         clear_unmatched: also clears the types of all artists not in matched (False: matched are only some of the artists, e.g. one band's)"""
         curFm, now, updates = conFm.cursor(), utl_s.utcnow(), []
         conMa = MetallumUtils.connection()
+        names = {} # (artist key, album key) -> its aliases (the MA data has the keys of the original names)
+        for artist_key, alias, album_key in curFm.execute("SELECT artist_key, album_alias, album_key FROM namealias_releases").fetchall():
+            names.setdefault((artist_key, album_key), []).append(alias)
         for placeholders, chunk in utl_m.name_chunks(list(matched)):
             ids      = sorted({matched[key] for key in chunk})
             releases = {} # ma_id -> album_key -> (type, year)
@@ -365,7 +368,8 @@ class MetallumUtils():
                 if best is None or MetallumUtils.type_rank(release_type) < MetallumUtils.type_rank(best[0]):
                     releases[int(ma_id)][album_key] = (release_type, year)
             for rowid, artist_key, album_key, old_type, old_year in curFm.execute(f"SELECT rowid, artist_key, album_key, ma_release_type, ma_year FROM info_releases WHERE artist_key IN ({placeholders})", chunk).fetchall():
-                new_type, new_year = releases.get(matched[str(artist_key)], {}).get(album_key, (None, None))
+                band = releases.get(matched[str(artist_key)], {})
+                new_type, new_year = next((band[key] for key in [album_key, *names.get((artist_key, album_key), [])] if key in band), (None, None))
                 if (old_type or None, old_year or None) != (new_type or None, new_year or None):
                     updates.append((new_type, new_year, now, rowid))
         conMa.close()

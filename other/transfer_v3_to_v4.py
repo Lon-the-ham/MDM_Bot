@@ -642,6 +642,7 @@ if transfer:
     curFm.execute('''CREATE TABLE IF NOT EXISTS image_requests (request_id integer PRIMARY KEY AUTOINCREMENT, artist_key text, album_key text, image_url text, artist_full text, album_full text, denied_by text, utc_timestamp integer, queue_timestamp integer)''')
     curFm.execute('''CREATE TABLE IF NOT EXISTS image_request_users (request_id integer, user_id integer, username text, utc_timestamp integer, UNIQUE (request_id, user_id))''')
     curFm.execute('''CREATE TABLE IF NOT EXISTS image_request_blocks (user_id integer PRIMARY KEY, username text, blocked_by text, utc_timestamp integer)''')
+    curFm.execute('''CREATE TABLE IF NOT EXISTS alias_queue (number integer PRIMARY KEY, artist_key text, album_key text, suggestion text, dismissed_by text, utc_timestamp integer, UNIQUE (artist_key, album_key))''') # (filled by the bot)
     curFm.execute('''CREATE TABLE IF NOT EXISTS info_bands    (mbid text, artist_full text, page text, releases text, wikipedia text, page_updated integer, releases_updated integer, wikipedia_updated integer)''') # (filled by the bot)
     
     print("Transfering artist aliases")

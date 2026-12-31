@@ -1,6 +1,7 @@
 import asyncio
 import discord
 import re
+import sqlite3
 
 from urllib.parse import urlparse
 
@@ -9,6 +10,7 @@ from cogs.music.charts.utl_charts              import ChartUtils          as utl
 from cogs.music.core.utl_current_track         import CurrentTrackUtils   as utl_ct
 from cogs.music.core.utl_music                 import MusicUtils          as utl_m
 from cogs.music.core.utl_scrobbles             import ScrobbleUtils       as utl_sc
+from cogs.music.maintenance.utl_alias_queue    import AliasQueueUtils     as utl_aq
 from cogs.music.maintenance.utl_image_requests import ImageRequestUtils   as utl_ir
 from cogs.music.maintenance.utl_image_requests import OPEN_LIMIT
 from cogs.music.maintenance.utl_nsfw           import NsfwUtils           as utl_ns
@@ -58,6 +60,10 @@ NSFW_PAGE_LENGTH = 10
 NSFW_NAME_LENGTH = 60
 NSFW_LINK_LENGTH = 220
 NSFW_BUILD_LOCK  = asyncio.Lock() # (the table is only built once)
+
+# -aliasqueue (names and links as in -nsfwcheck)
+ALIAS_COLOUR      = 0x5B7FA6
+ALIAS_PAGE_LENGTH = 10
 
 # tag stats (-tagstats): per info table the saved data (field -> service -> SQL condition 'has it'), services without such a column are left out
 def has_text(*columns: str) -> str:
@@ -205,7 +211,7 @@ class ScrobbleAdminFunctions():
 
     def mark_nsfw(artist: str, album: str, nsfw: bool, author: str) -> bool:
         """marks (or unmarks) an album cover, False if it already is (or isn't) marked"""
-        artist_key, album_key = utl_m.artist_key(artist), utl_m.album_key(album)
+        artist_key, album_key = utl_m.release_keys(artist, album)
         conFm = utl_m.fm_connection()
         if nsfw:
             changed = conFm.execute("INSERT INTO nsfw_releases SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM nsfw_releases WHERE artist_key = ? AND album_key = ?)",
@@ -221,7 +227,7 @@ class ScrobbleAdminFunctions():
         """those of the (artist, album or '') no one has scrobbled"""
         curFm, missing = utl_m.fm_connection().cursor(), []
         for artist, album in names:
-            condition, params = ("artist_key = ? AND album_key = ?", (utl_m.artist_key(artist), utl_m.album_key(album))) if album else ("artist_key = ?", (utl_m.artist_key(artist),))
+            condition, params = ("artist_key = ? AND album_key = ?", utl_m.release_keys(artist, album)) if album else ("artist_key = ?", (utl_m.artist_key(artist),))
             if curFm.execute(f"SELECT 1 FROM scrobbles WHERE {condition} LIMIT 1", params).fetchone() is None:
                 missing.append((artist, album))
         return missing
@@ -252,10 +258,16 @@ class ScrobbleAdminFunctions():
 
     def nsfw_line(number: int, artist: str, album: str, plays: int, cover: str) -> str:
         """entry of the list, linked to the cover (or the album on last.fm), so the picture itself isn't shown"""
-        link   = cover or utl_ct.lfm_link(artist, album=album)
+        name = ScrobbleAdminFunctions.linked_name([artist, album], cover or utl_ct.lfm_link(artist, album=album))
+        return f"`{number}.` {name} - {plays:,} play{'' if plays == 1 else 's'}"
+
+
+
+    def linked_name(names: list[str], link: str) -> str:
+        """'artist' or 'artist - album' for a list line, without the link if it's too long"""
         escape = utl_t.escape_link_text if len(link) <= NSFW_LINK_LENGTH else utl_t.clean_text_escape_markdown
-        name   = " - ".join(escape(utl_s.shorten(x, NSFW_NAME_LENGTH)) for x in [artist, album])
-        return f"`{number}.` " + (f"[{name}]({link})" if len(link) <= NSFW_LINK_LENGTH else name) + f" - {plays:,} play{'' if plays == 1 else 's'}"
+        name   = " - ".join(escape(utl_s.shorten(x, NSFW_NAME_LENGTH)) for x in names)
+        return f"[{name}]({link})" if len(link) <= NSFW_LINK_LENGTH else name
 
 
 
@@ -344,10 +356,7 @@ class ScrobbleAdminFunctions():
         returns (changed scrobbles, changed crowns)"""
         if not artist_keys:
             return 0, 0
-        keys = list(dict.fromkeys(artist_keys))
-        _, changed = utl_sc.rekey_scrobbles(None, keys)
-        utl_sc.rekey_artist_tables(keys)
-        return changed, utl_cr.clean_up_crowns()
+        return utl_sc.rekey_artists(list(dict.fromkeys(artist_keys))), utl_cr.clean_up_crowns()
 
 
 
@@ -429,9 +438,20 @@ class ScrobbleAdminFunctions():
                 await ctx.send("No matching alias or name found. Nothing to remove.")
                 return
             scrobbles, crowns = await asyncio.to_thread(ScrobbleAdminFunctions.apply_alias_changes, keys)
-            text = f"Removed alias rules:```{chr(10).join(removed)[:1800]}```Adjusted {scrobbles} scrobbles" + (f" and {crowns} crown entries" if crowns else "") + "."
-            await utl_d.safe_reply(ctx, text)
+            text = f"Removed alias rules:```{chr(10).join(removed)[:1200]}```Adjusted {scrobbles} scrobbles" + (f" and {crowns} crown entries" if crowns else "") + "."
+            albums = await asyncio.to_thread(ScrobbleAdminFunctions.album_alias_lines, keys)
+            if albums: # (it isn't saved which name they were added for)
+                text += "\nThese album aliases stay with the official artist:\n" + '\n'.join(albums)
+            await utl_d.safe_reply(ctx, utl_s.shorten(text, 2000))
         await ScrobbleAdminFunctions.run_blocking_alias_action(ctx, action)
+
+
+
+    def album_alias_lines(artist_keys: list[str]) -> list[str]:
+        """'`artist`: `alias` ➡️ `album`' for the album aliases of these artists"""
+        conFm = utl_m.fm_connection()
+        return [f"`{key}`: `{alias}` ➡️ `{album}`" for key in dict.fromkeys(artist_keys)
+                for alias, album in conFm.execute("SELECT album_alias, album_key FROM namealias_releases WHERE artist_key = ? ORDER BY album_key, album_alias", (key,))]
 
 
 
@@ -448,7 +468,83 @@ class ScrobbleAdminFunctions():
             lines.append(f"`{key}` will be redirected to: `{target}`")
         if aliases:
             lines.append(f"Artist names that will be redirected to `{key}`: " + ', '.join(f"`{a}`" for a in aliases))
+        albums = ScrobbleAdminFunctions.album_alias_lines([target])
+        if albums:
+            lines.append("Album names that will be redirected:\n" + '\n'.join(albums))
         await ctx.send('\n\n'.join(lines)[:2000] if lines else "No alias/redirect matches found.")
+
+
+
+    def save_album_alias(artist: str, alias_name: str, album_name: str, author: str) -> tuple[bool, str]:
+        """(added, message) for an album alias rule of an artist"""
+        artist_key, alias, album = utl_m.artist_key(artist), utl_m.album_key(alias_name), utl_m.album_key(album_name)
+        if not artist_key or not alias or not album:
+            return False, "🔴 Error: Cannot use names without alphanumerals."
+        if alias == album:
+            return False, f"🟡 Note: Both names are already the same album for the bot (`{alias}`). No action taken."
+        conFm = utl_m.fm_connection()
+        rules = dict(conFm.execute("SELECT album_alias, album_key FROM namealias_releases WHERE artist_key = ?", (artist_key,)).fetchall())
+        if alias in rules:
+            return False, f"🔴 Error: The conversion rule ```{alias} ➡️ {rules[alias]}```already exists for `{artist_key}`. Remove it first to change it."
+        if album in rules:
+            return False, f"🔴 Error: `{album}` is itself an alias of `{rules[album]}`. Redirect to `{rules[album]}` instead."
+        if alias in rules.values():
+            return False, f"🔴 Error: Other names are redirected to `{alias}`, so it can't be an alias itself. Remove these rules first."
+        conFm.execute("INSERT INTO namealias_releases VALUES (?,?,?,?,?,?,?)", (artist_key, 0, alias, album, "", f"by {author}", utl_s.utcnow()))
+        conFm.commit()
+        return True, f"🟢 Successfully added album alias conversion rule for `{artist_key}`:```{alias} ➡️ {album}```"
+
+
+
+    async def add_album_alias(ctx, text: str) -> None:
+        """'artist; alias album; official album'"""
+        names = [name.strip() for name in text.split(";")]
+        if len(names) != 3 or not all(names):
+            await ctx.send(f"Use `{ctx.bot.prfx}addalbumalias <artist>; <alias album>; <official album>`.")
+            return
+        await ScrobbleAdminFunctions.save_and_apply_album_alias(ctx, *names)
+
+
+
+    async def save_and_apply_album_alias(ctx, artist: str, alias: str, album: str) -> None:
+        async def action():
+            unknown        = await asyncio.to_thread(ScrobbleAdminFunctions.not_scrobbled, [(artist, album)])
+            added, message = await asyncio.to_thread(ScrobbleAdminFunctions.save_album_alias, artist, alias, album, ctx.author.name)
+            await ctx.send(message[:2000])
+            if added:
+                scrobbles = await asyncio.to_thread(utl_sc.rekey_artists, [utl_m.artist_key(artist)])
+                note = f"\nNote: no one had scrobbled {ScrobbleAdminFunctions.code(album)} before, check the spelling. `{ctx.bot.prfx}removealbumalias` removes the alias again." if unknown else ""
+                await ctx.send(f"Adjusted {scrobbles} scrobbles." + note)
+        await ScrobbleAdminFunctions.run_blocking_alias_action(ctx, action)
+
+
+
+    def delete_album_alias(artist: str, album: str) -> list[str]:
+        """removes the redirects from and to the album name, returns the removed rules as text"""
+        artist_key, key = utl_m.artist_key(artist), utl_m.album_key(album)
+        condition       = "artist_key = ? AND (album_alias = ? OR album_key = ?)"
+        with utl_m.fm_connection() as con:
+            rules = con.execute(f"SELECT album_alias, album_key FROM namealias_releases WHERE {condition}", (artist_key, key, key)).fetchall()
+            con.execute(f"DELETE FROM namealias_releases WHERE {condition}", (artist_key, key, key))
+        return [f"{alias} ➡️ {target}" for alias, target in rules]
+
+
+
+    async def remove_album_alias(ctx, text: str) -> None:
+        """'artist; album' (alias or official name)"""
+        names = [name.strip() for name in text.split(";")]
+        if len(names) != 2 or not all(names):
+            await ctx.send(f"Use `{ctx.bot.prfx}removealbumalias <artist>; <album>`.")
+            return
+
+        async def action():
+            removed = await asyncio.to_thread(ScrobbleAdminFunctions.delete_album_alias, *names)
+            if not removed:
+                await ctx.send("No matching album alias found. Nothing to remove.")
+                return
+            scrobbles = await asyncio.to_thread(utl_sc.rekey_artists, [utl_m.artist_key(names[0])])
+            await utl_d.safe_reply(ctx, f"Removed album alias rules:```{chr(10).join(removed)[:1800]}```Adjusted {scrobbles} scrobbles.")
+        await ScrobbleAdminFunctions.run_blocking_alias_action(ctx, action)
 
 
 
@@ -472,6 +568,71 @@ class ScrobbleAdminFunctions():
             await ctx.send("No alias pairs found in the file.")
             return
         await ScrobbleAdminFunctions.add_aliases(ctx, pairs)
+
+
+
+    async def alias_queue_action(ctx, action, *args):
+        """result of a queue function that may write to fm.db, None (with a message) if the database is locked, e.g. during -reloaddbs"""
+        try:
+            async with ctx.typing():
+                return await asyncio.to_thread(action, *args)
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e):
+                raise
+            await ctx.send("The scrobble database is busy at the moment, please try again later.")
+
+
+
+    async def alias_queue(ctx, text: str) -> None:
+        """artists (or 'albums') in other scripts without alias; '<number> [official name]' (without name the suggested one) adds the alias, 'dismiss <numbers>' takes them off the list"""
+        command      = f"{ctx.bot.prfx}aliasqueue"
+        action, name = (text.split(maxsplit=1) + ["", ""])[:2]
+        action, name = action.lower().rstrip(","), name.strip()
+        if not action or (action in ["album", "albums"] and not name):
+            kind = "album" if action else "artist"
+            entries = await ScrobbleAdminFunctions.alias_queue_action(ctx, utl_aq.open_entries, kind == "album")
+            if entries is None:
+                return
+            if not entries:
+                await ctx.send(f"There are no {kind}s in other scripts without alias left to decide on.")
+                return
+            lines = []
+            for number, artist, album, listeners, plays, suggestion in entries:
+                line = f"`{number}.` {ScrobbleAdminFunctions.linked_name([artist, album] if album else [artist], utl_ct.lfm_link(artist, album=album))} - {listeners:,} listeners, {plays:,} plays"
+                lines.append(line + (f" ➡️ {ScrobbleAdminFunctions.code(utl_s.shorten(suggestion, NSFW_NAME_LENGTH))}?" if suggestion else ""))
+            footer = f"{len(lines):,} {kind}{'' if len(lines) == 1 else 's'} - {command} <number> <official name> or dismiss <numbers>"
+            await utl_d.embed_pages(ctx, f"{kind.capitalize()}s in other scripts without alias", utl_d.line_pages(lines, ALIAS_PAGE_LENGTH, room=4096), ALIAS_COLOUR, footer, True)
+            return
+
+        numbers = name.replace(",", " ").split()
+        if action == "dismiss" and numbers and all(n.isdecimal() for n in numbers):
+            dismissed = await ScrobbleAdminFunctions.alias_queue_action(ctx, utl_aq.dismiss, [int(n) for n in numbers], ctx.author.name)
+            if dismissed is None:
+                return
+            await ctx.send(utl_s.shorten(f"Dismissed: {', '.join(ScrobbleAdminFunctions.code(key) for key in dismissed)}" if dismissed else "None of these numbers is on the list (anymore).", 2000))
+            return
+        if not action.isdecimal():
+            await ctx.send(f"Use `{command}` for the list of artists, `{command} albums` for the albums, `{command} <number> <official name>` to add an alias (without name: the suggested one) or `{command} dismiss <numbers>`.")
+            return
+        if numbers and all(n.isdecimal() for n in numbers): # (likely meant as several numbers)
+            await ctx.send(f"Only one number at a time. If the official name really is a number, use `{ctx.bot.prfx}addalias` or `{ctx.bot.prfx}addalbumalias`.")
+            return
+        entry = await asyncio.to_thread(utl_aq.entry, int(action))
+        if entry is None:
+            await ctx.send(f"There is no entry with the number {action}.")
+            return
+        key, album_key, suggestion = entry
+        name                       = name or suggestion
+        if not name:
+            await ctx.send(f"There is no suggestion for {ScrobbleAdminFunctions.code(key)}, add the official name: `{command} {action} <official name>`")
+            return
+        if album_key:
+            await ScrobbleAdminFunctions.save_and_apply_album_alias(ctx, key, album_key, name)
+            return
+        unknown = await asyncio.to_thread(ScrobbleAdminFunctions.not_scrobbled, [(name, "")])
+        await ScrobbleAdminFunctions.add_aliases(ctx, [(key, name)])
+        if unknown and await asyncio.to_thread(utl_m.artist_alias, key) == ScrobbleAdminFunctions.alias_key(name):
+            await ctx.send(f"Note: no one had scrobbled {ScrobbleAdminFunctions.code(name)} before, check the spelling. `{ctx.bot.prfx}removealias` removes the alias again.")
 
 
 
@@ -513,14 +674,9 @@ class ScrobbleAdminFunctions():
 
 
 
-    def image_keys(artist: str, album: str) -> tuple[str, str]:
-        return utl_m.artist_key(artist), (utl_m.album_key(album) if album else "")
-
-
-
     def save_images(images: list[tuple[str, str, str]], author: str) -> tuple[int, list[tuple[str, str]]]:
         """(number of saved images, (artist, album) of those that didn't replace one) of (artist, album or '', link), the last one of each artist or album counts"""
-        entries = {ScrobbleAdminFunctions.image_keys(artist, album): (url, artist, album) for artist, album, url in images}
+        entries = {utl_m.release_keys(artist, album): (url, artist, album) for artist, album, url in images}
         conFm   = utl_m.fm_connection()
         curFm   = conFm.cursor()
         added   = []
@@ -571,7 +727,7 @@ class ScrobbleAdminFunctions():
     def delete_image(artist: str, album: str) -> bool:
         """returns False if there was no such image"""
         conFm   = utl_m.fm_connection()
-        removed = utl_m.delete_custom_image(conFm.cursor(), *ScrobbleAdminFunctions.image_keys(artist, album))
+        removed = utl_m.delete_custom_image(conFm.cursor(), *utl_m.release_keys(artist, album))
         conFm.commit()
         return removed
 

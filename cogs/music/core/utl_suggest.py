@@ -228,11 +228,10 @@ class SuggestUtils():
             name = utl_tg.display_names(found[0])[0] or found[0]
             return name, name
 
-        column   = "album_key" if wk_type == "album" else "track_key"
-        name_key = utl_m.album_key if wk_type == "album" else utl_m.track_key
-        pair     = utl_m.split_pair(argument)
+        column = "album_key" if wk_type == "album" else "track_key"
+        pair   = utl_m.split_pair(argument)
         if pair is not None:
-            artist_key, key = utl_m.artist_key(pair[0]), name_key(pair[1])
+            artist_key, key = utl_m.release_keys(*pair) if wk_type == "album" else (utl_m.artist_key(pair[0]), utl_m.track_key(pair[1]))
             if not artist_key or not key or SuggestUtils.scrobbled(cur, f"artist_key = ? AND {column} = ?", [artist_key, key]):
                 return None
             # the given artist if these users scrobbled it, otherwise the most similar ones (album/track spelling compared within each artist)
@@ -248,7 +247,7 @@ class SuggestUtils():
 
         # without artist: all album/track names of this bot (kept in memory, SuggestionKeys), the most similar one these users scrobbled,
         # assigned to the artist they (or the users of artist_from) scrobbled it most of
-        key = name_key(argument)
+        key = utl_m.album_key_without_artist(argument) if wk_type == "album" else utl_m.track_key(argument)
         if not key or SuggestUtils.scrobbled(cur, f"{column} = ?", [key]):
             return None
         keys = SuggestionKeys.columns[column]

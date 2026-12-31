@@ -129,14 +129,14 @@ class ScrobbleUtils():
             return False
         if wk_type == "artist":
             return ScrobbleUtils.artist_known(text)
-        column, key_of = ("album_key", utl_m.album_key) if wk_type == "album" else ("track_key", utl_m.track_key)
+        column = "album_key" if wk_type == "album" else "track_key"
         curFm = utl_m.fm_connection().cursor()
         pair  = utl_m.split_pair(text)
         if pair is not None:
-            artist_key, name_key = utl_m.artist_key(pair[0]), key_of(pair[1])
+            artist_key, name_key = utl_m.release_keys(*pair) if wk_type == "album" else (utl_m.artist_key(pair[0]), utl_m.track_key(pair[1]))
             if artist_key and name_key and curFm.execute(f"SELECT 1 FROM scrobbles WHERE artist_key = ? AND {column} = ? LIMIT 1", (artist_key, name_key)).fetchone():
                 return True
-        key = key_of(text)
+        key = utl_m.album_key_without_artist(text) if wk_type == "album" else utl_m.track_key(text)
         return bool(key) and curFm.execute(f"SELECT 1 FROM scrobbles WHERE {column} = ? LIMIT 1", (key,)).fetchone() is not None
 
 
@@ -297,11 +297,13 @@ class ScrobbleUtils():
 
 
 
-    def scrobble_row(lfm_name: str, artist: str, album: str, track: str, utc_time: int, aliases: dict) -> tuple:
-        """row of the scrobbles table (same keys as in the transfer)"""
+    def scrobble_row(lfm_name: str, artist: str, album: str, track: str, utc_time: int, aliases: dict, album_aliases: dict) -> tuple:
+        """row of the scrobbles table (same keys as in the transfer, plus the album aliases), see artist_alias_dict and utl_m.album_alias_dict"""
         artist_key = utl_m.compact_name(artist, "artist")
         artist_key = aliases.get(artist_key, artist_key)
-        return (lfm_name, utc_time, artist_key, utl_m.album_key(album), utl_m.track_key(track), 0,
+        album_key  = utl_m.album_key(album)
+        album_key  = album_aliases.get((artist_key, album_key), album_key)
+        return (lfm_name, utc_time, artist_key, album_key, utl_m.track_key(track), 0,
                 utl_m.album_extra(album), utl_m.bracket_info(track or ""), artist, album, track)
 
 
@@ -369,7 +371,8 @@ class ScrobbleUtils():
         """deletes the user's scrobbles later than after (all with after < 0, none with None) and inserts the given ones
         (artist, album, track, utc_time) in the same transaction, returns (deleted rows, inserted rows)"""
         aliases = ScrobbleUtils.artist_alias_dict()
-        rows    = [ScrobbleUtils.scrobble_row(lfm_name, a, b, t, u, aliases) for (a, b, t, u) in sorted(scrobbles, key=lambda x: x[3])]
+        albums  = utl_m.album_alias_dict(aliases)
+        rows    = [ScrobbleUtils.scrobble_row(lfm_name, a, b, t, u, aliases, albums) for (a, b, t, u) in sorted(scrobbles, key=lambda x: x[3])]
         conFm = utl_m.fm_connection()
         curFm = conFm.cursor()
         deleted = 0
@@ -421,7 +424,8 @@ class ScrobbleUtils():
         """recalculates the name keys (e.g. after alias changes) of one user or everyone (lfm_name None),
         optionally only of scrobbles that currently have one of the given artist keys
         returns (number of scrobbles checked, number of scrobbles changed)"""
-        aliases = ScrobbleUtils.artist_alias_dict()
+        aliases       = ScrobbleUtils.artist_alias_dict()
+        album_aliases = utl_m.album_alias_dict(aliases)
         conFm = utl_m.fm_connection()
         curFm = conFm.cursor()
         query, conditions, params = "SELECT rowid, artist_key, album_key, track_key, album_extra, track_extra, artist_full, album_full, track_full FROM scrobbles", [], []
@@ -452,7 +456,7 @@ class ScrobbleUtils():
             if name not in cache:
                 if len(cache) >= REKEY_CACHE:
                     cache.clear()
-                row = ScrobbleUtils.scrobble_row("", artist, album, track, 0, aliases)
+                row = ScrobbleUtils.scrobble_row("", artist, album, track, 0, aliases, album_aliases)
                 cache[name] = (row[2], row[3], row[4], row[6], row[7])
             return cache[name]
 
@@ -499,6 +503,41 @@ class ScrobbleUtils():
         except Exception:
             conFm.rollback()
             raise
+        return changed + ScrobbleUtils.move_album_aliases()
+
+
+
+    def move_album_aliases() -> int:
+        """moves the album aliases of artists that are an alias (now) to the official artist, returns the number of changed rows; run before rekey_scrobbles
+        rules that don't fit together (after that or after changed letter rules): the official artist's own rule counts, then the older one, and chains (X -> Y, Y -> Z) lead to the last name"""
+        aliases     = ScrobbleUtils.artist_alias_dict()
+        rules, kept = {}, set() # (rules: artist key -> album alias -> album key)
+        changed     = 0
+        with utl_m.fm_connection() as con:
+            rows = con.execute("SELECT rowid, artist_key, album_alias, album_key FROM namealias_releases ORDER BY utc_timestamp, rowid").fetchall()
+            for rowid, artist, alias, key in sorted(rows, key=lambda row: row[1] in aliases): # (own rules first)
+                own = rules.setdefault(aliases.get(artist, artist), {})
+                key = own.get(key, key)
+                if alias in own or key == alias: # (another rule for the same name, or the opposite one)
+                    continue
+                own.update({other: key for other, target in own.items() if target == alias})
+                own[alias] = key
+                kept.add(rowid)
+            for rowid, artist, alias, key in rows:
+                official = aliases.get(artist, artist)
+                if rowid not in kept:
+                    changed += con.execute("DELETE FROM namealias_releases WHERE rowid = ?", (rowid,)).rowcount
+                elif (official, rules[official][alias]) != (artist, key):
+                    changed += con.execute("UPDATE namealias_releases SET artist_key = ?, album_key = ? WHERE rowid = ?", (official, rules[official][alias], rowid)).rowcount
+        return changed
+
+
+
+    def rekey_artists(artist_keys: list[str]) -> int:
+        """applies changed artist or album aliases of these artists to the scrobbles and the other artist based data, returns the number of changed scrobbles"""
+        ScrobbleUtils.move_album_aliases()
+        _, changed = ScrobbleUtils.rekey_scrobbles(None, artist_keys)
+        ScrobbleUtils.rekey_artist_tables(artist_keys)
         return changed
 
 
@@ -506,7 +545,8 @@ class ScrobbleUtils():
     def rekey_artist_tables(artist_keys: list[str] = None) -> int:
         """recalculates the artist and album keys of the other artist based tables of fm.db (info, custom images, NSFW marks), e.g. after alias changes or new key rules,
         like rekey_scrobbles (artist_keys None: all rows), rows that then describe the same artist or album are merged, returns number of changed rows"""
-        aliases = ScrobbleUtils.artist_alias_dict()
+        aliases       = ScrobbleUtils.artist_alias_dict()
+        album_aliases = utl_m.album_alias_dict(aliases)
         conFm   = utl_m.fm_connection()
         curFm   = conFm.cursor()
         keys    = list(dict.fromkeys(artist_keys)) if artist_keys is not None else None
@@ -526,6 +566,7 @@ class ScrobbleUtils():
                 if albums:
                     album_key = str(row[3] or "")
                     new_album = utl_m.album_key(str(row[4])) if row[4] else album_key # (artist images: album_key and album_full '')
+                    new_album = album_aliases.get((new, new_album), new_album)
                     if (new, new_album) != (key, album_key):
                         changes.append((new, new_album, rowid))
                 elif new != key:
@@ -533,11 +574,6 @@ class ScrobbleUtils():
             if changes:
                 curFm.executemany(f"UPDATE {table} SET artist_key = ?{', album_key = ?' if albums else ''} WHERE rowid = ?", changes)
                 changed += len(changes)
-
-        # namealias_releases has no artist_full: only the redirects (alias -> official name) can be applied
-        for alias, target in aliases.items():
-            if keys is None or alias in keys:
-                changed += curFm.execute("UPDATE namealias_releases SET artist_key = ? WHERE artist_key = ?", (target, alias)).rowcount
 
         # rows that now describe the same artist or album: merged into one, one custom image (the newest) and one NSFW mark each
         if changed:

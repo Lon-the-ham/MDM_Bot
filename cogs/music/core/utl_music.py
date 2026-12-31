@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import difflib
 import ipaddress
 import json
 import os
@@ -8,6 +9,7 @@ import requests
 import socket
 import sqlite3
 import time
+import unicodedata
 
 from urllib.parse import urljoin, urlparse
 
@@ -121,6 +123,14 @@ class TagBans():
 class ForeignRedirect(Exception):
     """a link to a known image host leads to another site"""
 
+# Cyrillic and Greek letters -> Latin ones, roughly (Й, Ё, Ї, Ά etc. as the letter without marks; Y and J count as I): RYM has only the original album titles, players often send them in Latin letters
+LATIN_LETTERS    = str.maketrans({
+    **dict(zip("АБВГДЕЗИКЛМНОПРСТУФЦЫЭІЈҐЋ", "ABVGDEZIKLMNOPRSTUFCIEIIGC")),
+    "Ж": "ZH", "Х": "KH", "Ч": "CH", "Ш": "SH", "Щ": "SHCH", "Ъ": "", "Ь": "", "Ю": "IU", "Я": "IA", "Є": "IE", "Ђ": "DI", "Љ": "LI", "Њ": "NI", "Џ": "DZ", "Ѕ": "DZ",
+    **dict(zip("ΑΒΓΔΕΖΗΙΚΛΜΝΞΟΠΡΣΤΥΦΩ", "AVGDEZIIKLMNXOPRSTIFO")),
+    "Θ": "TH", "Χ": "CH", "Ψ": "PS",
+    "Y": "I", "J": "I"})
+TITLE_SIMILARITY = 0.85 # (of titles in Latin letters, 1 = the same)
 
 
 class MusicUtils():
@@ -198,13 +208,73 @@ class MusicUtils():
 
 
 
-    def album_key(album: str) -> str:
-        return MusicUtils.compact_name(album, "album")
+    def album_key(album: str, artist_key: str = "") -> str:
+        """with the key of its artist also the album aliases (as the scrobbles are saved)"""
+        key = MusicUtils.compact_name(album, "album")
+        return MusicUtils.album_alias(artist_key, key) if artist_key and key else key
+
+
+
+    def album_key_without_artist(album: str) -> str:
+        """key of an album whose artist isn't known: an alias counts if no one has scrobbled an album of that name (any more)"""
+        key = MusicUtils.album_key(album)
+        try:
+            conFm = MusicUtils.fm_connection()
+            found = conFm.execute("SELECT DISTINCT album_key FROM namealias_releases WHERE album_alias = ?", (key,)).fetchall()
+            if len(found) == 1 and conFm.execute("SELECT 1 FROM scrobbles WHERE album_key = ? LIMIT 1", (key,)).fetchone() is None:
+                return str(found[0][0])
+        except Exception as e:
+            utl_s.debug(f"Error while looking up album alias: {e}")
+        return key
+
+
+
+    def album_alias(artist_key: str, key: str) -> str:
+        try:
+            found = MusicUtils.fm_connection().execute("SELECT album_key FROM namealias_releases WHERE artist_key = ? AND album_alias = ?", (artist_key, key)).fetchall()
+            return str(found[-1][0]) if found else key
+        except Exception as e:
+            utl_s.debug(f"Error while looking up album alias: {e}")
+            return key
+
+
+
+    def album_alias_dict(aliases: dict) -> dict:
+        """(artist key, album alias key) -> album key, aliases: the artist aliases (alias key -> artist key)"""
+        rows = MusicUtils.fm_connection().execute("SELECT artist_key, album_alias, album_key FROM namealias_releases").fetchall()
+        return {(aliases.get(str(artist), str(artist)), str(alias)): str(key) for artist, alias, key in rows}
+
+
+
+    def release_keys(artist: str, album: str) -> tuple[str, str]:
+        """(artist key, album key or '') with the artist and album aliases"""
+        artist_key = MusicUtils.artist_key(artist)
+        return artist_key, MusicUtils.album_key(album, artist_key)
 
 
 
     def track_key(track: str) -> str:
         return MusicUtils.compact_name(track, "track")
+
+
+
+    def latin_title(key: str) -> str:
+        """rough Latin form of an album key ('ЭТАЖИ' -> 'ETAZHI'), other scripts stay"""
+        letters = ''.join(c for c in unicodedata.normalize("NFD", key) if not unicodedata.combining(c))
+        return letters.replace("ΟΥ", "OU").translate(LATIN_LETTERS)
+
+
+
+    def title_similarity(album: str, title_key: str) -> float:
+        """similarity (0 to 1) of an album name in Latin letters and the key of a Cyrillic or Greek title, 0 for other scripts, other numbers ('Pesni II', 'ПЕСНИIII') or additions ('... Live')"""
+        title = MusicUtils.latin_title(title_key)
+        if not title.isascii():
+            return 0
+        played  = MusicUtils.latin_title(MusicUtils.album_key(album))
+        numbers = re.findall(r"\d+|\b[IVXLC]+\b", MusicUtils.addendum_filter(album, "album").upper())
+        if abs(len(played) - len(title)) > 2 or numbers != re.findall(r"\d+|(?<=[^A-Z0-9])[IVXLC]+$", title_key):
+            return 0
+        return difflib.SequenceMatcher(None, played, title, autojunk=False).ratio()
 
 
 
@@ -541,7 +611,7 @@ class MusicUtils():
         """updates columns of all info_releases rows of the album (all editions), creates one without edition if needed, e.g. {'lfm_cover': url}
         artist_key/album_key: if already known (default: keys of the names)"""
         artist_key = artist_key or MusicUtils.artist_key(artist_full)
-        album_key  = album_key or MusicUtils.album_key(album_full)
+        album_key  = album_key or MusicUtils.album_key(album_full, artist_key)
         if not artist_key or not album_key or not values:
             return
         try:
@@ -764,7 +834,7 @@ class MusicUtils():
         try:
             conFm = MusicUtils.fm_connection()
             curFm = conFm.cursor()
-            keys  = (MusicUtils.artist_key(artist), MusicUtils.album_key(album))
+            keys  = MusicUtils.release_keys(artist, album)
             for cover, updated in [("lfm_cover", "lfm_cover_updated"), ("spotify_cover", "spotify_cover_updated")]: # (column names only come from code)
                 found = curFm.execute(f"SELECT {cover}, {updated} FROM info_releases WHERE artist_key = ? AND album_key = ? AND {cover} != '' AND {cover} NOT LIKE ? ORDER BY {updated} DESC", keys + (f"%{LFM_DEFAULT_IMAGE}%",)).fetchone() # (last.fm's placeholder isn't a cover)
                 if found and (any_age or utl_s.force_integer(found[1]) > utl_s.utcnow() - MusicUtils.cover_max_age()):
@@ -827,7 +897,7 @@ class MusicUtils():
         """whether the album cover is marked as NSFW"""
         try:
             conFm = MusicUtils.fm_connection()
-            return conFm.cursor().execute("SELECT 1 FROM nsfw_releases WHERE artist_key = ? AND album_key = ?", (MusicUtils.artist_key(artist), MusicUtils.album_key(album))).fetchone() is not None
+            return conFm.cursor().execute("SELECT 1 FROM nsfw_releases WHERE artist_key = ? AND album_key = ?", MusicUtils.release_keys(artist, album)).fetchone() is not None
         except Exception as e:
             utl_s.debug(f"Error while checking NSFW status: {e}")
             return False
@@ -836,8 +906,8 @@ class MusicUtils():
 
     def custom_cover(artist: str, album: str) -> str:
         """album cover set by mods (-setimage): it comes before every other cover (some bands' covers are never uploaded to last.fm), empty string if none"""
-        album_key = MusicUtils.album_key(album)
-        return MusicUtils.custom_image(MusicUtils.artist_key(artist), album_key) if album_key else ""
+        artist_key, album_key = MusicUtils.release_keys(artist, album)
+        return MusicUtils.custom_image(artist_key, album_key) if album_key else ""
 
 
 

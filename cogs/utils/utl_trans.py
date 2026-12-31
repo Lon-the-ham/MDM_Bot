@@ -66,6 +66,14 @@ class TransformationUtils():
 
 
 
+    def has_other_script(text: str) -> bool:
+        """whether there are letters that aren't Latin ones (Cyrillic, Japanese, ...); º, ª and modifier letters (ʻ) don't count"""
+        if text.isascii():
+            return False
+        return any(c.isalpha() and c not in "ºª" and not unicodedata.name(c, "").startswith(("LATIN", "MODIFIER LETTER")) for c in text)
+
+
+
     def remove_role_mentions(text: str, guild=None) -> str:
         """swaps role pings for plain text (role names if the server is given)"""
         def replace(match):

@@ -778,10 +778,36 @@ class Music_Scrobbling(commands.Cog):
 
 
 
+    @commands.command(name='addalbumalias', aliases = ["newalbumalias"])
+    @commands.check(utl_c.check_is_import_scrobbles_enabled)
+    @commands.check(utl_c.check_is_main_server)
+    @commands.check(MUSIC_SETTINGS)
+    async def _add_album_alias(self, ctx, *, args: str = ""):
+        """🔒 Add album name alias/redirect
+
+        `<prefix>addalbumalias <artist>; <alias album>; <official album>`: scrobbles of both names then count as the same album.
+        """
+        await fnc_sa.add_album_alias(ctx, args)
+
+
+
+    @commands.command(name='removealbumalias', aliases = ["delalbumalias"])
+    @commands.check(utl_c.check_is_import_scrobbles_enabled)
+    @commands.check(utl_c.check_is_main_server)
+    @commands.check(MUSIC_SETTINGS)
+    async def _remove_album_alias(self, ctx, *, args: str = ""):
+        """🔒 Remove album name alias/redirect
+
+        `<prefix>removealbumalias <artist>; <album>` removes all redirects from and to it.
+        """
+        await fnc_sa.remove_album_alias(ctx, args)
+
+
+
     @commands.command(name='showalias', aliases = ["alias"])
     @commands.check(utl_c.check_is_import_scrobbles_enabled)
     async def _show_alias(self, ctx, *, args: str = ""):
-        """Show artist name aliases/redirects of an artist
+        """Show artist and album name aliases/redirects of an artist
 
         `<prefix>showalias <artist>`
         """
@@ -811,6 +837,22 @@ class Music_Scrobbling(commands.Cog):
         Attach a .txt (TAB) or .csv (semicolon) file: alias left, artist name right.
         """
         await fnc_sa.import_alias(ctx)
+
+
+
+    @commands.command(name='aliasqueue', aliases = ["aq"])
+    @commands.check(utl_c.check_is_import_scrobbles_enabled)
+    @commands.check(utl_c.check_is_main_server)
+    @commands.check(MUSIC_SETTINGS)
+    async def _alias_queue(self, ctx, *, args: str = ""):
+        """🔒 List of artists or albums in other scripts without alias
+
+        Scrobbled artists with names in e.g. Cyrillic or Japanese, most listeners first.
+        `<prefix>aliasqueue albums` lists albums that are likely also scrobbled under a name in Latin letters.
+        `<prefix>aliasqueue <number> <official name>` adds the alias (without name: the suggested one).
+        `<prefix>aliasqueue dismiss <numbers>` removes them from the list.
+        """
+        await fnc_sa.alias_queue(ctx, args)
 
 
 
