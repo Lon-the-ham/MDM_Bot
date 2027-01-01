@@ -308,7 +308,7 @@ class HelpFunctions():
                 for member in server.members:
                     if member.bot:
                         bot_count += 1
-                    elif inactivity_role in member.roles: # (besides it only roles the bot can't remove, e.g. booster role)
+                    elif utl_d.has_only_role(member, inactivity_role):
                         inactive_count += 1
                     else:
                         active_count += 1

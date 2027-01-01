@@ -35,14 +35,13 @@ class FmFunctions():
 
 
     def is_excluded(server, member) -> bool:
-        """members in access wall, timeout or inactivity (only those roles)"""
-        for feature, role_key in [("inactivity filter", "inactivity role"), ("timeout system", "timeout role"), ("access wall", "access wall role")]:
-            if not utl_g.functionality_enabled(server.id, feature):
-                continue
-            role_id = utl_g.get_db_role_id(server.id, role_key)
-            if role_id is not None and role_id in [role.id for role in member.roles]:
+        """members in access wall, timeout or inactivity (not mods who have these roles together with all the others)"""
+        for feature, role_key in [("inactivity filter", "inactivity role"), ("timeout system", "timeout role")]:
+            if utl_g.functionality_enabled(server.id, feature) and utl_d.has_only_role(member, utl_d.get_special_role(server, role_key)):
                 return True
-        return False
+        # (behind the access wall members can have roles from the access wall role channel, but not the verified role)
+        return (utl_g.functionality_enabled(server.id, "access wall") and utl_d.get_special_role(server, "access wall role") in member.roles
+                and utl_d.get_special_role(server, "verified role") not in member.roles)
 
 
 

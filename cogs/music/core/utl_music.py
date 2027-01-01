@@ -425,15 +425,15 @@ class MusicUtils():
 
 
     def server_lfm_members(server, exclude: list[str] = None) -> dict:
-        """lfm_name -> member of server members with last.fm account (excluding given statuses, scrobble banned and members with inactivity role)"""
+        """lfm_name -> member of server members with last.fm account (excluding given statuses, scrobble banned and inactive members, i.e. with the inactivity role as only role)"""
         exclude = (exclude or []) + ["scrobble_banned"]
-        inactivity_role_id = utl_g.get_db_role_id(server.id, "inactivity role") if server is not None else None
+        inactivity_role = utl_d.get_special_role(server, "inactivity role") if server is not None else None
         result = {}
         for user_id, (lfm_name, status) in MusicUtils.lfm_accounts().items():
             member = server.get_member(user_id)
             if member is None or any(status.startswith(s) for s in exclude):
                 continue
-            if inactivity_role_id is not None and inactivity_role_id in [role.id for role in member.roles]:
+            if utl_d.has_only_role(member, inactivity_role):
                 continue
             result.setdefault(lfm_name, member)
         return result

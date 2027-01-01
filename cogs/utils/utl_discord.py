@@ -102,6 +102,19 @@ class DiscordUtils():
 
 
 
+    def is_fixed_role(role) -> bool:
+        """roles that cannot be removed by the bot: @everyone, booster role, integration/bot roles"""
+        return role.is_default() or role.managed or role.is_premium_subscriber()
+
+
+
+    def has_only_role(member, role) -> bool:
+        """True if role is the member's only role apart from fixed ones: that's how the bot leaves muted and inactive members
+        (mods who give themselves every role are neither), False if role is None"""
+        return role is not None and role in member.roles and all(other == role or DiscordUtils.is_fixed_role(other) for other in member.roles)
+
+
+
     def get_special_channel(server, channel_key: str):
         """channel saved in the server settings (e.g. botspam channel, general channel), None if not set or not found"""
         channel_id = utl_g.get_db_channel_id(server.id, channel_key)

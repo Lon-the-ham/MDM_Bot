@@ -1186,7 +1186,7 @@ aliases: `playing`
 
 Show what people on this server are listening to
 
-Goes through the statuses of Spotify, MusicBee and Apple Music. Members in the access wall, in timeout or with the inactivity role are excluded (if these features are enabled).
+Goes through the statuses of Spotify, MusicBee and Apple Music. Members in the access wall, in timeout and [inactive members](#%EF%B8%8F-set-inactivityrole) are excluded (if these features are enabled).
 
 | Argument | |
 |---|---|
@@ -1964,7 +1964,7 @@ The picture is the custom image of the artist ([`-setimage`](#%EF%B8%8F-setimage
 
 The top listener with at least 30 plays gets the crown of this artist on this server. Crowns always go by the plays of all time, but you can add a [timeframe](#about-timeframes) or a calendar year like `2023` to count only those plays.
 
-[`-gwk`](#%EF%B8%8F-gwk) also shows inactive users and users of this bot outside this server (as 'private user').
+[`-gwk`](#%EF%B8%8F-gwk) also shows [inactive users](#%EF%B8%8F-set-inactivityrole) and users of this bot outside this server (as 'private user').
 
 ### ▶️ wka
 
@@ -1974,7 +1974,7 @@ List of users with most scrobbles of an album
 
 `-wka <artist> - <album>` or just `-wka <album>`, see [album names](#about-album-and-track-names). Add a [timeframe](#about-timeframes) or a calendar year like `2023` to count only those plays. Crowns always go by the plays of all time.
 
-[`-gwka`](#%EF%B8%8F-gwka) also shows inactive users and users of this bot outside this server (as 'private user').
+[`-gwka`](#%EF%B8%8F-gwka) also shows [inactive users](#%EF%B8%8F-set-inactivityrole) and users of this bot outside this server (as 'private user').
 
 ### ▶️ wkban
 
@@ -1992,7 +1992,7 @@ List of users with most scrobbles of a track
 
 `-wkt <artist> - <track>` or just `-wkt <track>`, see [track names](#about-album-and-track-names). Add a [timeframe](#about-timeframes) or a calendar year like `2023` to count only those plays. Crowns always go by the plays of all time.
 
-[`-gwkt`](#%EF%B8%8F-gwkt) also shows inactive users and users of this bot outside this server (as 'private user').
+[`-gwkt`](#%EF%B8%8F-gwkt) also shows [inactive users](#%EF%B8%8F-set-inactivityrole) and users of this bot outside this server (as 'private user').
 
 ### ▶️ wkunban
 
@@ -2022,7 +2022,7 @@ Charts, clocks and graphs of your scrobbles. They need optional modules on the b
 
 The plays commands ([`-ap`](#%EF%B8%8F-ap), [`-abp`](#%EF%B8%8F-abp), [`-atp`](#%EF%B8%8F-atp), [`-gp`](#%EF%B8%8F-gp) and the server versions [`-sap`](#%EF%B8%8F-sap), [`-sabp`](#%EF%B8%8F-sabp), [`-satp`](#%EF%B8%8F-satp), [`-sgp`](#%EF%B8%8F-sgp)) show a graph of the plays over time. Depending on the length of the timeframe, the bars are per hour (up to 1 day), day (up to 24 days), week (up to 24 weeks), month (up to 24 months) or year (longer). The default timeframe is `alltime`.
 
-The server versions show the total plays and listeners, the top listeners and the plays of everyone (stacked bars of the top listeners and the others). They count the active members of the server: no inactivity role, no who knows/scrobble ban.
+The server versions show the total plays and listeners, the top listeners and the plays of everyone (stacked bars of the top listeners and the others). They count the active members of the server: no [inactive members](#%EF%B8%8F-set-inactivityrole), no who knows/scrobble ban.
 
 ### About genre options
 
@@ -2226,7 +2226,7 @@ aliases: `swheel`, `sgenrewheel`, `servergenrepie`, `sgwheel`
 
 The server's genres of a timeframe as a wheel
 
-Like [`-genrewheel`](#%EF%B8%8F-genrewheel) (with the same arguments), for the scrobbles of all active members of this server together (no inactivity role, no who knows/scrobble ban). E.g. `-servergenrewheel month` or `-swheel year, top: 6, parents`.
+Like [`-genrewheel`](#%EF%B8%8F-genrewheel) (with the same arguments), for the scrobbles of all active members of this server together (no [inactive members](#%EF%B8%8F-set-inactivityrole), no who knows/scrobble ban). E.g. `-servergenrewheel month` or `-swheel year, top: 6, parents`.
 
 ### ▶️ servernoodles
 
@@ -2234,7 +2234,7 @@ aliases: `snoodles`, `servernoodle`, `servergenrenoodles`, `snoodle`, `servernoo
 
 The server's top genres per week as lines
 
-Like [`-noodles`](#%EF%B8%8F-noodles) (with the same arguments), for the scrobbles of all active members of this server together (no inactivity role, no who knows/scrobble ban). E.g. `-servernoodles weeks: 12, top: 10`.
+Like [`-noodles`](#%EF%B8%8F-noodles) (with the same arguments), for the scrobbles of all active members of this server together (no [inactive members](#%EF%B8%8F-set-inactivityrole), no who knows/scrobble ban). E.g. `-servernoodles weeks: 12, top: 10`.
 
 ### ▶️ sgp
 
@@ -2904,6 +2904,8 @@ aliases: `inactivity_role`
 🔒 Set the inactivity role.
 
 `-set inactivityrole <role>`, the role of members put into the inactivity channel by the [inactivity filter](#%EF%B8%8F-set-inactivityfilter).
+
+Server statistics like [`-wk`](#%EF%B8%8F-wk) leave out inactive members: those whose only role is the inactivity role (booster and bot roles don't matter). Members who have other roles too, e.g. mods with every role, count as active.
 
 ### ▶️ set invitenotification
 

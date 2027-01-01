@@ -260,12 +260,6 @@ class ModerationUtils():
     #########################################################################################################
 
 
-    def is_fixed_role(role) -> bool:
-        """roles that cannot be removed by the bot: @everyone, booster role, integration/bot roles"""
-        return role.is_default() or role.managed or role.is_premium_subscriber()
-
-
-
     async def timeout_details(ctx, member, text: str, indefinite: bool):
         """(end time or None, readable time, reason, timeout role) for muting member, sends the error and returns None if that's not possible
         text: time period followed by the reason, indefinite: without time the timeout is indefinite (otherwise an error)"""
@@ -305,8 +299,8 @@ class ModerationUtils():
         until: UNIX timestamp of the end of the timeout or None for indefinite
         returns '' if done, otherwise why the roles could not be changed"""
         server          = member.guild
-        removable_roles = [role for role in member.roles if not ModerationUtils.is_fixed_role(role) and role != timeout_role]
-        fixed_roles     = [role for role in member.roles if ModerationUtils.is_fixed_role(role) and not role.is_default()]
+        removable_roles = [role for role in member.roles if not utl_d.is_fixed_role(role) and role != timeout_role]
+        fixed_roles     = [role for role in member.roles if utl_d.is_fixed_role(role) and not role.is_default()]
 
         conT = sqlite3.connect('databases/tracking.db')
         curT = conT.cursor()
@@ -373,8 +367,8 @@ class ModerationUtils():
         """removes timeout role and gives back the roles with given IDs (keeping roles the bot can't remove)
         returns '' if done, otherwise why the timeout role could not be removed"""
         server      = member.guild
-        old_roles   = [role for role in [server.get_role(role_id) for role_id in role_ids] if role is not None and not ModerationUtils.is_fixed_role(role) and role != timeout_role]
-        fixed_roles = [role for role in member.roles if ModerationUtils.is_fixed_role(role) and not role.is_default()]
+        old_roles   = [role for role in [server.get_role(role_id) for role_id in role_ids] if role is not None and not utl_d.is_fixed_role(role) and role != timeout_role]
+        fixed_roles = [role for role in member.roles if utl_d.is_fixed_role(role) and not role.is_default()]
 
         try:
             await member.edit(roles=fixed_roles + old_roles)

@@ -191,7 +191,7 @@ class MaintenanceFunctions():
         issues  = {}
 
         def other_roles(member, *exceptions) -> bool:
-            return any(not utl_mod.is_fixed_role(role) and role not in exceptions for role in member.roles)
+            return any(not utl_d.is_fixed_role(role) and role not in exceptions for role in member.roles)
 
         access_wall = utl_g.functionality_enabled(server.id, "access wall")
         if access_wall or utl_g.functionality_enabled(server.id, "automatic role"):
@@ -289,7 +289,7 @@ class MaintenanceFunctions():
             if timeout_role not in member.roles:
                 # timeout role removed by hand (not via unmute, which removes the entry): the saved roles would be lost otherwise
                 role_ids = utl_mod.pop_timeout_roles(server, user_id) or []
-                missing  = [role for role in [server.get_role(role_id) for role_id in role_ids] if role is not None and role not in member.roles and not utl_mod.is_fixed_role(role)]
+                missing  = [role for role in [server.get_role(role_id) for role_id in role_ids] if role is not None and role not in member.roles and not utl_d.is_fixed_role(role)]
                 failed, mfa = [], ""
                 for role in missing:
                     try:

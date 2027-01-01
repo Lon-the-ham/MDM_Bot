@@ -140,7 +140,7 @@ class InactivityUtils():
         me = server.me
         if member.id == getattr(server, "owner_id", None):
             return "server owner"
-        too_high = [role for role in member.roles if not utl_mod.is_fixed_role(role) and role != inactivity_role and role >= me.top_role]
+        too_high = [role for role in member.roles if not utl_d.is_fixed_role(role) and role != inactivity_role and role >= me.top_role]
         if too_high:
             return f"{', '.join(role.mention for role in too_high)} {'is' if len(too_high) == 1 else 'are'} not below my highest role"
         return ""
@@ -153,8 +153,8 @@ class InactivityUtils():
         reason = InactivityUtils.blocking_reason(server, member, inactivity_role)
         if reason:
             return reason
-        removable = [role for role in member.roles if not utl_mod.is_fixed_role(role) and role != inactivity_role]
-        fixed     = [role for role in member.roles if utl_mod.is_fixed_role(role) and not role.is_default()]
+        removable = [role for role in member.roles if not utl_d.is_fixed_role(role) and role != inactivity_role]
+        fixed     = [role for role in member.roles if utl_d.is_fixed_role(role) and not role.is_default()]
         try:
             await member.edit(roles=fixed + [inactivity_role], reason="inactivity filter")
         except Exception as e:

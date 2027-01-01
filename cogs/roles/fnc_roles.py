@@ -366,7 +366,7 @@ class RoleFunctions():
 
     async def who_has_no_role(ctx) -> None:
         # like the hourly role check: roles nobody can give or take (booster, integration roles) don't count, bots aren't listed
-        names = sorted([utl_t.clean_text_escape_markdown(member.name) for member in ctx.guild.members if not member.bot and all(utl_mod.is_fixed_role(role) for role in member.roles)], key=str.lower)
+        names = sorted([utl_t.clean_text_escape_markdown(member.name) for member in ctx.guild.members if not member.bot and all(utl_d.is_fixed_role(role) for role in member.roles)], key=str.lower)
         embed = discord.Embed(title="Members without any role:", description=('\n'.join(names) or "*nobody*")[:4096], color=ROLES_COLOUR)
         embed.set_footer(text=f"found {len(names)} members")
         await ctx.send(embed=embed)
@@ -869,7 +869,7 @@ class RoleFunctions():
             return
 
         role_ids = utl_ia.previous_role_ids(server.id, member.id)
-        previous = [role for role in [server.get_role(role_id) for role_id in role_ids] if role is not None and role != inactivity_role and not utl_mod.is_fixed_role(role)]
+        previous = [role for role in [server.get_role(role_id) for role_id in role_ids] if role is not None and role != inactivity_role and not utl_d.is_fixed_role(role)]
 
         if len(previous) == 0:
             # fallback: verified/community role
@@ -877,9 +877,9 @@ class RoleFunctions():
             if not reference.is_default():
                 previous = [reference]
 
-        fixed = [role for role in member.roles if utl_mod.is_fixed_role(role) and not role.is_default()]
+        kept = [role for role in member.roles if role != inactivity_role and not role.is_default()] # (usually only fixed roles, all roles of a mod who has every role)
         try:
-            await member.edit(roles=fixed + previous, reason="back from inactivity")
+            await member.edit(roles=kept + [role for role in previous if role not in kept], reason="back from inactivity")
         except Exception as e:
             utl_s.debug(f"Error while restoring roles of {member.name}: {e}")
             if utl_d.is_mfa_error(e): # one by one would fail the same way: the mods need to know, the member can't fix it
