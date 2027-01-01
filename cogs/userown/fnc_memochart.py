@@ -5,7 +5,7 @@ import math
 import re
 
 from cogs.music.charts.utl_chart_layouts       import ChartLayoutUtils    as utl_cl
-from cogs.music.charts.utl_chart_layouts       import LAYOUTS, MAX_COLUMNS, MAX_ENTRIES
+from cogs.music.charts.utl_chart_layouts       import DEFAULT_LAYOUT, LAYOUTS, MAX_COLUMNS, MAX_ENTRIES
 from cogs.music.charts.utl_charts              import ChartUtils          as utl_ch
 from cogs.music.charts.utl_charts              import MAX_SIZE
 from cogs.music.maintenance.utl_image_requests import ImageRequestUtils   as utl_ir
@@ -47,12 +47,12 @@ class MemoChartFunctions():
             elif word == "skip":
                 args["skip"] = True
             elif word in LAYOUTS:
-                utl_ch.add_once(args, "layout", word, "layout")
+                utl_ch.add_once(args, "layout", LAYOUTS[word], "layout")
             else:
                 categories.append(raw)
         args.setdefault("size", None)
         args.setdefault("fontfactor", 100)
-        args.setdefault("layout", LAYOUTS[0])
+        args.setdefault("layout", DEFAULT_LAYOUT)
         if args["size"] is not None:
             try:
                 utl_cl.check_size(args["layout"], args["size"])
@@ -83,7 +83,7 @@ class MemoChartFunctions():
 
 
     def size(args: dict, count: int) -> tuple[int, int]:
-        """(columns, rows) of the layouts grid and list: as given or fitting the number of albums, within the layout's limit"""
+        """(columns, rows) of the layouts captions and sidebar: as given or fitting the number of albums, within the layout's limit"""
         if args["size"] is not None:
             return args["size"]
         width = min(utl_ch.grid_size(count)[0], MAX_COLUMNS[args["layout"]])
@@ -126,7 +126,7 @@ class MemoChartFunctions():
         async with ctx.typing():
             places = MAX_ENTRIES.get(args["layout"]) or math.prod(MemoChartFunctions.size(args, len(albums)))
             own    = await asyncio.to_thread(utl_ir.own_images, ctx.author.id) if user.id == ctx.author.id else {} # (no mod has seen them yet: only in the user's own charts)
-            lookup = lambda entry, limit: MemoChartFunctions.entry_item(ctx, entry, limit, own, args["layout"] == "notes")
+            lookup = lambda entry, limit: MemoChartFunctions.entry_item(ctx, entry, limit, own, args["layout"] == "list")
             items, spoiler, skipped = await utl_ch.fill_places(albums[:MAX_LOOKUPS], places, args["skip"], lookup)
             if not items:
                 await utl_d.safe_reply(ctx, f"There is no album with a cover in {shown}.", **quiet)

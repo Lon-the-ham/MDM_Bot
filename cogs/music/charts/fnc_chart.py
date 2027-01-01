@@ -6,7 +6,7 @@ import math
 import re
 
 from cogs.music.charts.utl_chart_layouts       import ChartLayoutUtils  as utl_cl
-from cogs.music.charts.utl_chart_layouts       import LAYOUTS, MAX_COLUMNS, MAX_ENTRIES
+from cogs.music.charts.utl_chart_layouts       import DEFAULT_LAYOUT, LAYOUTS, MAX_COLUMNS, MAX_ENTRIES
 from cogs.music.charts.utl_charts              import ChartUtils        as utl_ch
 from cogs.music.charts.utl_charts              import FILLER_WORDS, MAX_SIZE, USER_ERROR
 from cogs.music.core.utl_music                 import MusicUtils        as utl_m
@@ -40,7 +40,7 @@ class ChartFunctions():
 
 
     def parse_args(text: str, charttype: str = "albums") -> dict:
-        """size `3x3` or `top 16`, layout (`list` etc.), time (`day` ... `alltime`, `time: 2023`), scope (`server` or mention), `font: 120`, source `local`/`api`,
+        """size `3x3` or `top 16`, layout (`sidebar` etc.), time (`day` ... `alltime`, `time: 2023`), scope (`server` or mention), `font: 120`, source `local`/`api`,
         `num` (play counts in the corner), `skip` (leave out entries without image), `r2025`/`release: 2015-2017`/`r90s` (albums released in these years),
         `new`/`discoveries` (frame the entries first played in the timeframe, darken the others), `newonly`/`discoveriesonly` (leave the others out)
         "error": message for the user if arguments are unknown or don't fit together, then the others may be incomplete"""
@@ -69,7 +69,9 @@ class ChartFunctions():
                 utl_ch.add_once(args, "scope", user_id, "user (or `server`)")
             elif size is not None:
                 utl_ch.add_once(args, "size", size, "size")
-            elif arg.startswith("top"):
+            elif arg in LAYOUTS:
+                utl_ch.add_once(args, "layout", LAYOUTS[arg], "layout")
+            elif re.match("top(?![a-z])", raw, re.IGNORECASE): # (`top:16`, but not `topster`)
                 top = utl_s.bounded_integer(arg[3:], 1, MAX_SIZE * MAX_SIZE)
                 if top is None:
                     args.setdefault("error", "`top` needs a number, e.g. `top 16`.")
@@ -93,8 +95,6 @@ class ChartFunctions():
                 utl_ch.add_once(args, "source", "local", "source (`local` or `api`)")
             elif arg.removeprefix("source") in ["lastfm", "lfm", "api"]:
                 utl_ch.add_once(args, "source", "api", "source (`local` or `api`)")
-            elif arg in LAYOUTS:
-                utl_ch.add_once(args, "layout", arg, "layout")
             elif arg in ["num", "numbered"]:
                 args["numbered"] = True
             elif arg == "skip":
@@ -111,7 +111,7 @@ class ChartFunctions():
         args.setdefault("numbered", False)
         args.setdefault("skip", False)
         args.setdefault("discoveries", None)
-        args.setdefault("layout", LAYOUTS[0])
+        args.setdefault("layout", DEFAULT_LAYOUT)
         args.setdefault("timecut", 0 if args["released"] else now - 7*DAY)
         args.setdefault("timeend", now + 1)
         args.setdefault("timedisplay", "")
@@ -193,7 +193,7 @@ class ChartFunctions():
                 # with 'skip' and last.fm data: no extra last.fm request if the top albums list already had no cover
                 caption = f"{artist_shown}\n{utl_m.addendum_filter(album, 'album').strip()}"
                 image   = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
-            if args["layout"] == "notes" or (numbered and args["layout"] == "ranked"): # (there the corner shows the place)
+            if args["layout"] == "list" or (numbered and args["layout"] == "pyramid"): # (there the corner shows the place)
                 caption += f"\n{plays} play{'' if plays == 1 else 's'}"
             links, spoiler = await asyncio.to_thread(utl_ch.image_links, ctx.guild, artist, album, image)
             return caption, links, label, new, spoiler

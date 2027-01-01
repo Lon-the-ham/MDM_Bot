@@ -156,7 +156,7 @@ class Memo(commands.Cog):
         """Album cover chart of a backlog category
 
         `<prefix>blchart <category>` for items like `artist - album (optional info)`, `<prefix>blchart @user <category> 4x5` for another user and size.
-        Layouts: `grid` (default), `list`, `ranked`, `notes`, e.g. `<prefix>blchart <category> ranked`
+        Layouts: `captions` (default), `sidebar`, `pyramid`, `list`, e.g. `<prefix>blchart <category> pyramid`
         """
         await fnc_mc.chart(ctx, args.split())
 

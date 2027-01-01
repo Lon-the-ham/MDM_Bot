@@ -547,21 +547,21 @@ Album cover chart of a backlog category
 |---|---|
 | category | one or several (separated by spaces or commas), without: the default category |
 | user mention | the chart of that user's backlog |
-| layout | `grid` (default), `list`, `ranked` or `notes`, see below |
-| size | `3x3`, `4x5` etc. (only for `grid` and `list`), without: fitting the number of albums |
+| layout | `captions` (default), `sidebar`, `pyramid` or `list`, see below |
+| size | `3x3`, `4x5` etc. (only for `captions` and `sidebar`), without: fitting the number of albums |
 | `font: 150` | caption size in percent |
 | `skip` | leave out albums without a cover |
 
 | Layout | | At most |
 |---|---|---|
-| `grid` | covers with captions, like [`-chart`](#%EF%B8%8F-chart) | 12x12 |
-| `list` | covers without text, the names of each row next to it | 6 columns, 12 rows |
-| `ranked` | numbered covers in the order of your backlog, the first places are larger | 50 albums |
-| `notes` | one row per album with its name and the optional info | 20 albums |
+| `captions` (or `grid`) | covers with the names on them, like [`-chart`](#%EF%B8%8F-chart) | 12x12 |
+| `sidebar` (or `side`, `topsters`) | covers without text, the names of each row next to it | 6 columns, 12 rows |
+| `pyramid` | numbered covers in the order of your backlog, the first places are larger | 50 albums |
+| `list` | one row per album with its name and the optional info | 20 albums |
 
-E.g. `-blchart example 5x4` or `-blchart example ranked`. If there are more albums, the first ones are shown. If arguments don't fit together (e.g. two layouts, or a size for `ranked`), the bot tells you what's wrong.
+E.g. `-blchart example 5x4` or `-blchart example pyramid`. If there are more albums, the first ones are shown. If arguments don't fit together (e.g. two layouts, or a size for `pyramid`), the bot tells you what's wrong.
 
-Categories that are named like an argument need brackets, e.g. `-blchart [skip]`; this also goes for `grid`, `list`, `ranked` and `notes`.
+Categories that are named like an argument need brackets, e.g. `-blchart [skip]`; this also goes for all names of the layouts (also `grid`, `side` and `topsters`).
 
 If no cover is found for an album, check its spelling in your backlog (`-edit <index> <item>`).
 
@@ -2068,14 +2068,14 @@ Album cover chart of your recent music
 | Argument | |
 |---|---|
 | timeframe | `day`, `week` (default), `fortnight`, `month`, `quarter`, `half`, `year`, `alltime`, a calendar year like `2023` or a time like `time: 3 months` |
-| size | `3x3` (default), `4x5`, `10x10` etc. (up to 12x12, only for the layouts `grid` and `list`) |
+| size | `3x3` (default), `4x5`, `10x10` etc. (up to 12x12, only for the layouts `captions` and `sidebar`) |
 | `top 16` | the number of albums instead of a size |
-| layout | `grid` (default), `list`, `ranked` or `notes`, see below |
+| layout | `captions` (default), `sidebar`, `pyramid` or `list`, see below |
 | user mention | the chart of that user (or their ID) |
 | `server` | a chart of this server |
 | `local` | use this bot's scrobble database instead of last.fm (aliases are joined in both, with last.fm only among the entries loaded for the chart) |
 | `font: 150` | caption size in percent |
-| `num` (or `numbered`) | show the play counts in the top right corner of each cover (`ranked`: below the name) |
+| `num` (or `numbered`) | show the play counts in the top right corner of each cover (`pyramid`: below the name) |
 | `skip` | leave out albums without a cover (the next ones fill their places) |
 | `r2025`, `r2015-2017`, `r90s` (or `release: 2025` etc.) | only albums released in that year, range of years or decade (`20s`: 2020-2029), of all your scrobbles unless you add a timeframe |
 | `new` (or `discoveries`) | highlight the albums first played in the timeframe with a red frame, all others are darkened, with grey text |
@@ -2083,12 +2083,12 @@ Album cover chart of your recent music
 
 | Layout | | At most |
 |---|---|---|
-| `grid` | covers with captions | 12x12 |
-| `list` | covers without text, the names of each row next to it | 6 columns, 12 rows |
-| `ranked` | numbered covers, the first places are larger | 50 albums (default 10) |
-| `notes` | one row per album with its name and plays | 20 albums (default 10) |
+| `captions` (or `grid`) | covers with the names on them | 12x12 |
+| `sidebar` (or `side`, `topsters`) | covers without text, the names of each row next to it | 6 columns, 12 rows |
+| `pyramid` | numbered covers, the first places are larger | 50 albums (default 10) |
+| `list` | one row per album with its name and plays | 20 albums (default 10) |
 
-E.g. `-chart month 5x5 num`, `-chart year list 5x5` or `-chart 2025 ranked top 30`. The order of the arguments doesn't matter. If arguments are unknown or don't fit together (e.g. two timeframes, or a size for `ranked`), the bot tells you what's wrong instead of drawing a chart.
+E.g. `-chart month 5x5 num`, `-chart year sidebar 5x5` or `-chart 2025 pyramid top 30`. The order of the arguments doesn't matter. If arguments are unknown or don't fit together (e.g. two timeframes, or a size for `pyramid`), the bot tells you what's wrong instead of drawing a chart.
 
 `-chart 2025` shows what you played most in 2025, `-chart r2025` your most played albums that were released in 2025. The release years come from the bot's database (Metal Archives, MusicBrainz, RateYourMusic), albums without a saved year are left out.
 
