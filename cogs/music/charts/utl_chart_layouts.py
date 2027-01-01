@@ -1,3 +1,5 @@
+import math
+
 from cogs.music.charts.utl_charts  import ChartUtils  as utl_ch
 from cogs.music.charts.utl_charts  import CHART_PIXELS, MAX_CELL_PIXELS, MAX_SIZE
 from cogs.music.charts.utl_visuals import GREY
@@ -18,9 +20,9 @@ MAX_ENTRIES    = {"pyramid": 50, "list": 20}          # layouts without
 TEXT_MAX       = 80   # characters of a name (FontStack.fit is slow for long texts)
 INFO_MAX       = 200
 MARGIN         = 12
-SIDEBAR_COVER, SIDEBAR_TEXT_WIDTH, SIDEBAR_FONT = 160, 600, 18
+SIDEBAR_COVER, SIDEBAR_TEXT_WIDTH, SIDEBAR_FONT = 160, 600, 18 # (text widths: at most, the pictures are as wide as their longest text needs)
 PYRAMID_ROWS                                    = [2, 3, 5] # entries per row, all further rows like the last one
-LIST_COVER, LIST_WIDTH                          = 120, 1000
+LIST_COVER, LIST_TEXT_WIDTH, LIST_ROWS          = 120, 850, 10 # more entries than rows: two columns
 LIST_FONT, LIST_INFO_FONT                       = 24, 18
 
 
@@ -61,12 +63,12 @@ class ChartLayoutUtils():
         line_height = utl_ch.line_height(font)
         row_height  = max(SIDEBAR_COVER, line_height * width)
         names_left  = SIDEBAR_COVER * width + MARGIN
-        picture     = Image.new("RGB", (names_left + SIDEBAR_TEXT_WIDTH + MARGIN, row_height * height))
+        names       = [font.fit(utl_s.shorten(item[0].replace("\n", " - "), TEXT_MAX), SIDEBAR_TEXT_WIDTH) for item in items] # (name, its width)
+        picture     = Image.new("RGB", (names_left + max(name_width for _, name_width in names) + MARGIN, row_height * height))
         draw        = ImageDraw.Draw(picture)
-        for n, (caption, content, label, *new) in enumerate(items):
+        for n, ((_, content, label, *new), (name, _)) in enumerate(zip(items, names)):
             row, column = divmod(n, width)
             picture.paste(utl_ch.captioned_cell(content, SIDEBAR_COVER, font, "", label, *new), (column * SIDEBAR_COVER, row * row_height))
-            name, _ = font.fit(utl_s.shorten(caption.replace("\n", " - "), TEXT_MAX), SIDEBAR_TEXT_WIDTH)
             font.draw(draw, (names_left, row * row_height + column * line_height), name, utl_ch.text_colour(*new))
         return utl_ch.jpg_bytes(picture)
 
@@ -100,23 +102,30 @@ class ChartLayoutUtils():
 
 
     def render_list(items: list[tuple], font_factor: int) -> bytes:
-        """one row per entry: cover, name and below it the optional info"""
+        """one row per entry: cover, name and below it the optional info, long lists in two columns (the first one is filled first)"""
         font, info_font          = [ChartLayoutUtils.font(size, font_factor) for size in [LIST_FONT, LIST_INFO_FONT]]
         name_height, info_height = utl_ch.line_height(font), utl_ch.line_height(info_font)
         row_height = max(LIST_COVER, name_height + 2 * info_height)
-        left       = LIST_COVER + MARGIN
-        text_width = LIST_WIDTH - left - MARGIN
-        picture    = Image.new("RGB", (LIST_WIDTH, row_height * len(items)))
-        draw       = ImageDraw.Draw(picture)
-        for n, (caption, content, label, *new) in enumerate(items):
+        columns    = 1 if len(items) <= LIST_ROWS else 2
+        rows       = math.ceil(len(items) / columns)
+        texts      = [] # (name, lines of the info)
+        for caption, *_ in items:
             *names, info = caption.split("\n")
-            picture.paste(utl_ch.captioned_cell(content, LIST_COVER, info_font, "", label, *new), (0, n * row_height))
-            name, _ = font.fit(utl_s.shorten(" - ".join(names), TEXT_MAX), text_width)
-            lines   = ChartLayoutUtils.wrap(info_font, f"({utl_s.shorten(info, INFO_MAX)})", text_width) if info else []
-            y       = n * row_height + (row_height - name_height - info_height * len(lines)) // 2
-            font.draw(draw, (left, y), name, utl_ch.text_colour(*new))
+            name, _      = font.fit(utl_s.shorten(" - ".join(names), TEXT_MAX), LIST_TEXT_WIDTH)
+            texts.append((name, ChartLayoutUtils.wrap(info_font, f"({utl_s.shorten(info, INFO_MAX)})", LIST_TEXT_WIDTH) if info else []))
+        text_width   = math.ceil(max(max(font.length(name), *map(info_font.length, lines), 0) for name, lines in texts))
+        column_width = LIST_COVER + MARGIN + text_width + 2 * MARGIN
+        picture      = Image.new("RGB", (column_width * columns, row_height * rows))
+        draw         = ImageDraw.Draw(picture)
+        for n, ((_, content, label, *new), (name, lines)) in enumerate(zip(items, texts)):
+            column, row = divmod(n, rows)
+            x, y        = column * column_width, row * row_height
+            picture.paste(utl_ch.captioned_cell(content, LIST_COVER, info_font, "", label, *new), (x, y))
+            x += LIST_COVER + MARGIN
+            y += (row_height - name_height - info_height * len(lines)) // 2
+            font.draw(draw, (x, y), name, utl_ch.text_colour(*new))
             for k, line in enumerate(lines):
-                info_font.draw(draw, (left, y + name_height + k * info_height), line, GREY)
+                info_font.draw(draw, (x, y + name_height + k * info_height), line, GREY)
         return utl_ch.jpg_bytes(picture)
 
 

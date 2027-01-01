@@ -557,7 +557,7 @@ Album cover chart of a backlog category
 | `captions` (or `grid`) | covers with the names on them, like [`-chart`](#%EF%B8%8F-chart) | 12x12 |
 | `sidebar` (or `side`, `topsters`) | covers without text, the names of each row next to it | 6 columns, 12 rows |
 | `pyramid` | numbered covers in the order of your backlog, the first places are larger | 50 albums |
-| `list` | one row per album with its name and the optional info | 20 albums |
+| `list` | one row per album with its name and the optional info, two columns for more than 10 | 20 albums |
 
 E.g. `-blchart example 5x4` or `-blchart example pyramid`. If there are more albums, the first ones are shown. If arguments don't fit together (e.g. two layouts, or a size for `pyramid`), the bot tells you what's wrong.
 
@@ -2086,7 +2086,7 @@ Album cover chart of your recent music
 | `captions` (or `grid`) | covers with the names on them | 12x12 |
 | `sidebar` (or `side`, `topsters`) | covers without text, the names of each row next to it | 6 columns, 12 rows |
 | `pyramid` | numbered covers, the first places are larger | 50 albums (default 10) |
-| `list` | one row per album with its name and plays | 20 albums (default 10) |
+| `list` | one row per album with its name and plays, two columns for more than 10 | 20 albums (default 10) |
 
 E.g. `-chart month 5x5 num`, `-chart year sidebar 5x5` or `-chart 2025 pyramid top 30`. The order of the arguments doesn't matter. If arguments are unknown or don't fit together (e.g. two timeframes, or a size for `pyramid`), the bot tells you what's wrong instead of drawing a chart.
 
