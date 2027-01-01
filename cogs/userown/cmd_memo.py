@@ -156,7 +156,7 @@ class Memo(commands.Cog):
         """Album cover chart of a backlog category
 
         `<prefix>blchart <category>` for items like `artist - album (optional info)`, `<prefix>blchart @user <category> 4x5` for another user and size.
-        Layouts: `captions` (default), `sidebar`, `pyramid`, `list`, e.g. `<prefix>blchart <category> pyramid`
+        Layouts: `captions` (default), `sidebar`, `pyramid`, `list`, e.g. `<prefix>blchart <category> pyramid`. `export` gives a .csv file with the names instead.
         """
         await fnc_mc.chart(ctx, args.split())
 
@@ -452,7 +452,7 @@ class Memo(commands.Cog):
     async def _blim(self, ctx, *, args: str = ""):
         """Imports backlog from .txt or .csv file
 
-        Attach a TAB-delimited .txt or semicolon-delimited .csv file: column 1 category, column 2 item.
+        Attach a TAB-delimited .txt or semicolon-delimited .csv file: column 1 category, column 2 item. A file with only items goes into the category `import`.
         `<prefix>blim overwrite` replaces your backlog instead of adding to it.
         """
         await fnc_m.import_file(ctx, args.split())

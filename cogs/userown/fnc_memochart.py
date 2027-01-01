@@ -32,7 +32,7 @@ class MemoChartFunctions():
 
 
     def parse_args(words: list[str]) -> dict:
-        """size `4x5` (None: fitting the number of albums), `font: 150`, `skip`, a layout, everything else (and everything in brackets) are categories
+        """size `4x5` (None: fitting the number of albums), `font: 150`, `skip`, a layout or `export`, everything else (and everything in brackets) are categories
         "error": message for the user if arguments don't fit together"""
         args       = {"skip": False}
         categories = []
@@ -47,7 +47,7 @@ class MemoChartFunctions():
             elif word == "skip":
                 args["skip"] = True
             elif word in LAYOUTS:
-                utl_ch.add_once(args, "layout", LAYOUTS[word], "layout")
+                utl_ch.add_once(args, "layout", LAYOUTS[word], "layout or `export`")
             else:
                 categories.append(raw)
         args.setdefault("size", None)
@@ -58,6 +58,7 @@ class MemoChartFunctions():
                 utl_cl.check_size(args["layout"], args["size"])
             except ValueError as e:
                 args.setdefault("error", str(e))
+        utl_cl.check_export(args)
         args["categories"] = fnc_m.category_args(categories)
         return args
 
@@ -123,6 +124,13 @@ class MemoChartFunctions():
             await utl_d.safe_reply(ctx, f"There are no items of the form `artist - album` in {shown}. Use `{ctx.bot.prfx}showcats` to see the categories.", **quiet)
             return
 
+        title = f"**{utl_t.clean_text_escape_markdown(user.display_name)}'s backlog chart** {shown}"
+        if args["layout"] == "export": # (without a size all albums)
+            exported = albums[:math.prod(args["size"])] if args["size"] else albums
+            text     = '\n'.join([title] + MemoChartFunctions.reply_notes(others, 0, len(albums) - len(exported), [], ""))
+            await utl_d.safe_reply(ctx, text, file=utl_cl.export_file([f"{artist} - {album}" for artist, album, _ in exported], "backlogchart"), **quiet)
+            return
+
         async with ctx.typing():
             places = MAX_ENTRIES.get(args["layout"]) or math.prod(MemoChartFunctions.size(args, len(albums)))
             own    = await asyncio.to_thread(utl_ir.own_images, ctx.author.id) if user.id == ctx.author.id else {} # (no mod has seen them yet: only in the user's own charts)
@@ -141,7 +149,6 @@ class MemoChartFunctions():
                 return
 
         missing  = [' - '.join(caption.split("\n")[:2]) for caption, links, _ in items if not links]
-        title    = f"**{utl_t.clean_text_escape_markdown(user.display_name)}'s backlog chart** {shown}"
         text     = '\n'.join([title] + MemoChartFunctions.reply_notes(others, skipped, len(albums) - len(items) - skipped, missing, failed))
         filename = ("SPOILER_" if spoiler else "") + "backlogchart.jpg"
         await utl_d.safe_reply(ctx, text, file=discord.File(io.BytesIO(picture), filename=filename), **quiet)

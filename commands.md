@@ -548,7 +548,8 @@ Album cover chart of a backlog category
 | category | one or several (separated by spaces or commas), without: the default category |
 | user mention | the chart of that user's backlog |
 | layout | `captions` (default), `sidebar`, `pyramid` or `list`, see below |
-| size | `3x3`, `4x5` etc. (only for `captions` and `sidebar`), without: fitting the number of albums |
+| `export` (or `csv`) | a file with the names instead of a picture, see below |
+| size | `3x3`, `4x5` etc. (only for `captions`, `sidebar` and `export`), without: fitting the number of albums |
 | `font: 150` | caption size in percent |
 | `skip` | leave out albums without a cover |
 
@@ -561,7 +562,9 @@ Album cover chart of a backlog category
 
 E.g. `-blchart example 5x4` or `-blchart example pyramid`. If there are more albums, the first ones are shown. If arguments don't fit together (e.g. two layouts, or a size for `pyramid`), the bot tells you what's wrong.
 
-Categories that are named like an argument need brackets, e.g. `-blchart [skip]`; this also goes for all names of the layouts (also `grid`, `side` and `topsters`).
+Categories that are named like an argument need brackets, e.g. `-blchart [skip]`; this also goes for all names of the layouts (also `grid`, `side` and `topsters`), `export` and `csv`.
+
+`-blchart example export` gives a `.csv` file with all albums of the category as `artist - album`, one per line and separated by semicolons (semicolons in names become commas). Add a size to get only the first ones. `font`, `skip` and layouts can't be combined with it.
 
 If no cover is found for an album, check its spelling in your backlog (`-edit <index> <item>`).
 
@@ -600,6 +603,8 @@ Imports backlog from .txt or .csv file
 Attach the file to the command message. .txt files need to be TAB-delimited, .csv files semicolon-delimited (the format of [`-blex`](#%EF%B8%8F-blex)).
 
 Column 1 is the category, column 2 the item. The item can be divided into 3 parts (columns 2 to 4) and is then displayed as `column2 entry - column3 entry (column4 entry)`. Items that are already in your backlog are skipped.
+
+If the file has only one column, e.g. an `export` of [`-chart`](#%EF%B8%8F-chart) or [`-blchart`](#%EF%B8%8F-blchart), its entries are the items and go into the category `import`. Exports with `num` are better avoided here: with the number of plays behind the name, albums that are already in your backlog aren't recognised.
 
 | Argument | |
 |---|---|
@@ -2068,14 +2073,15 @@ Album cover chart of your recent music
 | Argument | |
 |---|---|
 | timeframe | `day`, `week` (default), `fortnight`, `month`, `quarter`, `half`, `year`, `alltime`, a calendar year like `2023` or a time like `time: 3 months` |
-| size | `3x3` (default), `4x5`, `10x10` etc. (up to 12x12, only for the layouts `captions` and `sidebar`) |
+| size | `3x3` (default), `4x5`, `10x10` etc. (up to 12x12, only for the layouts `captions` and `sidebar` and for `export`) |
 | `top 16` | the number of albums instead of a size |
 | layout | `captions` (default), `sidebar`, `pyramid` or `list`, see below |
+| `export` (or `csv`) | a file with the names instead of a picture, see below |
 | user mention | the chart of that user (or their ID) |
 | `server` | a chart of this server |
 | `local` | use this bot's scrobble database instead of last.fm (aliases are joined in both, with last.fm only among the entries loaded for the chart) |
 | `font: 150` | caption size in percent |
-| `num` (or `numbered`) | show the play counts in the top right corner of each cover (`pyramid`: below the name) |
+| `num` (or `numbered`) | show the play counts in the top right corner of each cover (`pyramid`: below the name, `export`: in parentheses after the name) |
 | `skip` | leave out albums without a cover (the next ones fill their places) |
 | `r2025`, `r2015-2017`, `r90s` (or `release: 2025` etc.) | only albums released in that year, range of years or decade (`20s`: 2020-2029), of all your scrobbles unless you add a timeframe |
 | `new` (or `discoveries`) | highlight the albums first played in the timeframe with a red frame, all others are darkened, with grey text |
@@ -2089,6 +2095,8 @@ Album cover chart of your recent music
 | `list` | one row per album with its name and plays, two columns for more than 10 | 20 albums (default 10) |
 
 E.g. `-chart month 5x5 num`, `-chart year sidebar 5x5` or `-chart 2025 pyramid top 30`. The order of the arguments doesn't matter. If arguments are unknown or don't fit together (e.g. two timeframes, or a size for `pyramid`), the bot tells you what's wrong instead of drawing a chart.
+
+`-chart 2025 top 50 export` gives a `.csv` file with the names of the same albums as `artist - album`, one per line and separated by semicolons (semicolons in names become commas), so you can add them to your backlog: attach the file to [`-blim`](#%EF%B8%8F-blim) or paste the text after [`-add`](#%EF%B8%8F-add). With `-top` it contains only the artists. Add `num` for the number of plays: `artist - album (194)`. Like the chart it has 9 entries without a size and at most 144. `font`, `skip`, `new` and layouts can't be combined with it.
 
 `-chart 2025` shows what you played most in 2025, `-chart r2025` your most played albums that were released in 2025. The release years come from the bot's database (Metal Archives, MusicBrainz, RateYourMusic), albums without a saved year are left out.
 
@@ -2250,7 +2258,7 @@ aliases: `topartistchart`, `topchart`, `artistchart`
 
 Artist image chart of your recent music
 
-Takes the same arguments as [`-chart`](#%EF%B8%8F-chart): timeframe, size or `top 16`, layout, user mention or `server`, `local`, `font`, `num`, `skip`, `new`, `newonly` (but no release year).
+Takes the same arguments as [`-chart`](#%EF%B8%8F-chart): timeframe, size or `top 16`, layout or `export`, user mention or `server`, `local`, `font`, `num`, `skip`, `new`, `newonly` (but no release year).
 
 ### ▶️ userartistchart
 

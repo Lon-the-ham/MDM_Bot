@@ -40,8 +40,8 @@ class ChartFunctions():
 
 
     def parse_args(text: str, charttype: str = "albums") -> dict:
-        """size `3x3` or `top 16`, layout (`sidebar` etc.), time (`day` ... `alltime`, `time: 2023`), scope (`server` or mention), `font: 120`, source `local`/`api`,
-        `num` (play counts in the corner), `skip` (leave out entries without image), `r2025`/`release: 2015-2017`/`r90s` (albums released in these years),
+        """size `3x3` or `top 16`, layout (`sidebar` etc.) or `export`, time (`day` ... `alltime`, `time: 2023`), scope (`server` or mention), `font: 120`, source `local`/`api`,
+        `num` (show the play counts), `skip` (leave out entries without image), `r2025`/`release: 2015-2017`/`r90s` (albums released in these years),
         `new`/`discoveries` (frame the entries first played in the timeframe, darken the others), `newonly`/`discoveriesonly` (leave the others out)
         "error": message for the user if arguments are unknown or don't fit together, then the others may be incomplete"""
         now      = utl_s.utcnow()
@@ -70,7 +70,7 @@ class ChartFunctions():
             elif size is not None:
                 utl_ch.add_once(args, "size", size, "size")
             elif arg in LAYOUTS:
-                utl_ch.add_once(args, "layout", LAYOUTS[arg], "layout")
+                utl_ch.add_once(args, "layout", LAYOUTS[arg], "layout or `export`")
             elif re.match("top(?![a-z])", raw, re.IGNORECASE): # (`top:16`, but not `topster`)
                 top = utl_s.bounded_integer(arg[3:], 1, MAX_SIZE * MAX_SIZE)
                 if top is None:
@@ -125,6 +125,7 @@ class ChartFunctions():
             args["top"], args["size"] = ChartFunctions.places(args["layout"], args.get("size"), args.get("top"))
         except ValueError as e:
             args.setdefault("error", str(e))
+        utl_cl.check_export(args)
         ChartFunctions.check_times(args, now)
         # the last.fm API only knows fixed periods up to now (no specific years, no single days or fortnights), no release years and no first plays
         if args["released"] or args["discoveries"] or args["scope"] == "server" or args["timedisplay"] or ChartFunctions.api_period(args) is None:
@@ -172,6 +173,12 @@ class ChartFunctions():
     #########################################################################################################
 
 
+    def shown_names(artist: str, album: str) -> list[str]:
+        """[artist, album] or [artist] without additions like ' - Topic' and '(Deluxe Edition)'"""
+        return [utl_m.addendum_filter(artist, "artist").strip()] + ([utl_m.addendum_filter(album, "album").strip()] if album else [])
+
+
+
     async def entry_item(ctx, entry: tuple, args: dict, charttype: str, lfm_names: list[str], from_api: bool, limit: asyncio.Semaphore, own: dict):
         """(caption, image links, corner label, new, spoiler) of one chart entry (artist, album or '', plays, last.fm image, new)
         new: whether it is a discovery, None if discoveries aren't highlighted
@@ -179,20 +186,18 @@ class ChartFunctions():
         limit: how many lookups run at the same time (the last.fm and spotify lookups of a chart run in parallel)"""
         artist, album, plays, lfm_image, new = entry
         async with limit:
-            artist_shown = utl_m.addendum_filter(artist, "artist").strip()
-            numbered     = args["numbered"] and plays > 0
-            label        = str(plays) if numbered and args["layout"] in MAX_COLUMNS else ""
+            caption  = "\n".join(ChartFunctions.shown_names(artist, album))
+            numbered = args["numbered"] and plays > 0
+            label    = str(plays) if numbered and args["layout"] in MAX_COLUMNS else ""
             if charttype == "artists":
-                caption = artist_shown
-                image   = utl_ir.own_image(own, artist) or await utl_ch.artist_image(artist)
-                album   = "" # (the album whose cover stands in for a missing artist image: its NSFW mark counts)
+                image = utl_ir.own_image(own, artist) or await utl_ch.artist_image(artist)
+                album = "" # (the album whose cover stands in for a missing artist image: its NSFW mark counts)
                 if not image:
                     album = await asyncio.to_thread(ChartFunctions.top_album_of_artist, lfm_names, artist)
                     image = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album) if album else ""
             else:
                 # with 'skip' and last.fm data: no extra last.fm request if the top albums list already had no cover
-                caption = f"{artist_shown}\n{utl_m.addendum_filter(album, 'album').strip()}"
-                image   = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
+                image = utl_ir.own_image(own, artist, album) or await utl_ch.album_image(ctx, artist, album, lfm_image, lookup=not (args["skip"] and from_api))
             if args["layout"] == "list" or (numbered and args["layout"] == "pyramid"): # (there the corner shows the place)
                 caption += f"\n{plays} play{'' if plays == 1 else 's'}"
             links, spoiler = await asyncio.to_thread(utl_ch.image_links, ctx.guild, artist, album, image)
@@ -335,6 +340,20 @@ class ChartFunctions():
     #########################################################################################################
 
 
+    def title(args: dict, name: str, charttype: str, count: int, released: str, from_api: bool) -> str:
+        """text of the reply, e.g. `Name's top 9 album chart from 2025 [from local database]`"""
+        if args["timedisplay"]:
+            timestring = f"`{args['timedisplay']}`"
+        else:
+            timestring = "`all time`" if args["timecut"] < MIN_VALID_TIME else f"<t:{args['timecut']}:R> **up to now**"
+        source   = "`[from last.fm api]`" if from_api else "`[from local database]`"
+        kind     = "artist" if charttype == "artists" else "album"
+        releases = f" of {released} releases" if released else ""
+        newly    = "newly discovered " if args["discoveries"] == "only" else ""
+        return f"**{discord.utils.escape_markdown(name)}'s top {count} {newly}{kind} chart{releases} from** {timestring} {source}"
+
+
+
     async def chart(ctx, text: str, charttype: str) -> None:
         """charttype 'albums' or 'artists'"""
         args = ChartFunctions.parse_args(text, charttype)
@@ -372,6 +391,12 @@ class ChartFunctions():
                 await utl_d.safe_reply(ctx, f"No {missing} of albums released in {released} found. :(" if released else f"No {missing} found in this timeframe. :(")
                 return
 
+            if args["layout"] == "export":
+                names = [" - ".join(ChartFunctions.shown_names(artist, album)) + (f" ({plays})" if args["numbered"] and plays > 0 else "") for artist, album, plays, *_ in entries]
+                file  = utl_cl.export_file(names, "chart")
+                await utl_d.safe_reply(ctx, ChartFunctions.title(args, name, charttype, len(entries), released, from_api), file=file)
+                return
+
             own    = await asyncio.to_thread(utl_ir.own_images, ctx.author.id) if args["scope"] in ["user", ctx.author.id] else {} # (only in the users' charts of themselves)
             lookup = lambda entry, limit: ChartFunctions.entry_item(ctx, entry, args, charttype, lfm_names, from_api, limit, own)
             items, spoiler, skipped = await utl_ch.fill_places(entries, args["top"], args["skip"], lookup)
@@ -387,13 +412,6 @@ class ChartFunctions():
                 await utl_d.safe_reply(ctx, f"Error while creating the chart image: {e}")
                 return
 
-        if args["timedisplay"]:
-            timestring = f"`{args['timedisplay']}`"
-        else:
-            timestring = "`all time`" if args["timecut"] < MIN_VALID_TIME else f"<t:{args['timecut']}:R> **up to now**"
-        source   = "`[from last.fm api]`" if from_api else "`[from local database]`"
-        kind     = "artist" if charttype == "artists" else "album"
-        releases = f" of {released} releases" if released else ""
         filename = ("SPOILER_" if spoiler else "") + "chart.jpg"
         extra    = f" `[{skipped} without image skipped]`" if skipped else ""
         if failed:
@@ -401,5 +419,4 @@ class ChartFunctions():
         if args["discoveries"] == "highlight":
             count  = sum(new for *_, new in items)
             extra += f" `[{count} new {'discovery' if count == 1 else 'discoveries'} highlighted]`"
-        newly    = "newly discovered " if args["discoveries"] == "only" else ""
-        await utl_d.safe_reply(ctx, f"**{discord.utils.escape_markdown(name)}'s top {len(items)} {newly}{kind} chart{releases} from** {timestring} {source}{extra}", file=discord.File(io.BytesIO(picture), filename=filename))
+        await utl_d.safe_reply(ctx, ChartFunctions.title(args, name, charttype, len(items), released, from_api) + extra, file=discord.File(io.BytesIO(picture), filename=filename))

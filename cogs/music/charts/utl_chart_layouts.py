@@ -1,3 +1,5 @@
+import discord
+import io
 import math
 
 from cogs.music.charts.utl_charts  import ChartUtils  as utl_ch
@@ -10,12 +12,13 @@ try:
 except ImportError:
     pass # the commands are turned off via ChartUtils.check_image_charts_enabled
 
-# LAYOUTS OF THE IMAGE CHARTS (chart, top, blchart): captions (see utl_ch.render_grid), sidebar, pyramid and list
+# LAYOUTS OF THE IMAGE CHARTS (chart, top, blchart): captions (see utl_ch.render_grid), sidebar, pyramid and list, or as export: a file with the names
 
 DEFAULT_LAYOUT = "captions"
-LAYOUTS        = {"captions": "captions", "grid": "captions", "sidebar": "sidebar", "side": "sidebar", "topsters": "sidebar", "pyramid": "pyramid", "list": "list"} # argument -> layout
-MAX_COLUMNS    = {"captions": MAX_SIZE, "sidebar": 6} # layouts with a size argument
-MAX_ENTRIES    = {"pyramid": 50, "list": 20}          # layouts without
+LAYOUTS        = {"captions": "captions", "grid": "captions", "sidebar": "sidebar", "side": "sidebar", "topsters": "sidebar", "pyramid": "pyramid", "list": "list",
+                  "export": "export", "csv": "export"} # argument -> layout
+MAX_COLUMNS    = {"captions": MAX_SIZE, "sidebar": 6, "export": MAX_SIZE} # layouts with a size argument
+MAX_ENTRIES    = {"pyramid": 50, "list": 20} # layouts without
 
 TEXT_MAX       = 80   # characters of a name (FontStack.fit is slow for long texts)
 INFO_MAX       = 200
@@ -38,6 +41,21 @@ class ChartLayoutUtils():
         most = MAX_COLUMNS[layout]
         if size[0] > most:
             raise ValueError(f"The layout `{layout}` has at most {most} columns, e.g. `{most}x{size[1]}`.")
+
+
+
+    def check_export(args: dict) -> None:
+        """error if the export is combined with arguments that only matter for pictures (args of chart, top or blchart)"""
+        unfit = [f"`{word}`" for word, given in [("skip", args["skip"]), ("font", args["fontfactor"] != 100), ("new", args.get("discoveries") == "highlight")] if given]
+        if args["layout"] == "export" and unfit:
+            args.setdefault("error", f"The export has no images, so it can't be combined with {', '.join(unfit)}.")
+
+
+
+    def export_file(entries: list[str], name: str) -> discord.File:
+        """.csv file with the entries (like `artist - album`) separated by semicolons, one per line (can be pasted after the add command of the backlog)"""
+        texts = [" ".join(entry.replace(";", ",").split()) for entry in entries]
+        return discord.File(io.BytesIO(";\n".join(texts).encode("utf-8")), filename=f"{name}.csv")
 
 
 

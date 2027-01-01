@@ -17,6 +17,7 @@ SEPARATOR_ITEM     = "--------------------------"
 MAX_ITEM_LENGTH    = 4000
 MAX_CATEGORY_LEN   = 30
 MAX_IMPORT_ROWS    = 2000
+IMPORT_CATEGORY    = "import" # for the items of files without a category column
 CATDISPLAY_ARGS    = ["catdisplay", "displaycat", "categorydisplay", "catsdisplay", "displaycats", "categoriesdisplay"]
 DATE_ARG           = "--date"            # lists: shown by date, export/import: with date column
 DATE_FORMAT        = "%Y/%m/%d-%H:%M:%S" # UTC, in export/import
@@ -801,8 +802,12 @@ class MemoFunctions():
         rows    = await utl_d.read_table_attachment(ctx, MAX_IMPORT_ROWS, max_bytes=2_000_000)
         if rows is None:
             return
-        if len(rows) > 0 and len(rows[0]) >= 2 and rows[0][0].strip() == "CATEGORY" and rows[0][1].strip() in ["ITEM", "A"]:
+        has_header = len(rows) > 0 and len(rows[0]) >= 2 and rows[0][0].strip() == "CATEGORY" and rows[0][1].strip() in ["ITEM", "A"]
+        if has_header:
             rows = rows[1:]
+        uncategorised = not has_header and not any(any(row[1:]) for row in rows) # nothing behind the first column, e.g. the export of a chart
+        if uncategorised:
+            rows = [[IMPORT_CATEGORY, row[0]] for row in rows]
 
         if options["overwrite"]:
             if not options["skip"] and not await utl_d.confirmation_check(ctx, "Are you sure you want to overwrite your backlog? Respond with `yes` or click ✅ to continue."):
@@ -843,7 +848,8 @@ class MemoFunctions():
 
         MemoFunctions.append_entries(ctx.author, entries)
         note = f"\n({no_date} rows without readable date in the last column: these items got the import time)" if no_date else ""
-        await ctx.send(f"Added {len(entries)} items to your backlog.{note}")
+        place = f" (category `{IMPORT_CATEGORY}`)" if uncategorised and entries else ""
+        await ctx.send(f"Added {len(entries)} items to your backlog{place}.{note}")
 
 
 
